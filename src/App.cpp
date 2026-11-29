@@ -145,10 +145,19 @@ void App::startSources() {
 // =============================================================== feed data
 
 void App::refresh() {
+    // At most one full reload every 10 seconds (SELECT can be pressed fast).
+    if (lastRefreshMs_ != 0 && nowMs_ - lastRefreshMs_ < 10000) {
+        toast("Bitte kurz warten \xE2\x80\xA6");
+        return;
+    }
+    lastRefreshMs_ = nowMs_ == 0 ? 1 : nowMs_;
+    limitToastShown_ = false;
     for (size_t i = 0; i < sources_.size(); ++i) {
         SourceState& s = sources_[i];
         if (s.loading) continue;
         s.loading = true;
+        s.lastRequestMs = nowMs_;
+        s.everRequested = true;
         Source* src = s.src.get();
         Platform plat = src->platform();
         jobs_->api([this, src, plat, i]() {
@@ -171,11 +180,23 @@ void App::refresh() {
 }
 
 void App::loadMore() {
+    // The feed keeps at most max_posts posts. Older pages are not requested
+    // beyond that (otherwise new pages would be cut off again right away and
+    // requested over and over).
+    if (all_.size() >= maxPosts()) {
+        if (!limitToastShown_) toast("Feed-Ende: max_posts erreicht (SELECT l\xC3\xA4" "dt neu)");
+        limitToastShown_ = true;
+        return;
+    }
     for (size_t i = 0; i < sources_.size(); ++i) {
         SourceState& s = sources_[i];
         if (s.loading || s.end || !s.error.empty()) continue;
         if (filter_ >= 0 && static_cast<int>(s.src->platform()) != filter_) continue;
+        // At most one page per source every 3 seconds.
+        if (s.everRequested && nowMs_ - s.lastRequestMs < 3000) continue;
         s.loading = true;
+        s.lastRequestMs = nowMs_;
+        s.everRequested = true;
         Source* src = s.src.get();
         Platform plat = src->platform();
         jobs_->api([this, src, plat, i]() {
@@ -195,7 +216,11 @@ void App::loadMore() {
     }
 }
 
-void App::mergePosts(Platform, std::vector<PostPtr> posts, bool, int sourceIndex) {
+size_t App::maxPosts() const {
+    return static_cast<size_t>(std::clamp(cfg_.getInt("general", "max_posts", 600), 100, 3000));
+}
+
+void App::mergePosts(Platform, std::vector<PostPtr> posts, bool reset, int sourceIndex) {
     std::string selKey = (feed_.sel < static_cast<int>(feed_.items.size())) ? feed_.items[feed_.sel]->key() : "";
     std::unordered_map<std::string, size_t> index;
     for (size_t i = 0; i < all_.size(); ++i) index[all_[i]->key()] = i;
@@ -213,8 +238,8 @@ void App::mergePosts(Platform, std::vector<PostPtr> posts, bool, int sourceIndex
     }
     std::stable_sort(all_.begin(), all_.end(),
                      [](const PostPtr& a, const PostPtr& b) { return a->sortTime > b->sortTime; });
-    size_t maxPosts = static_cast<size_t>(std::max(100, cfg_.getInt("general", "max_posts", 600)));
-    if (all_.size() > maxPosts) all_.resize(maxPosts);
+    // Only a reload trims the feed; pages loaded by scrolling are kept (see loadMore).
+    if (reset && all_.size() > maxPosts()) all_.resize(maxPosts());
     int count = 0;
     for (const PostPtr& p : all_)
         if (p->platform == sources_[sourceIndex].src->platform()) ++count;
@@ -1283,10 +1308,11 @@ void App::drawInfo() {
         drawLayout(renderer_, *text_, wl, 16, y);
         y += wl.height + 4;
     }
-    char buf[160];
-    std::snprintf(buf, sizeof buf, "Bilder: %.0f MB im Speicher, %d laden  \xC2\xB7  %.1f MB geladen  \xC2\xB7  Uhr-Abweichung %lds",
-                  images_->usedBytes() / 1048576.0, images_->pending(), http::bytesLoaded / 1048576.0,
-                  http::clockOffset());
+    char buf[220];
+    std::snprintf(buf, sizeof buf,
+                  "API-Anfragen: %d  \xC2\xB7  Bilder: %.0f MB im Speicher, %d laden  \xC2\xB7  %.1f MB geladen  \xC2\xB7  Uhr %+lds",
+                  http::apiRequests.load(), images_->usedBytes() / 1048576.0, images_->pending(),
+                  http::bytesLoaded / 1048576.0, http::clockOffset());
     text_->drawClipped(buf, 16, H - BOT - 26, W - 32, 12, FontStyle::Regular, kDim);
     drawHints("B Zur\xC3\xBC" "ck");
 }

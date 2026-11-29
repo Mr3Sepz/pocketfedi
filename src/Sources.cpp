@@ -58,6 +58,9 @@ std::string stripSlash(std::string s) {
 bool parseJson(const HttpResponse& r, json& out, std::string& error) {
     if (!r.ok()) {
         if (r.status == 0) error = r.error.empty() ? "keine Verbindung" : r.error;
+        else if (r.status == 429) error = "Zu viele Anfragen (HTTP 429) - pausiert, sp\xC3\xA4ter mit SELECT neu laden";
+        else if (r.status == 401 || r.status == 403)
+            error = "HTTP " + std::to_string(r.status) + ": Zugang abgelehnt - Token/Passwort pr\xC3\xBC" "fen";
         else {
             error = "HTTP " + std::to_string(r.status);
             json e = json::parse(r.body, nullptr, false);

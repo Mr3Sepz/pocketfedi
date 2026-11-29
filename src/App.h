@@ -75,6 +75,7 @@ private:
     void loadMore();
     void mergePosts(Platform p, std::vector<PostPtr> posts, bool reset, int sourceIndex);
     void rebuildVisible();
+    size_t maxPosts() const;
     void openThread(const PostPtr& p);
 
     // input
@@ -137,12 +138,16 @@ private:
         std::string error;
         int count = 0;
         std::time_t lastOk = 0;
+        uint32_t lastRequestMs = 0; // throttling: earliest next page request
+        bool everRequested = false;
     };
     std::vector<SourceState> sources_;
     std::vector<std::string> warnings_;
     std::vector<PostPtr> all_;
     CardList feed_;
     int filter_ = -1; // -1 = all, else Platform
+    bool limitToastShown_ = false;
+    uint32_t lastRefreshMs_ = 0;
     bool showSensitive_ = false;
     std::unordered_set<std::string> revealed_;
     std::unordered_map<const Post*, CardCache> cardCache_;

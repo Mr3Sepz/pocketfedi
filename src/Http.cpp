@@ -13,6 +13,7 @@ namespace http {
 
 std::atomic<int> active{0};
 std::atomic<long long> bytesLoaded{0};
+std::atomic<int> apiRequests{0};
 
 namespace {
 std::string g_ca, g_fixtures, g_agent;
@@ -177,6 +178,7 @@ HttpResponse perform(const HttpRequest& req) {
 }
 
 HttpResponse get(const std::string& url, const std::vector<std::string>& headers) {
+    ++apiRequests;
     HttpRequest req;
     req.url = url;
     req.headers = headers;
@@ -185,6 +187,7 @@ HttpResponse get(const std::string& url, const std::vector<std::string>& headers
 }
 
 HttpResponse postJson(const std::string& url, const std::string& json, const std::vector<std::string>& headers) {
+    ++apiRequests;
     HttpRequest req;
     req.method = "POST";
     req.url = url;

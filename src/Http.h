@@ -42,5 +42,6 @@ long clockOffset();
 // Number of requests in flight / done (status line).
 extern std::atomic<int> active;
 extern std::atomic<long long> bytesLoaded;
+extern std::atomic<int> apiRequests; // API calls (not images) since start
 
 } // namespace http

@@ -1,0 +1,29 @@
+{
+ "id": "1005",
+ "created_at": "2026-11-28T23:04:07.000Z",
+ "url": "https://demo.social/@ben/1005",
+ "uri": "https://demo.social/users/ben/statuses/1005",
+ "account": {
+  "id": "101",
+  "username": "ben",
+  "acct": "ben@chaos.social",
+  "display_name": "Ben",
+  "avatar": "demo://img/avatar1.png",
+  "avatar_static": "demo://img/avatar1.png",
+  "url": "https://demo.social/@ben"
+ },
+ "content": "<p>Spoiler zur neuen Folge, ihr wurdet gewarnt.</p>",
+ "spoiler_text": "Spoiler: Staffelfinale",
+ "sensitive": false,
+ "media_attachments": [],
+ "mentions": [],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": null,
+ "in_reply_to_account_id": null,
+ "replies_count": 1,
+ "reblogs_count": 0,
+ "favourites_count": 3
+}

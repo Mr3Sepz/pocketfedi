@@ -1,0 +1,41 @@
+{
+ "thread": {
+  "$type": "app.bsky.feed.defs#threadViewPost",
+  "post": {
+   "uri": "at://did:plc:demo5/app.bsky.feed.post/3k5",
+   "cid": "bafy3k5",
+   "author": {
+    "did": "did:plc:demo5",
+    "handle": "eva.bsky.social",
+    "displayName": "Eva 🦋",
+    "avatar": "demo://img/avatar5.png"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "text": "Webp-Meme aus dem Lemmy-Rabbithole mitgebracht",
+    "createdAt": "2026-11-28T22:52:07.000Z"
+   },
+   "indexedAt": "2026-11-28T22:52:07.000Z",
+   "replyCount": 3,
+   "repostCount": 22,
+   "likeCount": 150,
+   "quoteCount": 0,
+   "labels": [],
+   "embed": {
+    "$type": "app.bsky.embed.images#view",
+    "images": [
+     {
+      "thumb": "demo://img/meme_webp.webp",
+      "fullsize": "demo://img/meme_webp.webp",
+      "alt": "Niemand: / Lemmy: *webp*",
+      "aspectRatio": {
+       "width": 800,
+       "height": 800
+      }
+     }
+    ]
+   }
+  },
+  "replies": []
+ }
+}

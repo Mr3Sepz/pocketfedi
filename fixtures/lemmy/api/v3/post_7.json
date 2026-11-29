@@ -1,0 +1,39 @@
+{
+ "post_view": {
+  "post": {
+   "id": 7,
+   "name": "Jedes. Einzelne. Mal.",
+   "body": null,
+   "url": "demo://img/meme1.jpg",
+   "url_content_type": "image/jpeg",
+   "thumbnail_url": null,
+   "published": "2026-11-28T23:58:07.123456Z",
+   "nsfw": false,
+   "ap_id": "https://lemmy.demo/post/7",
+   "embed_title": null,
+   "embed_description": null
+  },
+  "creator": {
+   "id": 1,
+   "name": "meme_lord",
+   "display_name": null,
+   "actor_id": "https://lemmy.demo/u/meme_lord",
+   "avatar": "demo://img/avatar1.png",
+   "local": true
+  },
+  "community": {
+   "id": 1,
+   "name": "memes",
+   "title": "Memes",
+   "actor_id": "https://lemmy.demo/c/memes",
+   "nsfw": false
+  },
+  "counts": {
+   "post_id": 7,
+   "score": 1532,
+   "upvotes": 1532,
+   "downvotes": 0,
+   "comments": 87
+  }
+ }
+}

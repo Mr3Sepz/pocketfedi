@@ -1,0 +1,29 @@
+{
+ "id": "1004",
+ "created_at": "2026-11-28T23:21:07.000Z",
+ "url": "https://demo.social/@retrodev/1004",
+ "uri": "https://demo.social/users/retrodev/statuses/1004",
+ "account": {
+  "id": "103",
+  "username": "retrodev",
+  "acct": "retrodev@fosstodon.org",
+  "display_name": "Retro Dev",
+  "avatar": "demo://img/avatar3.png",
+  "avatar_static": "demo://img/avatar3.png",
+  "url": "https://demo.social/@retrodev"
+ },
+ "content": "<p>Mini-Tipp für SDL2 auf Handhelds:</p><pre><code>SDL_SetHint(SDL_HINT_RENDER_VSYNC, \"1\");\nSDL_RenderSetLogicalSize(r, 640, 480);</code></pre><p>Und <code>SDL_GAMECONTROLLERCONFIG</code> nicht vergessen!</p><ul><li>vsync an</li><li>logische Auflösung</li><li>Controller-Mapping</li></ul>",
+ "spoiler_text": "",
+ "sensitive": false,
+ "media_attachments": [],
+ "mentions": [],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": null,
+ "in_reply_to_account_id": null,
+ "replies_count": 7,
+ "reblogs_count": 21,
+ "favourites_count": 64
+}

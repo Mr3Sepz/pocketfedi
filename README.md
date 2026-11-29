@@ -1,0 +1,103 @@
+# pocketfedi
+
+Ein Fediverse-Reader für 640×480-Linux-Handhelds (getestet wird auf dem
+Anbernic RG35XX SP mit muOS). **Mastodon, Pixelfed, Bluesky und Lemmy** erscheinen
+in einem gemeinsamen, nach Zeit sortierten Feed. Der Schwerpunkt liegt auf dem
+Lesen und Ansehen, besonders von Bildern und Memes.
+
+Stand: **Stufe 1**. Lesen, Threads und Bilder funktionieren. Liken, Teilen und
+Antworten gibt es noch nicht.
+
+## Was es kann
+
+- **Gemeinsamer Feed** aus allen eingerichteten Konten, sortiert nach Zeit.
+  Geteilte Beiträge (Boosts und Reposts) werden zum Zeitpunkt des Teilens einsortiert.
+  Mit Y filterst du nach Plattform.
+- **Texte werden richtig dargestellt:** Mastodon-HTML, Lemmy-Markdown (fett, kursiv,
+  Code, Zitate, Listen, Links, Spoiler-Blöcke, Tabellen) und Bluesky-Facets
+  (Erwähnungen, Links, Hashtags).
+- **Unicode:** Latein, Griechisch, Kyrillisch, Chinesisch, Japanisch und Koreanisch
+  (WenQuanYi) sowie **farbige Emojis** (Noto Color Emoji, direkt aus den
+  CBDT-Bitmaps gelesen).
+- **Bilder:** JPEG, PNG, **WebP** (auch animiert) und **animierte GIFs**.
+  - Im Feed wird ein einzelnes Bild ganz gezeigt. Erst sehr lange Bilder (Comics)
+    werden abgeschnitten und mit „▼ langes Bild“ markiert. Mehrere Bilder erscheinen
+    als Raster.
+  - Im Thread siehst du alle Bilder in voller Breite und Länge.
+  - Der Vollbild-Betrachter passt das Bild ein, lange Memes zeigt er automatisch in
+    voller Breite. Dazu kommen Zoom, Verschieben, Blättern und der Alt-Text.
+- **Threads:** Antworten bei Mastodon, Pixelfed und Bluesky, Kommentarbäume bei Lemmy,
+  jeweils eingerückt.
+- **Link-Vorschauen, zitierte Beiträge** (Bluesky und Mastodon 4.4+),
+  **Inhaltswarnungen**, **sensible Medien** (verborgen, bis du X drückst).
+- **Ohne Konto:** Mastodon und Lemmy zeigen dann öffentliche Timelines, Bluesky den
+  Discover-Feed.
+- **Demo-Modus** mit erfundenen Beispieldaten, offline (`--demo` oder `demo = true`).
+
+Videos werden nur als Vorschaubild angezeigt.
+
+## Einrichten
+
+1. `pocketfedi.sh` kommt in den Ordner der Port-Startskripte (muOS: `ROMS/Ports`),
+   der Ordner `pocketfedi/` in den Ports-Ordner (muOS: `/mnt/sdcard/ports`).
+2. Beim ersten Start entsteht `config.ini` mit `demo = true`.
+3. Trag in `config.ini` die Zugangsdaten ein und setze `demo = false`:
+   - **Mastodon:** Einstellungen → Entwicklung → Neue Anwendung (Berechtigung `read`)
+     → Zugriffs-Token
+   - **Pixelfed:** Einstellungen → Anwendungen → Persönliches Zugriffs-Token
+   - **Bluesky:** Handle und ein **App-Passwort** (Einstellungen → Datenschutz und
+     Sicherheit), nicht das normale Passwort
+   - **Lemmy:** Instanz, Benutzername und Passwort
+
+Die Datei enthält Zugangsdaten. Gib sie nicht weiter und lade sie nicht ins Repo hoch
+(`.gitignore` schließt `config.ini` aus).
+
+## Tasten
+
+| Feed | |
+|---|---|
+| Steuerkreuz | Beitrag wählen; lange Beiträge werden zuerst gescrollt |
+| L1 / R1 | 5 Beiträge zurück / vor |
+| A | Thread öffnen |
+| X | Bilder im Vollbild |
+| Y | Filter |
+| SELECT | neu laden |
+| START | Menü |
+| SELECT + START | beenden |
+
+| Bildbetrachter | |
+|---|---|
+| A | ganzes Bild / an Breite anpassen |
+| X / Y | hinein- / herauszoomen |
+| Steuerkreuz | verschieben (mit gedrücktem R2 schneller) |
+| L1 / R1 | vorheriges / nächstes Bild |
+| SELECT | Alt-Text |
+| B | zurück |
+
+## Bauen
+
+```sh
+pip install ziglang
+scripts/build-arm64.sh        # → dist/ (aarch64, glibc 2.28)
+```
+
+Das Skript baut SDL2 (nur zum Linken), mbedTLS, libcurl und libwebp. Die letzten drei
+werden statisch eingebunden. Auf dem Gerät braucht das Programm daher nur die
+`libSDL2` der Firmware und die libc.
+
+Für Tests am PC brauchst du `libsdl2-dev`, `libcurl4-openssl-dev` und `libwebp-dev`:
+
+```sh
+cmake -B build && cmake --build build
+mkdir -p run && ln -s ../assets/fonts run/fonts && ln -s ../fixtures run/fixtures && ln -s ../assets/cacert.pem run/
+./build/pocketfedi --base run --test        # Selbsttests
+./build/pocketfedi --base run --demo        # Demo im Fenster (Tastatur: Pfeile, Enter, Esc, x, y, q/w, s, Tab)
+```
+
+Gerätetests über SSH beschreibt [docs/DEVICE_TESTING.md](docs/DEVICE_TESTING.md).
+Die Demo-Daten erzeugt `python3 tools/make_fixtures.py`.
+
+## Lizenz
+
+GPLv3, siehe `LICENSE`. Die Lizenzen der Schriften und Bibliotheken stehen in
+[NOTICE.md](NOTICE.md).

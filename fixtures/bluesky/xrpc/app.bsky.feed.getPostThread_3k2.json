@@ -1,0 +1,41 @@
+{
+ "thread": {
+  "$type": "app.bsky.feed.defs#threadViewPost",
+  "post": {
+   "uri": "at://did:plc:demo6/app.bsky.feed.post/3k2",
+   "cid": "bafy3k2",
+   "author": {
+    "did": "did:plc:demo6",
+    "handle": "tom.example.com",
+    "displayName": "Tom",
+    "avatar": "demo://img/avatar6.png"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "text": "Physik-Simulation in 24 Frames 😄",
+    "createdAt": "2026-11-28T23:44:07.000Z"
+   },
+   "indexedAt": "2026-11-28T23:44:07.000Z",
+   "replyCount": 0,
+   "repostCount": 3,
+   "likeCount": 21,
+   "quoteCount": 0,
+   "labels": [],
+   "embed": {
+    "$type": "app.bsky.embed.images#view",
+    "images": [
+     {
+      "thumb": "demo://img/bounce.gif",
+      "fullsize": "demo://img/bounce.gif",
+      "alt": "Ein Ball springt auf und ab",
+      "aspectRatio": {
+       "width": 400,
+       "height": 300
+      }
+     }
+    ]
+   }
+  },
+  "replies": []
+ }
+}

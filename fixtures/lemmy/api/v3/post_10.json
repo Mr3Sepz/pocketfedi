@@ -1,0 +1,39 @@
+{
+ "post_view": {
+  "post": {
+   "id": 10,
+   "name": "Animiert, weil warum nicht",
+   "body": null,
+   "url": "demo://img/bounce.gif",
+   "url_content_type": "image/gif",
+   "thumbnail_url": null,
+   "published": "2026-11-28T22:56:07.123456Z",
+   "nsfw": false,
+   "ap_id": "https://lemmy.demo/post/10",
+   "embed_title": null,
+   "embed_description": null
+  },
+  "creator": {
+   "id": 1,
+   "name": "meme_lord",
+   "display_name": null,
+   "actor_id": "https://lemmy.demo/u/meme_lord",
+   "avatar": "demo://img/avatar1.png",
+   "local": true
+  },
+  "community": {
+   "id": 1,
+   "name": "memes",
+   "title": "Memes",
+   "actor_id": "https://lemmy.demo/c/memes",
+   "nsfw": false
+  },
+  "counts": {
+   "post_id": 10,
+   "score": 310,
+   "upvotes": 310,
+   "downvotes": 0,
+   "comments": 12
+  }
+ }
+}

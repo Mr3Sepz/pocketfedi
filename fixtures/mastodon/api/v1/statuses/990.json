@@ -1,0 +1,29 @@
+{
+ "id": "990",
+ "created_at": "2026-11-28T19:02:07.000Z",
+ "url": "https://demo.social/@retrodev/990",
+ "uri": "https://demo.social/users/retrodev/statuses/990",
+ "account": {
+  "id": "103",
+  "username": "retrodev",
+  "acct": "retrodev@fosstodon.org",
+  "display_name": "Retro Dev",
+  "avatar": "demo://img/avatar3.png",
+  "avatar_static": "demo://img/avatar3.png",
+  "url": "https://demo.social/@retrodev"
+ },
+ "content": "<p>Wer hat Lust, einen nativen Fediverse-Client für Retro-Handhelds zu testen? 🎮</p>",
+ "spoiler_text": "",
+ "sensitive": false,
+ "media_attachments": [],
+ "mentions": [],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": null,
+ "in_reply_to_account_id": null,
+ "replies_count": 30,
+ "reblogs_count": 55,
+ "favourites_count": 120
+}

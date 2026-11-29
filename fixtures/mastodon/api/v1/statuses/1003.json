@@ -1,0 +1,98 @@
+{
+ "id": "1003",
+ "created_at": "2026-11-28T23:37:07.000Z",
+ "url": "https://demo.social/@cleo/1003",
+ "uri": "https://demo.social/users/cleo/statuses/1003",
+ "account": {
+  "id": "102",
+  "username": "cleo",
+  "acct": "cleo@mastodon.art",
+  "display_name": "Cleo ✨",
+  "avatar": "demo://img/avatar2.png",
+  "avatar_static": "demo://img/avatar2.png",
+  "url": "https://demo.social/@cleo"
+ },
+ "content": "<p>Ein paar Skizzen vom Wochenende 🎨</p>",
+ "spoiler_text": "",
+ "sensitive": false,
+ "media_attachments": [
+  {
+   "id": "photo1.jpg",
+   "type": "image",
+   "url": "demo://img/photo1.jpg",
+   "preview_url": "demo://img/photo1.jpg",
+   "description": "Sonnenuntergang über Bergen",
+   "meta": {
+    "original": {
+     "width": 1200,
+     "height": 800
+    },
+    "small": {
+     "width": 600,
+     "height": 400
+    }
+   }
+  },
+  {
+   "id": "photo2.jpg",
+   "type": "image",
+   "url": "demo://img/photo2.jpg",
+   "preview_url": "demo://img/photo2.jpg",
+   "description": "Blauer Himmel, grüne Hügel",
+   "meta": {
+    "original": {
+     "width": 1200,
+     "height": 800
+    },
+    "small": {
+     "width": 600,
+     "height": 400
+    }
+   }
+  },
+  {
+   "id": "photo3.jpg",
+   "type": "image",
+   "url": "demo://img/photo3.jpg",
+   "preview_url": "demo://img/photo3.jpg",
+   "description": "Wüste",
+   "meta": {
+    "original": {
+     "width": 1200,
+     "height": 800
+    },
+    "small": {
+     "width": 600,
+     "height": 400
+    }
+   }
+  },
+  {
+   "id": "photo4.jpg",
+   "type": "image",
+   "url": "demo://img/photo4.jpg",
+   "preview_url": "demo://img/photo4.jpg",
+   "description": "Nachtlandschaft",
+   "meta": {
+    "original": {
+     "width": 1200,
+     "height": 800
+    },
+    "small": {
+     "width": 600,
+     "height": 400
+    }
+   }
+  }
+ ],
+ "mentions": [],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": null,
+ "in_reply_to_account_id": null,
+ "replies_count": 3,
+ "reblogs_count": 10,
+ "favourites_count": 55
+}

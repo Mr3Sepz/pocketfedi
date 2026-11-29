@@ -1,0 +1,137 @@
+#!/bin/sh
+# Remote testing on a Linux handheld over SSH. Written for muOS; other
+# firmwares work by setting PORTS_DIR and SH_DIR.
+#
+# Usage: scripts/device.sh HOST COMMAND [ARGS...]
+#
+# Commands:
+#   probe          firmware, folders, SDL, memory, clock, network
+#   deploy         copy dist/pocketfedi and the launch script (keeps config.ini)
+#   selftest       pocketfedi --test on the device (parsers, image decoders)
+#   net            HTTPS check with the built-in TLS stack (--fetch)
+#   demo           demo feed with scripted input, screenshots fetched to $OUT
+#   live           like demo, but with the device's config.ini (real accounts)
+#   run ARGS...    pocketfedi with ARGS; log and screenshots fetched
+#   log            fetch log.txt written when started from the Ports menu
+#   all            deploy, probe, selftest, net, demo
+#
+# Environment:
+#   SSH_USER   default root
+#   PORTS_DIR  folder for port folders   (muOS: /mnt/sdcard/ports or /mnt/mmc/ports)
+#   SH_DIR     folder for launch scripts (muOS: /mnt/sdcard/ROMS/Ports or /mnt/mmc/ROMS/Ports)
+#   OUT        local result folder, default ./device-out
+#   SSH_CMD    replaces the ssh command (e.g. "sh -c" to test the script locally)
+#
+# Needs SSH key login (ssh-copy-id), so no password prompts get in the way.
+# Don't press buttons on the device while a scripted run is active.
+set -e
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+HOST=$1
+CMD=$2
+[ -n "$HOST" ] && [ -n "$CMD" ] || { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+shift 2
+
+SSH_USER=${SSH_USER:-root}
+OUT=${OUT:-$PWD/device-out}
+DIST=${DIST:-$ROOT/dist}
+SSH=${SSH_CMD:-ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new $SSH_USER@$HOST}
+
+remote() { $SSH "$*"; }
+
+detect_dirs() {
+  if [ -z "$PORTS_DIR" ] || [ -z "$SH_DIR" ]; then
+    base=$(remote 'for d in /mnt/sdcard /mnt/mmc; do
+                     if [ -d "$d/ROMS/Ports" ] || [ -d "$d/ROMS/PORTS" ]; then echo "$d"; break; fi
+                   done')
+    [ -n "$base" ] || { echo "Could not find a ROMS/Ports folder; set PORTS_DIR and SH_DIR." >&2; exit 1; }
+    sh=$(remote "[ -d '$base/ROMS/Ports' ] && echo '$base/ROMS/Ports' || echo '$base/ROMS/PORTS'")
+    PORTS_DIR=${PORTS_DIR:-$base/ports}
+    SH_DIR=${SH_DIR:-$sh}
+  fi
+  GAMEDIR=$PORTS_DIR/pocketfedi
+}
+
+# Standard walk through the demo feed: feed, Lemmy thread with comments,
+# image viewer (fit, fit width, pan), grid, Bluesky thread and quote, WebP,
+# content warning, Unicode/emoji, filter, menu, status page.
+DEMO_SCRIPT="idle,wait:30,idle,shot:01_feed,find:Jedes,idle,wait:20,shot:02_meme,a,idle,wait:30,shot:03_thread,\
+down*3,wait:20,shot:04_comments,b,wait:10,x,idle,wait:30,shot:05_viewer,b,find:Skizzen,idle,wait:30,shot:06_grid,\
+find:Lange Meme,idle,wait:30,shot:07_comic,x,idle,wait:40,shot:08_comic_viewer,hold-down:60,wait:10,shot:09_pan,\
+a,wait:10,shot:10_fit,b,find:Handheld-Projekt,a,idle,wait:30,shot:11_bsky_thread,b,find:Testger,idle,wait:30,\
+shot:12_quote,find:Webp,idle,wait:30,shot:13_webp,find:Spoiler,idle,wait:30,shot:14_cw,find:日本語,\
+idle,wait:20,shot:15_unicode,y,idle,wait:20,shot:16_filter,start,wait:10,shot:17_menu,down*3,a,wait:10,\
+shot:18_status,b,wait:5"
+
+run_remote() { # name, args...
+  name=$1
+  shift
+  detect_dirs
+  mkdir -p "$OUT"
+  echo "Running $name - please don't press buttons on the device." >&2
+  remote "cd '$GAMEDIR' && rm -rf shots && mkdir -p shots &&
+          T=''; command -v timeout >/dev/null && T='timeout 180';
+          \$T ./pocketfedi --base . $* > run.log 2>&1; echo \"exit code \$?\" >> run.log" || true
+  remote "cd '$GAMEDIR' && tar -cf - run.log shots" | (mkdir -p "$OUT/$name" && tar -C "$OUT/$name" -xf -)
+  echo "== $name"
+  cat "$OUT/$name/run.log"
+}
+
+case "$CMD" in
+  probe)
+    detect_dirs
+    remote "echo '--- firmware'; cat /opt/muos/config/version.txt 2>/dev/null || cat /etc/os-release 2>/dev/null | head -3
+            echo '--- kernel'; uname -a
+            echo '--- folders'; echo 'ports: $PORTS_DIR'; echo 'launch scripts: $SH_DIR'
+            echo '--- SDL'; ls -l /usr/lib/libSDL2* /usr/lib/aarch64-linux-gnu/libSDL2* 2>/dev/null
+            echo '--- memory'; free -m 2>/dev/null || head -3 /proc/meminfo
+            echo '--- clock (UTC)'; date -u
+            echo '--- network'; ip -4 addr 2>/dev/null | grep inet || ifconfig 2>/dev/null | grep 'inet '
+            echo '--- dns'; cat /etc/resolv.conf 2>/dev/null | grep nameserver"
+    ;;
+  deploy)
+    detect_dirs
+    [ -x "$DIST/pocketfedi/pocketfedi" ] || { echo "No build in $DIST - run scripts/build-arm64.sh" >&2; exit 1; }
+    remote "mkdir -p '$GAMEDIR' && rm -rf '$GAMEDIR/fixtures' '$GAMEDIR/fonts'"
+    tar -C "$DIST" -cf - pocketfedi | remote "tar -C '$PORTS_DIR' -xf -"
+    remote "cat > '$SH_DIR/pocketfedi.sh'" < "$DIST/pocketfedi.sh"
+    remote "chmod +x '$GAMEDIR/pocketfedi' '$SH_DIR/pocketfedi.sh'; ls -la '$GAMEDIR'"
+    ;;
+  selftest)
+    detect_dirs
+    remote "cd '$GAMEDIR' && ./pocketfedi --base . --test"
+    ;;
+  net)
+    detect_dirs
+    for url in https://mastodon.social/api/v1/instance https://public.api.bsky.app/xrpc/_health \
+               https://lemmy.world/api/v3/site; do
+      echo "== $url"
+      remote "cd '$GAMEDIR' && ./pocketfedi --base . --fetch '$url' | head -c 400; echo" || true
+    done
+    ;;
+  demo)
+    run_remote demo --demo --fullscreen --shots shots --script "'$DEMO_SCRIPT'"
+    ;;
+  live)
+    run_remote live --fullscreen --shots shots \
+      --script "'idle,wait:120,idle,shot:01_live,down,idle,wait:60,shot:02_live,down*4,idle,wait:60,shot:03_live,start,down*3,a,wait:10,shot:04_status,b'"
+    ;;
+  run)
+    run_remote run "$@"
+    ;;
+  log)
+    detect_dirs
+    remote "cat '$GAMEDIR/log.txt'"
+    ;;
+  all)
+    "$0" "$HOST" deploy
+    "$0" "$HOST" probe
+    "$0" "$HOST" selftest
+    "$0" "$HOST" net
+    "$0" "$HOST" demo
+    ;;
+  *)
+    echo "Unknown command $CMD" >&2
+    exit 2
+    ;;
+esac

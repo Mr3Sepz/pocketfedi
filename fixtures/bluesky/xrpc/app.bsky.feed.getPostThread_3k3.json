@@ -1,0 +1,36 @@
+{
+ "thread": {
+  "$type": "app.bsky.feed.defs#threadViewPost",
+  "post": {
+   "uri": "at://did:plc:demo7/app.bsky.feed.post/3k3",
+   "cid": "bafy3k3",
+   "author": {
+    "did": "did:plc:demo7",
+    "handle": "nachrichten.bsky.social",
+    "displayName": "Nachrichten-Bot",
+    "avatar": "demo://img/avatar7.png"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "text": "Studie: Menschen mit Handhelds sind 37 % glücklicher* \n\n*Quelle: ich",
+    "createdAt": "2026-11-28T23:29:07.000Z"
+   },
+   "indexedAt": "2026-11-28T23:29:07.000Z",
+   "replyCount": 9,
+   "repostCount": 14,
+   "likeCount": 77,
+   "quoteCount": 0,
+   "labels": [],
+   "embed": {
+    "$type": "app.bsky.embed.external#view",
+    "external": {
+     "uri": "https://example.org/studie-handhelds",
+     "title": "Große Handheld-Studie 2026",
+     "description": "Warum kleine Bildschirme uns glücklicher machen – eine nicht ganz ernste Analyse.",
+     "thumb": "demo://img/card.jpg"
+    }
+   }
+  },
+  "replies": []
+ }
+}

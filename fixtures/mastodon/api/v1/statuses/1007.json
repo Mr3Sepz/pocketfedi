@@ -1,0 +1,47 @@
+{
+ "id": "1007",
+ "created_at": "2026-11-28T22:02:07.000Z",
+ "url": "https://demo.social/@cleo/1007",
+ "uri": "https://demo.social/users/cleo/statuses/1007",
+ "account": {
+  "id": "102",
+  "username": "cleo",
+  "acct": "cleo@mastodon.art",
+  "display_name": "Cleo ✨",
+  "avatar": "demo://img/avatar2.png",
+  "avatar_static": "demo://img/avatar2.png",
+  "url": "https://demo.social/@cleo"
+ },
+ "content": "<p>Lange Meme, aber es lohnt sich 👇</p>",
+ "spoiler_text": "",
+ "sensitive": false,
+ "media_attachments": [
+  {
+   "id": "comic_tall.png",
+   "type": "image",
+   "url": "demo://img/comic_tall.png",
+   "preview_url": "demo://img/comic_tall.png",
+   "description": "Sechs Comic-Felder: Ich will nur kurz das Fediverse checken ... drei Stunden später noch ein Thread.",
+   "meta": {
+    "original": {
+     "width": 720,
+     "height": 2600
+    },
+    "small": {
+     "width": 360,
+     "height": 1300
+    }
+   }
+  }
+ ],
+ "mentions": [],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": null,
+ "in_reply_to_account_id": null,
+ "replies_count": 8,
+ "reblogs_count": 140,
+ "favourites_count": 410
+}

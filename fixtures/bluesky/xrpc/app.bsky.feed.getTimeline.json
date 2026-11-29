@@ -1,0 +1,321 @@
+{
+ "feed": [
+  {
+   "post": {
+    "uri": "at://did:plc:demo5/app.bsky.feed.post/3k1",
+    "cid": "bafy3k1",
+    "author": {
+     "did": "did:plc:demo5",
+     "handle": "eva.bsky.social",
+     "displayName": "Eva 🦋",
+     "avatar": "demo://img/avatar5.png"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
+     "createdAt": "2026-11-28T23:56:07.000Z",
+     "facets": [
+      {
+       "index": {
+        "byteStart": 69,
+        "byteEnd": 83
+       },
+       "features": [
+        {
+         "$type": "app.bsky.richtext.facet#tag",
+         "tag": "retrohandheld"
+        }
+       ]
+      },
+      {
+       "index": {
+        "byteStart": 88,
+        "byteEnd": 104
+       },
+       "features": [
+        {
+         "$type": "app.bsky.richtext.facet#mention",
+         "did": "did:plc:demo6"
+        }
+       ]
+      }
+     ]
+    },
+    "indexedAt": "2026-11-28T23:56:07.000Z",
+    "replyCount": 2,
+    "repostCount": 5,
+    "likeCount": 33,
+    "quoteCount": 0,
+    "labels": []
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:demo6/app.bsky.feed.post/3k2",
+    "cid": "bafy3k2",
+    "author": {
+     "did": "did:plc:demo6",
+     "handle": "tom.example.com",
+     "displayName": "Tom",
+     "avatar": "demo://img/avatar6.png"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "text": "Physik-Simulation in 24 Frames 😄",
+     "createdAt": "2026-11-28T23:44:07.000Z"
+    },
+    "indexedAt": "2026-11-28T23:44:07.000Z",
+    "replyCount": 0,
+    "repostCount": 3,
+    "likeCount": 21,
+    "quoteCount": 0,
+    "labels": [],
+    "embed": {
+     "$type": "app.bsky.embed.images#view",
+     "images": [
+      {
+       "thumb": "demo://img/bounce.gif",
+       "fullsize": "demo://img/bounce.gif",
+       "alt": "Ein Ball springt auf und ab",
+       "aspectRatio": {
+        "width": 400,
+        "height": 300
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:demo7/app.bsky.feed.post/3k3",
+    "cid": "bafy3k3",
+    "author": {
+     "did": "did:plc:demo7",
+     "handle": "nachrichten.bsky.social",
+     "displayName": "Nachrichten-Bot",
+     "avatar": "demo://img/avatar7.png"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "text": "Studie: Menschen mit Handhelds sind 37 % glücklicher* \n\n*Quelle: ich",
+     "createdAt": "2026-11-28T23:29:07.000Z"
+    },
+    "indexedAt": "2026-11-28T23:29:07.000Z",
+    "replyCount": 9,
+    "repostCount": 14,
+    "likeCount": 77,
+    "quoteCount": 0,
+    "labels": [],
+    "embed": {
+     "$type": "app.bsky.embed.external#view",
+     "external": {
+      "uri": "https://example.org/studie-handhelds",
+      "title": "Große Handheld-Studie 2026",
+      "description": "Warum kleine Bildschirme uns glücklicher machen – eine nicht ganz ernste Analyse.",
+      "thumb": "demo://img/card.jpg"
+     }
+    }
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:demo6/app.bsky.feed.post/3k4",
+    "cid": "bafy3k4",
+    "author": {
+     "did": "did:plc:demo6",
+     "handle": "tom.example.com",
+     "displayName": "Tom",
+     "avatar": "demo://img/avatar6.png"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "text": "Bin dabei! Testgerät liegt bereit.",
+     "createdAt": "2026-11-28T23:18:07.000Z"
+    },
+    "indexedAt": "2026-11-28T23:18:07.000Z",
+    "replyCount": 1,
+    "repostCount": 0,
+    "likeCount": 8,
+    "quoteCount": 0,
+    "labels": [],
+    "embed": {
+     "$type": "app.bsky.embed.recordWithMedia#view",
+     "media": {
+      "$type": "app.bsky.embed.images#view",
+      "images": [
+       {
+        "thumb": "demo://img/sticker.png",
+        "fullsize": "demo://img/sticker.png",
+        "alt": "Gelber Stern",
+        "aspectRatio": {
+         "width": 500,
+         "height": 500
+        }
+       }
+      ]
+     },
+     "record": {
+      "record": {
+       "$type": "app.bsky.embed.record#viewRecord",
+       "uri": "at://did:plc:demo5/app.bsky.feed.post/3k1",
+       "cid": "bafy3k1",
+       "author": {
+        "did": "did:plc:demo5",
+        "handle": "eva.bsky.social",
+        "displayName": "Eva 🦋",
+        "avatar": "demo://img/avatar5.png"
+       },
+       "value": {
+        "$type": "app.bsky.feed.post",
+        "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
+        "createdAt": "2026-11-28T23:56:07.000Z",
+        "facets": [
+         {
+          "index": {
+           "byteStart": 69,
+           "byteEnd": 83
+          },
+          "features": [
+           {
+            "$type": "app.bsky.richtext.facet#tag",
+            "tag": "retrohandheld"
+           }
+          ]
+         },
+         {
+          "index": {
+           "byteStart": 88,
+           "byteEnd": 104
+          },
+          "features": [
+           {
+            "$type": "app.bsky.richtext.facet#mention",
+            "did": "did:plc:demo6"
+           }
+          ]
+         }
+        ]
+       },
+       "indexedAt": "2026-11-28T23:56:07.000Z",
+       "embeds": []
+      }
+     }
+    }
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:demo6/app.bsky.feed.post/3k0",
+    "cid": "bafy3k0",
+    "author": {
+     "did": "did:plc:demo6",
+     "handle": "tom.example.com",
+     "displayName": "Tom",
+     "avatar": "demo://img/avatar6.png"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "text": "Alter Beitrag, von Eva geteilt",
+     "createdAt": "2026-11-28T19:02:07.000Z"
+    },
+    "indexedAt": "2026-11-28T19:02:07.000Z",
+    "replyCount": 0,
+    "repostCount": 1,
+    "likeCount": 2,
+    "quoteCount": 0,
+    "labels": []
+   },
+   "reason": {
+    "$type": "app.bsky.feed.defs#reasonRepost",
+    "by": {
+     "did": "did:plc:demo5",
+     "handle": "eva.bsky.social",
+     "displayName": "Eva 🦋",
+     "avatar": "demo://img/avatar5.png"
+    },
+    "indexedAt": "2026-11-28T23:34:07.000Z"
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:demo5/app.bsky.feed.post/3k5",
+    "cid": "bafy3k5",
+    "author": {
+     "did": "did:plc:demo5",
+     "handle": "eva.bsky.social",
+     "displayName": "Eva 🦋",
+     "avatar": "demo://img/avatar5.png"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "text": "Webp-Meme aus dem Lemmy-Rabbithole mitgebracht",
+     "createdAt": "2026-11-28T22:52:07.000Z"
+    },
+    "indexedAt": "2026-11-28T22:52:07.000Z",
+    "replyCount": 3,
+    "repostCount": 22,
+    "likeCount": 150,
+    "quoteCount": 0,
+    "labels": [],
+    "embed": {
+     "$type": "app.bsky.embed.images#view",
+     "images": [
+      {
+       "thumb": "demo://img/meme_webp.webp",
+       "fullsize": "demo://img/meme_webp.webp",
+       "alt": "Niemand: / Lemmy: *webp*",
+       "aspectRatio": {
+        "width": 800,
+        "height": 800
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "post": {
+    "uri": "at://did:plc:demo7/app.bsky.feed.post/3k6",
+    "cid": "bafy3k6",
+    "author": {
+     "did": "did:plc:demo7",
+     "handle": "nachrichten.bsky.social",
+     "displayName": "Nachrichten-Bot",
+     "avatar": "demo://img/avatar7.png"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "text": "Sensibler Inhalt (Testbild)",
+     "createdAt": "2026-11-28T22:22:07.000Z"
+    },
+    "indexedAt": "2026-11-28T22:22:07.000Z",
+    "replyCount": 0,
+    "repostCount": 0,
+    "likeCount": 0,
+    "quoteCount": 0,
+    "labels": [
+     {
+      "val": "graphic-media",
+      "src": "did:plc:demo7"
+     }
+    ],
+    "embed": {
+     "$type": "app.bsky.embed.images#view",
+     "images": [
+      {
+       "thumb": "demo://img/photo4.jpg",
+       "fullsize": "demo://img/photo4.jpg",
+       "alt": "Testbild",
+       "aspectRatio": {
+        "width": 1200,
+        "height": 800
+       }
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "cursor": "next"
+}

@@ -1,0 +1,39 @@
+{
+ "post_view": {
+  "post": {
+   "id": 11,
+   "name": "Linktipp: Großer Vergleich der H700-Handhelds",
+   "body": null,
+   "url": "https://example.org/h700-vergleich",
+   "url_content_type": null,
+   "thumbnail_url": "demo://img/card.jpg",
+   "published": "2026-11-28T22:32:07.123456Z",
+   "nsfw": false,
+   "ap_id": "https://lemmy.demo/post/11",
+   "embed_title": "H700-Handhelds im Vergleich",
+   "embed_description": "RG35XX Plus, SP, H, 40XX und mehr."
+  },
+  "creator": {
+   "id": 2,
+   "name": "handheld_hans",
+   "display_name": null,
+   "actor_id": "https://feddit.de/u/handheld_hans",
+   "avatar": "demo://img/avatar2.png",
+   "local": true
+  },
+  "community": {
+   "id": 2,
+   "name": "retrogaming",
+   "title": "Retro Gaming",
+   "actor_id": "https://feddit.de/c/retrogaming",
+   "nsfw": false
+  },
+  "counts": {
+   "post_id": 11,
+   "score": 95,
+   "upvotes": 95,
+   "downvotes": 0,
+   "comments": 20
+  }
+ }
+}

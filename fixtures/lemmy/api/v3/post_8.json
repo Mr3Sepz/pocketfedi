@@ -1,0 +1,39 @@
+{
+ "post_view": {
+  "post": {
+   "id": 8,
+   "name": "RG35XX SP: Welche Custom-Firmware nutzt ihr 2026?",
+   "body": "Ich schwanke zwischen **muOS** und *Knulli*.\n\nWichtig ist mir:\n\n- gute Akkulaufzeit\n- WLAN für ~~Cloud-Saves~~ Syncthing\n- PortMaster\n\n> Hat jemand Erfahrung mit dem Ruhezustand?\n\nMein Setup: [Blogpost](https://example.org/setup) · `muOS 2601`\n\n::: spoiler Lange Liste meiner Spiele\nPokemon, Zelda, Metroid ...\n:::",
+   "url": null,
+   "url_content_type": null,
+   "thumbnail_url": null,
+   "published": "2026-11-28T23:40:07.123456Z",
+   "nsfw": false,
+   "ap_id": "https://lemmy.demo/post/8",
+   "embed_title": null,
+   "embed_description": null
+  },
+  "creator": {
+   "id": 2,
+   "name": "handheld_hans",
+   "display_name": null,
+   "actor_id": "https://feddit.de/u/handheld_hans",
+   "avatar": "demo://img/avatar2.png",
+   "local": true
+  },
+  "community": {
+   "id": 2,
+   "name": "retrogaming",
+   "title": "Retro Gaming",
+   "actor_id": "https://feddit.de/c/retrogaming",
+   "nsfw": false
+  },
+  "counts": {
+   "post_id": 8,
+   "score": 212,
+   "upvotes": 212,
+   "downvotes": 0,
+   "comments": 45
+  }
+ }
+}

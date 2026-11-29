@@ -1,0 +1,9 @@
+build/
+build-arm64/
+build-deps/
+dist/
+run/
+device-out/
+config.ini
+*.zip
+scripts/.deps-only.sh

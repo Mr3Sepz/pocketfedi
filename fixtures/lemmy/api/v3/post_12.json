@@ -1,0 +1,39 @@
+{
+ "post_view": {
+  "post": {
+   "id": 12,
+   "name": "WebP-Meme direkt von pict-rs",
+   "body": null,
+   "url": "demo://img/meme_webp.webp",
+   "url_content_type": "image/webp",
+   "thumbnail_url": null,
+   "published": "2026-11-28T21:42:07.123456Z",
+   "nsfw": false,
+   "ap_id": "https://lemmy.demo/post/12",
+   "embed_title": null,
+   "embed_description": null
+  },
+  "creator": {
+   "id": 3,
+   "name": "pixelpeter",
+   "display_name": null,
+   "actor_id": "https://lemmy.demo/u/pixelpeter",
+   "avatar": "demo://img/avatar3.png",
+   "local": true
+  },
+  "community": {
+   "id": 1,
+   "name": "memes",
+   "title": "Memes",
+   "actor_id": "https://lemmy.demo/c/memes",
+   "nsfw": false
+  },
+  "counts": {
+   "post_id": 12,
+   "score": 640,
+   "upvotes": 640,
+   "downvotes": 0,
+   "comments": 18
+  }
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "thread": {
+  "$type": "app.bsky.feed.defs#threadViewPost",
+  "post": {
+   "uri": "at://did:plc:demo6/app.bsky.feed.post/3k0",
+   "cid": "bafy3k0",
+   "author": {
+    "did": "did:plc:demo6",
+    "handle": "tom.example.com",
+    "displayName": "Tom",
+    "avatar": "demo://img/avatar6.png"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "text": "Alter Beitrag, von Eva geteilt",
+    "createdAt": "2026-11-28T19:02:07.000Z"
+   },
+   "indexedAt": "2026-11-28T19:02:07.000Z",
+   "replyCount": 0,
+   "repostCount": 1,
+   "likeCount": 2,
+   "quoteCount": 0,
+   "labels": []
+  },
+  "replies": []
+ }
+}

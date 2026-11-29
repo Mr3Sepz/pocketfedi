@@ -1,0 +1,407 @@
+[
+ {
+  "id": "1001",
+  "created_at": "2026-11-28T23:59:07.000Z",
+  "url": "https://demo.social/@anna/1001",
+  "uri": "https://demo.social/users/anna/statuses/1001",
+  "account": {
+   "id": "100",
+   "username": "anna",
+   "acct": "anna",
+   "display_name": "Anna Beispiel 🌻",
+   "avatar": "demo://img/avatar0.png",
+   "avatar_static": "demo://img/avatar0.png",
+   "url": "https://demo.social/@anna"
+  },
+  "content": "<p>Guten Morgen, Fediverse! ☕ Heute endlich den <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\" rel=\"tag\">#<span>handheld</span></a> eingerichtet.</p><p>Mehr dazu: <a href=\"https://example.org/blog/rg35xx-sp-erfahrungen\" rel=\"nofollow noopener\" target=\"_blank\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">example.org/blog/rg35xx-sp-erf</span><span class=\"invisible\">ahrungen</span></a></p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": {
+   "url": "https://example.org/blog/rg35xx-sp-erfahrungen",
+   "title": "Erfahrungen mit dem RG35XX SP",
+   "description": "Ein Klapp-Handheld im Game-Boy-SP-Stil mit H700-Chip: was taugt er im Alltag?",
+   "image": "demo://img/card.jpg"
+  },
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 4,
+  "reblogs_count": 2,
+  "favourites_count": 17
+ },
+ {
+  "id": "1002",
+  "created_at": "2026-11-28T23:53:07.000Z",
+  "url": "https://demo.social/@ben/1002",
+  "uri": "https://demo.social/users/ben/statuses/1002",
+  "account": {
+   "id": "101",
+   "username": "ben",
+   "acct": "ben@chaos.social",
+   "display_name": "Ben",
+   "avatar": "demo://img/avatar1.png",
+   "avatar_static": "demo://img/avatar1.png",
+   "url": "https://demo.social/@ben"
+  },
+  "content": "<p>Montag in einem Bild:</p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [
+   {
+    "id": "meme1.jpg",
+    "type": "image",
+    "url": "demo://img/meme1.jpg",
+    "preview_url": "demo://img/meme1.jpg",
+    "description": "Meme: Oben 'Wenn der Akku 1% hat', unten 'und das Update startet'.",
+    "meta": {
+     "original": {
+      "width": 900,
+      "height": 760
+     },
+     "small": {
+      "width": 450,
+      "height": 380
+     }
+    }
+   }
+  ],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 12,
+  "reblogs_count": 88,
+  "favourites_count": 240
+ },
+ {
+  "id": "1009",
+  "created_at": "2026-11-28T23:47:07.000Z",
+  "url": "https://demo.social/@anna/1009",
+  "uri": "https://demo.social/users/anna/statuses/1009",
+  "account": {
+   "id": "100",
+   "username": "anna",
+   "acct": "anna",
+   "display_name": "Anna Beispiel 🌻",
+   "avatar": "demo://img/avatar0.png",
+   "avatar_static": "demo://img/avatar0.png",
+   "url": "https://demo.social/@anna"
+  },
+  "content": "",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": {
+   "id": "990",
+   "created_at": "2026-11-28T19:02:07.000Z",
+   "url": "https://demo.social/@retrodev/990",
+   "uri": "https://demo.social/users/retrodev/statuses/990",
+   "account": {
+    "id": "103",
+    "username": "retrodev",
+    "acct": "retrodev@fosstodon.org",
+    "display_name": "Retro Dev",
+    "avatar": "demo://img/avatar3.png",
+    "avatar_static": "demo://img/avatar3.png",
+    "url": "https://demo.social/@retrodev"
+   },
+   "content": "<p>Wer hat Lust, einen nativen Fediverse-Client für Retro-Handhelds zu testen? 🎮</p>",
+   "spoiler_text": "",
+   "sensitive": false,
+   "media_attachments": [],
+   "mentions": [],
+   "tags": [],
+   "emojis": [],
+   "card": null,
+   "reblog": null,
+   "in_reply_to_id": null,
+   "in_reply_to_account_id": null,
+   "replies_count": 30,
+   "reblogs_count": 55,
+   "favourites_count": 120
+  },
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 0,
+  "reblogs_count": 0,
+  "favourites_count": 0
+ },
+ {
+  "id": "1003",
+  "created_at": "2026-11-28T23:37:07.000Z",
+  "url": "https://demo.social/@cleo/1003",
+  "uri": "https://demo.social/users/cleo/statuses/1003",
+  "account": {
+   "id": "102",
+   "username": "cleo",
+   "acct": "cleo@mastodon.art",
+   "display_name": "Cleo ✨",
+   "avatar": "demo://img/avatar2.png",
+   "avatar_static": "demo://img/avatar2.png",
+   "url": "https://demo.social/@cleo"
+  },
+  "content": "<p>Ein paar Skizzen vom Wochenende 🎨</p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [
+   {
+    "id": "photo1.jpg",
+    "type": "image",
+    "url": "demo://img/photo1.jpg",
+    "preview_url": "demo://img/photo1.jpg",
+    "description": "Sonnenuntergang über Bergen",
+    "meta": {
+     "original": {
+      "width": 1200,
+      "height": 800
+     },
+     "small": {
+      "width": 600,
+      "height": 400
+     }
+    }
+   },
+   {
+    "id": "photo2.jpg",
+    "type": "image",
+    "url": "demo://img/photo2.jpg",
+    "preview_url": "demo://img/photo2.jpg",
+    "description": "Blauer Himmel, grüne Hügel",
+    "meta": {
+     "original": {
+      "width": 1200,
+      "height": 800
+     },
+     "small": {
+      "width": 600,
+      "height": 400
+     }
+    }
+   },
+   {
+    "id": "photo3.jpg",
+    "type": "image",
+    "url": "demo://img/photo3.jpg",
+    "preview_url": "demo://img/photo3.jpg",
+    "description": "Wüste",
+    "meta": {
+     "original": {
+      "width": 1200,
+      "height": 800
+     },
+     "small": {
+      "width": 600,
+      "height": 400
+     }
+    }
+   },
+   {
+    "id": "photo4.jpg",
+    "type": "image",
+    "url": "demo://img/photo4.jpg",
+    "preview_url": "demo://img/photo4.jpg",
+    "description": "Nachtlandschaft",
+    "meta": {
+     "original": {
+      "width": 1200,
+      "height": 800
+     },
+     "small": {
+      "width": 600,
+      "height": 400
+     }
+    }
+   }
+  ],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 3,
+  "reblogs_count": 10,
+  "favourites_count": 55
+ },
+ {
+  "id": "1004",
+  "created_at": "2026-11-28T23:21:07.000Z",
+  "url": "https://demo.social/@retrodev/1004",
+  "uri": "https://demo.social/users/retrodev/statuses/1004",
+  "account": {
+   "id": "103",
+   "username": "retrodev",
+   "acct": "retrodev@fosstodon.org",
+   "display_name": "Retro Dev",
+   "avatar": "demo://img/avatar3.png",
+   "avatar_static": "demo://img/avatar3.png",
+   "url": "https://demo.social/@retrodev"
+  },
+  "content": "<p>Mini-Tipp für SDL2 auf Handhelds:</p><pre><code>SDL_SetHint(SDL_HINT_RENDER_VSYNC, \"1\");\nSDL_RenderSetLogicalSize(r, 640, 480);</code></pre><p>Und <code>SDL_GAMECONTROLLERCONFIG</code> nicht vergessen!</p><ul><li>vsync an</li><li>logische Auflösung</li><li>Controller-Mapping</li></ul>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 7,
+  "reblogs_count": 21,
+  "favourites_count": 64
+ },
+ {
+  "id": "1005",
+  "created_at": "2026-11-28T23:04:07.000Z",
+  "url": "https://demo.social/@ben/1005",
+  "uri": "https://demo.social/users/ben/statuses/1005",
+  "account": {
+   "id": "101",
+   "username": "ben",
+   "acct": "ben@chaos.social",
+   "display_name": "Ben",
+   "avatar": "demo://img/avatar1.png",
+   "avatar_static": "demo://img/avatar1.png",
+   "url": "https://demo.social/@ben"
+  },
+  "content": "<p>Spoiler zur neuen Folge, ihr wurdet gewarnt.</p>",
+  "spoiler_text": "Spoiler: Staffelfinale",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 1,
+  "reblogs_count": 0,
+  "favourites_count": 3
+ },
+ {
+  "id": "1006",
+  "created_at": "2026-11-28T22:47:07.000Z",
+  "url": "https://demo.social/@anna/1006",
+  "uri": "https://demo.social/users/anna/statuses/1006",
+  "account": {
+   "id": "100",
+   "username": "anna",
+   "acct": "anna",
+   "display_name": "Anna Beispiel 🌻",
+   "avatar": "demo://img/avatar0.png",
+   "avatar_static": "demo://img/avatar0.png",
+   "url": "https://demo.social/@anna"
+  },
+  "content": "<p><span class=\"h-card\"><a href=\"https://chaos.social/@ben\" class=\"u-url mention\">@<span>ben</span></a></span> Haha, so wahr 😂</p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [
+   {
+    "id": "101",
+    "username": "ben",
+    "acct": "ben@chaos.social"
+   }
+  ],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": "1002",
+  "in_reply_to_account_id": "101",
+  "replies_count": 0,
+  "reblogs_count": 0,
+  "favourites_count": 5
+ },
+ {
+  "id": "1007",
+  "created_at": "2026-11-28T22:02:07.000Z",
+  "url": "https://demo.social/@cleo/1007",
+  "uri": "https://demo.social/users/cleo/statuses/1007",
+  "account": {
+   "id": "102",
+   "username": "cleo",
+   "acct": "cleo@mastodon.art",
+   "display_name": "Cleo ✨",
+   "avatar": "demo://img/avatar2.png",
+   "avatar_static": "demo://img/avatar2.png",
+   "url": "https://demo.social/@cleo"
+  },
+  "content": "<p>Lange Meme, aber es lohnt sich 👇</p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [
+   {
+    "id": "comic_tall.png",
+    "type": "image",
+    "url": "demo://img/comic_tall.png",
+    "preview_url": "demo://img/comic_tall.png",
+    "description": "Sechs Comic-Felder: Ich will nur kurz das Fediverse checken ... drei Stunden später noch ein Thread.",
+    "meta": {
+     "original": {
+      "width": 720,
+      "height": 2600
+     },
+     "small": {
+      "width": 360,
+      "height": 1300
+     }
+    }
+   }
+  ],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 8,
+  "reblogs_count": 140,
+  "favourites_count": 410
+ },
+ {
+  "id": "1008",
+  "created_at": "2026-11-28T21:22:07.000Z",
+  "url": "https://demo.social/@retrodev/1008",
+  "uri": "https://demo.social/users/retrodev/statuses/1008",
+  "account": {
+   "id": "103",
+   "username": "retrodev",
+   "acct": "retrodev@fosstodon.org",
+   "display_name": "Retro Dev",
+   "avatar": "demo://img/avatar3.png",
+   "avatar_static": "demo://img/avatar3.png",
+   "url": "https://demo.social/@retrodev"
+  },
+  "content": "<p>日本語のテスト：こんにちは、フェディバース！ Ελληνικά, Кириллица, emoji 👩‍💻🇩🇪 ❤️</p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 0,
+  "reblogs_count": 0,
+  "favourites_count": 9
+ }
+]

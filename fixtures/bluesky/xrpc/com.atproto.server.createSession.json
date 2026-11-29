@@ -1,0 +1,15 @@
+{
+ "did": "did:plc:demo5",
+ "handle": "eva.bsky.social",
+ "accessJwt": "demo-access",
+ "refreshJwt": "demo-refresh",
+ "didDoc": {
+  "service": [
+   {
+    "id": "#atproto_pds",
+    "type": "AtprotoPersonalDataServer",
+    "serviceEndpoint": "demo://bluesky"
+   }
+  ]
+ }
+}

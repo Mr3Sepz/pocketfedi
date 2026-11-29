@@ -1,0 +1,119 @@
+{
+ "comments": [
+  {
+   "comment": {
+    "id": 101,
+    "content": "Das Update kommt **immer** dann, wenn man es nicht braucht.",
+    "path": "0.101",
+    "published": "2026-11-28T23:59:07.000Z",
+    "deleted": false,
+    "removed": false,
+    "ap_id": "https://lemmy.demo/comment/101"
+   },
+   "creator": {
+    "id": 2,
+    "name": "handheld_hans",
+    "display_name": null,
+    "actor_id": "https://feddit.de/u/handheld_hans",
+    "avatar": "demo://img/avatar2.png",
+    "local": true
+   },
+   "counts": {
+    "score": 120,
+    "child_count": 2
+   }
+  },
+  {
+   "comment": {
+    "id": 102,
+    "content": "Und danach ist die Hälfte der Einstellungen weg.",
+    "path": "0.101.102",
+    "published": "2026-11-29T00:00:07.000Z",
+    "deleted": false,
+    "removed": false,
+    "ap_id": "https://lemmy.demo/comment/102"
+   },
+   "creator": {
+    "id": 3,
+    "name": "pixelpeter",
+    "display_name": null,
+    "actor_id": "https://lemmy.demo/u/pixelpeter",
+    "avatar": "demo://img/avatar3.png",
+    "local": true
+   },
+   "counts": {
+    "score": 45,
+    "child_count": 1
+   }
+  },
+  {
+   "comment": {
+    "id": 103,
+    "content": "Klassiker. 😅",
+    "path": "0.101.102.103",
+    "published": "2026-11-29T00:01:07.000Z",
+    "deleted": false,
+    "removed": false,
+    "ap_id": "https://lemmy.demo/comment/103"
+   },
+   "creator": {
+    "id": 1,
+    "name": "meme_lord",
+    "display_name": null,
+    "actor_id": "https://lemmy.demo/u/meme_lord",
+    "avatar": "demo://img/avatar1.png",
+    "local": true
+   },
+   "counts": {
+    "score": 12,
+    "child_count": 0
+   }
+  },
+  {
+   "comment": {
+    "id": 104,
+    "content": "Ich lade nur noch an der Steckdose neben dem Bett …",
+    "path": "0.104",
+    "published": "2026-11-29T00:00:07.000Z",
+    "deleted": false,
+    "removed": false,
+    "ap_id": "https://lemmy.demo/comment/104"
+   },
+   "creator": {
+    "id": 3,
+    "name": "pixelpeter",
+    "display_name": null,
+    "actor_id": "https://lemmy.demo/u/pixelpeter",
+    "avatar": "demo://img/avatar3.png",
+    "local": true
+   },
+   "counts": {
+    "score": 33,
+    "child_count": 0
+   }
+  },
+  {
+   "comment": {
+    "id": 105,
+    "content": "Bild dazu:\n\n![Stern](demo://img/sticker.png)",
+    "path": "0.105",
+    "published": "2026-11-29T00:01:07.000Z",
+    "deleted": false,
+    "removed": false,
+    "ap_id": "https://lemmy.demo/comment/105"
+   },
+   "creator": {
+    "id": 2,
+    "name": "handheld_hans",
+    "display_name": null,
+    "actor_id": "https://feddit.de/u/handheld_hans",
+    "avatar": "demo://img/avatar2.png",
+    "local": true
+   },
+   "counts": {
+    "score": 8,
+    "child_count": 0
+   }
+  }
+ ]
+}

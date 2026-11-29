@@ -1,0 +1,39 @@
+{
+ "post_view": {
+  "post": {
+   "id": 9,
+   "name": "Das lange Wochenend-Meme (Comic)",
+   "body": null,
+   "url": "demo://img/comic_tall.png",
+   "url_content_type": "image/png",
+   "thumbnail_url": null,
+   "published": "2026-11-28T23:12:07.123456Z",
+   "nsfw": false,
+   "ap_id": "https://lemmy.demo/post/9",
+   "embed_title": null,
+   "embed_description": null
+  },
+  "creator": {
+   "id": 3,
+   "name": "pixelpeter",
+   "display_name": null,
+   "actor_id": "https://lemmy.demo/u/pixelpeter",
+   "avatar": "demo://img/avatar3.png",
+   "local": true
+  },
+  "community": {
+   "id": 1,
+   "name": "memes",
+   "title": "Memes",
+   "actor_id": "https://lemmy.demo/c/memes",
+   "nsfw": false
+  },
+  "counts": {
+   "post_id": 9,
+   "score": 877,
+   "upvotes": 877,
+   "downvotes": 0,
+   "comments": 33
+  }
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "jwt": "demo-jwt",
+ "registration_created": false,
+ "verify_email_sent": false
+}

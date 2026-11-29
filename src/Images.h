@@ -1,0 +1,63 @@
+// Image cache: downloads and decodes on worker threads, uploads textures on
+// the main thread, evicts least recently used entries over a memory budget.
+#pragma once
+
+#include "Jobs.h"
+
+#include <SDL.h>
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+enum class ImageClass { Avatar, Preview, Full };
+
+struct ImageEntry {
+    enum State { Queued, Ready, Failed } state = Queued;
+    std::vector<SDL_Texture*> frames;
+    std::vector<int> delaysMs;
+    int totalMs = 0;
+    int w = 0, h = 0;       // texture size
+    int srcW = 0, srcH = 0; // original size
+    size_t bytes = 0;
+    std::string error;
+    uint64_t lastUse = 0;
+    std::shared_ptr<std::atomic<uint64_t>> wanted; // last frame it was asked for
+    bool animated() const { return frames.size() > 1; }
+};
+
+class ImageCache {
+public:
+    ImageCache(SDL_Renderer* r, Jobs& jobs, size_t budgetBytes);
+    ~ImageCache();
+
+    // Returns the entry (requests it if needed). Never null for non-empty url.
+    ImageEntry* get(const std::string& url, ImageClass cls);
+    // Current animation frame (or the only one); null if not ready.
+    SDL_Texture* texture(ImageEntry* e, uint32_t nowMs) const;
+    // Original aspect ratio if known (from a loaded entry of any class).
+    bool knownSize(const std::string& url, int& w, int& h) const;
+
+    void frame(uint64_t frameNo); // call once per frame: eviction
+    int pending() const { return pending_; }
+    size_t usedBytes() const { return used_; }
+    // Bump when a size became known (layouts depending on it are stale).
+    int sizeVersion() const { return sizeVersion_; }
+
+private:
+    void evict();
+    SDL_Renderer* renderer_;
+    Jobs& jobs_;
+    size_t budget_;
+    size_t used_ = 0;
+    uint64_t frameNo_ = 0;
+    int pending_ = 0;
+    int sizeVersion_ = 0;
+    std::unordered_map<std::string, std::unique_ptr<ImageEntry>> entries_;
+    std::unordered_map<std::string, std::pair<int, int>> sizes_;
+    std::shared_ptr<std::atomic<bool>> alive_;
+    std::shared_ptr<std::atomic<uint64_t>> currentFrame_;
+};

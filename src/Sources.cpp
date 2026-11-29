@@ -1,0 +1,767 @@
+#include "Sources.h"
+
+#include "Http.h"
+#include "RichTextParse.h"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cstdio>
+#include <functional>
+#include <map>
+
+using nlohmann::json;
+
+namespace {
+
+// ------------------------------------------------------------ JSON helpers
+
+std::string str(const json& j, const char* key) {
+    if (!j.is_object()) return "";
+    auto it = j.find(key);
+    if (it == j.end() || !it->is_string()) return "";
+    return it->get<std::string>();
+}
+long long num(const json& j, const char* key) {
+    if (!j.is_object()) return 0;
+    auto it = j.find(key);
+    if (it == j.end()) return 0;
+    if (it->is_number()) return it->get<long long>();
+    if (it->is_string()) return std::atoll(it->get<std::string>().c_str());
+    return 0;
+}
+bool flag(const json& j, const char* key) {
+    if (!j.is_object()) return false;
+    auto it = j.find(key);
+    return it != j.end() && it->is_boolean() && it->get<bool>();
+}
+const json& obj(const json& j, const char* key) {
+    static const json null;
+    if (!j.is_object()) return null;
+    auto it = j.find(key);
+    return it == j.end() ? null : *it;
+}
+
+std::string hostOf(const std::string& url) {
+    size_t p = url.find("://");
+    size_t s = p == std::string::npos ? 0 : p + 3;
+    size_t e = url.find('/', s);
+    return url.substr(s, e == std::string::npos ? std::string::npos : e - s);
+}
+
+std::string stripSlash(std::string s) {
+    while (!s.empty() && s.back() == '/') s.pop_back();
+    if (!s.empty() && s.find("://") == std::string::npos) s = "https://" + s;
+    return s;
+}
+
+bool parseJson(const HttpResponse& r, json& out, std::string& error) {
+    if (!r.ok()) {
+        if (r.status == 0) error = r.error.empty() ? "keine Verbindung" : r.error;
+        else {
+            error = "HTTP " + std::to_string(r.status);
+            json e = json::parse(r.body, nullptr, false);
+            if (e.is_object()) {
+                std::string m = str(e, "error_description");
+                if (m.empty()) m = str(e, "message");
+                if (m.empty()) m = str(e, "error");
+                if (!m.empty()) error += ": " + m;
+            }
+        }
+        return false;
+    }
+    out = json::parse(r.body, nullptr, false);
+    if (out.is_discarded()) {
+        error = "ungültige Antwort (kein JSON)";
+        return false;
+    }
+    return true;
+}
+
+bool looksLikeImage(const std::string& url) {
+    std::string u = url;
+    size_t q = u.find('?');
+    if (q != std::string::npos) u = u.substr(0, q);
+    for (char& c : u) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (const char* ext : {".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".bmp"})
+        if (u.size() > std::strlen(ext) && u.compare(u.size() - std::strlen(ext), std::strlen(ext), ext) == 0)
+            return true;
+    return false;
+}
+bool looksLikeVideo(const std::string& url) {
+    std::string u = url.substr(0, url.find('?'));
+    for (const char* ext : {".mp4", ".webm", ".mov", ".m3u8"})
+        if (u.size() > std::strlen(ext) && u.compare(u.size() - std::strlen(ext), std::strlen(ext), ext) == 0)
+            return true;
+    return false;
+}
+
+// pict-rs (Lemmy's image server) can scale on the fly.
+std::string pictrsThumb(const std::string& url, int size) {
+    if (url.find("/pictrs/image/") == std::string::npos || url.find('?') != std::string::npos) return url;
+    return url + "?thumbnail=" + std::to_string(size);
+}
+
+// ========================================================= Mastodon/Pixelfed
+
+PostPtr parseMastodon(const json& j, Platform platform, const std::string& host) {
+    if (!j.is_object()) return nullptr;
+    auto p = std::make_shared<Post>();
+    p->platform = platform;
+    const json* s = &j;
+    const json& reblog = obj(j, "reblog");
+    p->cursorId = str(j, "id");
+    p->sortTime = parseIsoTime(str(j, "created_at"));
+    if (reblog.is_object()) {
+        const json& by = obj(j, "account");
+        p->boostedBy = str(by, "display_name");
+        if (p->boostedBy.empty()) p->boostedBy = str(by, "username");
+        s = &reblog;
+    }
+    const json& st = *s;
+    p->id = str(st, "id");
+    p->url = str(st, "url");
+    if (p->url.empty()) p->url = str(st, "uri");
+    p->createdAt = parseIsoTime(str(st, "created_at"));
+    if (!p->sortTime) p->sortTime = p->createdAt;
+    const json& acc = obj(st, "account");
+    p->author.displayName = str(acc, "display_name");
+    if (p->author.displayName.empty()) p->author.displayName = str(acc, "username");
+    std::string acct = str(acc, "acct");
+    if (acct.find('@') == std::string::npos && !host.empty()) acct += "@" + host;
+    p->author.handle = "@" + acct;
+    p->author.avatarUrl = str(acc, "avatar_static");
+    if (p->author.avatarUrl.empty()) p->author.avatarUrl = str(acc, "avatar");
+
+    std::vector<std::string> inlineImages;
+    p->body = parseHtml(str(st, "content"), &inlineImages);
+    p->contentWarning = decodeEntities(str(st, "spoiler_text"));
+    p->sensitive = flag(st, "sensitive");
+    p->parentId = str(st, "in_reply_to_id");
+    std::string replyAcc = str(st, "in_reply_to_account_id");
+    if (!replyAcc.empty()) {
+        for (const auto& m : obj(st, "mentions")) {
+            if (str(m, "id") == replyAcc) p->replyTo = "@" + str(m, "acct");
+        }
+        if (p->replyTo.empty() && replyAcc == str(acc, "id")) p->replyTo = "Thread";
+        if (p->replyTo.empty()) p->replyTo = "Antwort";
+    }
+
+    for (const auto& m : obj(st, "media_attachments")) {
+        Media media;
+        std::string type = str(m, "type");
+        media.kind = type == "image" ? MediaKind::Image : type == "video" ? MediaKind::Video
+                   : type == "gifv" ? MediaKind::Gifv : type == "audio" ? MediaKind::Audio : MediaKind::Unknown;
+        media.previewUrl = str(m, "preview_url");
+        media.fullUrl = str(m, "url");
+        if (media.fullUrl.empty()) media.fullUrl = str(m, "remote_url");
+        if (media.previewUrl.empty()) media.previewUrl = media.fullUrl;
+        // Videos: the full "url" is an mp4; the viewer uses the preview.
+        if (media.kind != MediaKind::Image) media.fullUrl = media.previewUrl;
+        media.alt = str(m, "description");
+        const json& meta = obj(m, "meta");
+        const json& dims = obj(meta, "original").is_object() ? obj(meta, "original") : obj(meta, "small");
+        media.width = static_cast<int>(num(dims, "width"));
+        media.height = static_cast<int>(num(dims, "height"));
+        if (media.kind == MediaKind::Unknown && looksLikeImage(media.fullUrl)) media.kind = MediaKind::Image;
+        if (!media.previewUrl.empty()) p->media.push_back(media);
+    }
+    for (const std::string& u : inlineImages) {
+        Media m;
+        m.previewUrl = m.fullUrl = u;
+        p->media.push_back(m);
+    }
+    const json& card = obj(st, "card");
+    if (card.is_object() && p->media.empty()) {
+        p->card.url = str(card, "url");
+        p->card.title = decodeEntities(str(card, "title"));
+        p->card.description = decodeEntities(str(card, "description"));
+        p->card.imageUrl = str(card, "image");
+    }
+    // Mastodon 4.4+ quotes
+    const json& quote = obj(st, "quote");
+    if (quote.is_object()) {
+        const json& qs = obj(quote, "quoted_status");
+        if (qs.is_object()) p->quote = parseMastodon(qs, platform, host);
+    }
+    p->replies = static_cast<int>(num(st, "replies_count"));
+    p->boosts = static_cast<int>(num(st, "reblogs_count"));
+    p->likes = static_cast<int>(num(st, "favourites_count"));
+    return p;
+}
+
+class MastodonSource : public Source {
+public:
+    MastodonSource(Platform p, std::string instance, std::string token, std::string timeline)
+        : platform_(p), base_(stripSlash(instance)), token_(std::move(token)), timeline_(std::move(timeline)) {
+        host_ = hostOf(base_);
+    }
+    Platform platform() const override { return platform_; }
+    std::string label() const override { return host_; }
+
+    FetchResult fetch(bool reset) override {
+        FetchResult r;
+        if (reset) maxId_.clear();
+        std::string path = "/api/v1/timelines/home";
+        if (timeline_ == "local") path = "/api/v1/timelines/public?local=true";
+        else if (timeline_ == "public") path = "/api/v1/timelines/public";
+        else if (token_.empty()) path = "/api/v1/timelines/public?local=true";
+        std::string url = base_ + path + (path.find('?') == std::string::npos ? "?" : "&") + "limit=30";
+        if (!maxId_.empty()) url += "&max_id=" + maxId_;
+        json j;
+        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        if (!j.is_array()) {
+            r.error = "unerwartete Antwort";
+            return r;
+        }
+        for (const auto& s : j) {
+            PostPtr p = parseMastodon(s, platform_, host_);
+            if (!p) continue;
+            maxId_ = p->cursorId;
+            r.posts.push_back(p);
+        }
+        r.end = j.empty();
+        return r;
+    }
+
+    ThreadResult thread(const Post& post) override {
+        ThreadResult r;
+        json root, ctx;
+        if (!parseJson(http::get(base_ + "/api/v1/statuses/" + post.id, auth()), root, r.error)) return r;
+        r.thread.root = parseMastodon(root, platform_, host_);
+        if (!parseJson(http::get(base_ + "/api/v1/statuses/" + post.id + "/context", auth()), ctx, r.error))
+            return r;
+        for (const auto& s : obj(ctx, "ancestors"))
+            if (PostPtr p = parseMastodon(s, platform_, host_)) r.thread.ancestors.push_back(p);
+        std::map<std::string, int> depth;
+        depth[post.id] = 0;
+        for (const auto& s : obj(ctx, "descendants")) {
+            PostPtr p = parseMastodon(s, platform_, host_);
+            if (!p) continue;
+            auto it = depth.find(p->parentId);
+            p->depth = it == depth.end() ? 1 : it->second + 1;
+            depth[p->id] = p->depth;
+            r.thread.replies.push_back(p);
+        }
+        return r;
+    }
+
+private:
+    std::vector<std::string> auth() const {
+        if (token_.empty()) return {};
+        return {"Authorization: Bearer " + token_};
+    }
+    Platform platform_;
+    std::string base_, host_, token_, timeline_, maxId_;
+};
+
+// ================================================================ Bluesky
+
+std::string bskyWebUrl(const std::string& uri, const std::string& handle) {
+    size_t slash = uri.rfind('/');
+    if (slash == std::string::npos) return "";
+    return "https://bsky.app/profile/" + handle + "/post/" + uri.substr(slash + 1);
+}
+
+std::string smallAvatar(std::string url) {
+    size_t p = url.find("/img/avatar/");
+    if (p != std::string::npos) url.replace(p, 12, "/img/avatar_thumbnail/");
+    return url;
+}
+
+void parseBskyEmbed(const json& e, Post& p, int nesting);
+
+PostPtr bskyRecordPost(const json& rec, int nesting) {
+    // app.bsky.embed.record#viewRecord
+    auto q = std::make_shared<Post>();
+    q->platform = Platform::Bluesky;
+    q->id = str(rec, "uri");
+    const json& a = obj(rec, "author");
+    q->author.displayName = str(a, "displayName");
+    q->author.handle = "@" + str(a, "handle");
+    if (q->author.displayName.empty()) q->author.displayName = str(a, "handle");
+    q->author.avatarUrl = smallAvatar(str(a, "avatar"));
+    const json& v = obj(rec, "value");
+    q->body = parseFacets(str(v, "text"), obj(v, "facets"));
+    q->createdAt = parseIsoTime(str(v, "createdAt"));
+    q->url = bskyWebUrl(q->id, str(a, "handle"));
+    if (nesting < 1) {
+        for (const auto& e : obj(rec, "embeds")) parseBskyEmbed(e, *q, nesting + 1);
+    }
+    return q;
+}
+
+void parseBskyEmbed(const json& e, Post& p, int nesting) {
+    std::string type = str(e, "$type");
+    if (type == "app.bsky.embed.images#view") {
+        for (const auto& im : obj(e, "images")) {
+            Media m;
+            m.previewUrl = str(im, "thumb");
+            m.fullUrl = str(im, "fullsize");
+            m.alt = str(im, "alt");
+            const json& ar = obj(im, "aspectRatio");
+            m.width = static_cast<int>(num(ar, "width"));
+            m.height = static_cast<int>(num(ar, "height"));
+            if (!m.previewUrl.empty()) p.media.push_back(m);
+        }
+    } else if (type == "app.bsky.embed.video#view") {
+        Media m;
+        m.kind = MediaKind::Video;
+        m.previewUrl = m.fullUrl = str(e, "thumbnail");
+        m.alt = str(e, "alt");
+        const json& ar = obj(e, "aspectRatio");
+        m.width = static_cast<int>(num(ar, "width"));
+        m.height = static_cast<int>(num(ar, "height"));
+        if (!m.previewUrl.empty()) p.media.push_back(m);
+    } else if (type == "app.bsky.embed.external#view") {
+        const json& x = obj(e, "external");
+        std::string uri = str(x, "uri");
+        // GIFs from Tenor arrive as external embeds pointing at the .gif
+        if (looksLikeImage(uri) && uri.find(".gif") != std::string::npos) {
+            Media m;
+            m.kind = MediaKind::Image;
+            m.previewUrl = str(x, "thumb").empty() ? uri : str(x, "thumb");
+            m.fullUrl = uri;
+            m.alt = str(x, "description");
+            p.media.push_back(m);
+        } else {
+            p.card.url = uri;
+            p.card.title = str(x, "title");
+            p.card.description = str(x, "description");
+            p.card.imageUrl = str(x, "thumb");
+        }
+    } else if (type == "app.bsky.embed.record#view") {
+        const json& rec = obj(e, "record");
+        std::string rt = str(rec, "$type");
+        if (rt == "app.bsky.embed.record#viewRecord") {
+            p.quote = bskyRecordPost(rec, nesting);
+        } else if (rt == "app.bsky.embed.record#viewNotFound" || rt == "app.bsky.embed.record#viewBlocked" ||
+                   rt == "app.bsky.embed.record#viewDetached") {
+            auto q = std::make_shared<Post>();
+            q->platform = Platform::Bluesky;
+            Block b;
+            b.spans.push_back({"[Zitierter Beitrag nicht verfügbar]", StyleItalic, ""});
+            q->body.blocks.push_back(b);
+            p.quote = q;
+        }
+        // feed generators, lists etc. are ignored
+    } else if (type == "app.bsky.embed.recordWithMedia#view") {
+        parseBskyEmbed(obj(e, "media"), p, nesting);
+        const json& rec = obj(obj(e, "record"), "record");
+        if (str(rec, "$type") == "app.bsky.embed.record#viewRecord") p.quote = bskyRecordPost(rec, nesting);
+    }
+}
+
+bool bskySensitive(const json& labels) {
+    for (const auto& l : labels) {
+        std::string v = str(l, "val");
+        if (v == "porn" || v == "sexual" || v == "nudity" || v == "graphic-media" || v == "gore") return true;
+    }
+    return false;
+}
+
+PostPtr parseBskyPost(const json& pv) {
+    if (!pv.is_object() || !pv.contains("record")) return nullptr;
+    auto p = std::make_shared<Post>();
+    p->platform = Platform::Bluesky;
+    p->id = str(pv, "uri");
+    p->cid = str(pv, "cid");
+    const json& a = obj(pv, "author");
+    std::string handle = str(a, "handle");
+    p->author.displayName = str(a, "displayName");
+    if (p->author.displayName.empty()) p->author.displayName = handle;
+    p->author.handle = "@" + handle;
+    p->author.avatarUrl = smallAvatar(str(a, "avatar"));
+    const json& rec = obj(pv, "record");
+    p->body = parseFacets(str(rec, "text"), obj(rec, "facets"));
+    p->createdAt = parseIsoTime(str(rec, "createdAt"));
+    p->sortTime = parseIsoTime(str(pv, "indexedAt"));
+    if (!p->sortTime) p->sortTime = p->createdAt;
+    p->url = bskyWebUrl(p->id, handle);
+    p->parentId = str(obj(obj(rec, "reply"), "parent"), "uri");
+    parseBskyEmbed(obj(pv, "embed"), *p, 0);
+    p->sensitive = bskySensitive(obj(pv, "labels"));
+    p->replies = static_cast<int>(num(pv, "replyCount"));
+    p->boosts = static_cast<int>(num(pv, "repostCount") + num(pv, "quoteCount"));
+    p->likes = static_cast<int>(num(pv, "likeCount"));
+    return p;
+}
+
+class BlueskySource : public Source {
+public:
+    BlueskySource(std::string service, std::string handle, std::string password, std::string feed)
+        : service_(stripSlash(service)), handle_(std::move(handle)), password_(std::move(password)),
+          feed_(std::move(feed)) {}
+    Platform platform() const override { return Platform::Bluesky; }
+    std::string label() const override { return handle_.empty() ? "bsky (öffentlich)" : handle_; }
+
+    FetchResult fetch(bool reset) override {
+        FetchResult r;
+        if (reset) cursor_.clear();
+        if (!reset && cursor_.empty() && started_) {
+            r.end = true;
+            return r;
+        }
+        started_ = true;
+        std::string url;
+        bool authed = !handle_.empty() && !password_.empty();
+        if (authed && feed_ != "discover") {
+            if (!ensureSession(r.error)) return r;
+            url = pds_ + "/xrpc/app.bsky.feed.getTimeline?limit=30";
+        } else {
+            if (authed && !ensureSession(r.error)) return r;
+            std::string gen = "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot";
+            url = (authed ? pds_ : publicApi()) + "/xrpc/app.bsky.feed.getFeed?limit=30&feed=" + http::urlEncode(gen);
+        }
+        if (!cursor_.empty()) url += "&cursor=" + http::urlEncode(cursor_);
+        json j;
+        if (!call(url, j, r.error)) return r;
+        cursor_ = str(j, "cursor");
+        for (const auto& item : obj(j, "feed")) {
+            PostPtr p = parseBskyPost(obj(item, "post"));
+            if (!p) continue;
+            const json& reason = obj(item, "reason");
+            if (str(reason, "$type") == "app.bsky.feed.defs#reasonRepost") {
+                const json& by = obj(reason, "by");
+                p->boostedBy = str(by, "displayName");
+                if (p->boostedBy.empty()) p->boostedBy = str(by, "handle");
+                std::time_t t = parseIsoTime(str(reason, "indexedAt"));
+                if (t) p->sortTime = t;
+            }
+            const json& parent = obj(obj(item, "reply"), "parent");
+            if (parent.is_object()) {
+                std::string h = str(obj(parent, "author"), "handle");
+                p->replyTo = h.empty() ? "Antwort" : "@" + h;
+            }
+            r.posts.push_back(p);
+        }
+        r.end = cursor_.empty();
+        return r;
+    }
+
+    ThreadResult thread(const Post& post) override {
+        ThreadResult r;
+        bool authed = !handle_.empty() && !password_.empty();
+        if (authed && !ensureSession(r.error)) return r;
+        std::string url = (authed ? pds_ : publicApi()) + "/xrpc/app.bsky.feed.getPostThread?depth=6&parentHeight=4&uri=" +
+                          http::urlEncode(post.id);
+        json j;
+        if (!call(url, j, r.error)) return r;
+        const json& t = obj(j, "thread");
+        r.thread.root = parseBskyPost(obj(t, "post"));
+        if (!r.thread.root) {
+            r.error = "Beitrag nicht verfügbar";
+            return r;
+        }
+        // Ancestors: walk parents up, then reverse.
+        const json* par = &obj(t, "parent");
+        while (par->is_object() && par->contains("post")) {
+            if (PostPtr p = parseBskyPost(obj(*par, "post"))) r.thread.ancestors.push_back(p);
+            par = &obj(*par, "parent");
+        }
+        std::reverse(r.thread.ancestors.begin(), r.thread.ancestors.end());
+        std::function<void(const json&, int)> walk = [&](const json& replies, int depth) {
+            for (const auto& rep : replies) {
+                PostPtr p = parseBskyPost(obj(rep, "post"));
+                if (!p) continue;
+                p->depth = depth;
+                r.thread.replies.push_back(p);
+                if (depth < 8) walk(obj(rep, "replies"), depth + 1);
+            }
+        };
+        walk(obj(t, "replies"), 1);
+        return r;
+    }
+
+private:
+    std::string publicApi() const {
+        return service_.find("demo://") == 0 ? service_ : "https://public.api.bsky.app";
+    }
+    bool ensureSession(std::string& error) {
+        if (!access_.empty()) return true;
+        json body = {{"identifier", handle_}, {"password", password_}};
+        json j;
+        if (!parseJson(http::postJson(service_ + "/xrpc/com.atproto.server.createSession", body.dump()), j, error)) {
+            error = "Anmeldung: " + error;
+            return false;
+        }
+        access_ = str(j, "accessJwt");
+        refresh_ = str(j, "refreshJwt");
+        pds_ = service_;
+        for (const auto& s : obj(obj(j, "didDoc"), "service")) {
+            if (str(s, "id") == "#atproto_pds" && !str(s, "serviceEndpoint").empty())
+                pds_ = stripSlash(str(s, "serviceEndpoint"));
+        }
+        if (access_.empty()) {
+            error = "Anmeldung: kein Token erhalten";
+            return false;
+        }
+        return true;
+    }
+    bool refresh(std::string& error) {
+        HttpRequest req;
+        req.method = "POST";
+        req.url = service_ + "/xrpc/com.atproto.server.refreshSession";
+        req.headers = {"Authorization: Bearer " + refresh_, "Accept: application/json"};
+        json j;
+        if (!parseJson(http::perform(req), j, error)) {
+            access_.clear();
+            return ensureSession(error);
+        }
+        access_ = str(j, "accessJwt");
+        refresh_ = str(j, "refreshJwt");
+        return !access_.empty();
+    }
+    bool call(const std::string& url, json& j, std::string& error) {
+        auto hdr = [&]() {
+            std::vector<std::string> h;
+            if (!access_.empty()) h.push_back("Authorization: Bearer " + access_);
+            return h;
+        };
+        HttpResponse resp = http::get(url, hdr());
+        if (resp.status == 400 && resp.body.find("ExpiredToken") != std::string::npos) {
+            if (!refresh(error)) return false;
+            resp = http::get(url, hdr());
+        }
+        return parseJson(resp, j, error);
+    }
+
+    std::string service_, handle_, password_, feed_;
+    std::string access_, refresh_, pds_, cursor_;
+    bool started_ = false;
+};
+
+// ================================================================== Lemmy
+
+PostPtr parseLemmyPost(const json& pv, const std::string& host) {
+    const json& post = obj(pv, "post");
+    if (!post.is_object()) return nullptr;
+    auto p = std::make_shared<Post>();
+    p->platform = Platform::Lemmy;
+    p->id = std::to_string(num(post, "id"));
+    p->title = decodeEntities(str(post, "name"));
+    p->url = str(post, "ap_id");
+    p->createdAt = p->sortTime = parseIsoTime(str(post, "published"));
+    const json& creator = obj(pv, "creator");
+    p->author.displayName = str(creator, "display_name");
+    if (p->author.displayName.empty()) p->author.displayName = str(creator, "name");
+    p->author.handle = str(creator, "name") + "@" + hostOf(str(creator, "actor_id"));
+    p->author.avatarUrl = pictrsThumb(str(creator, "avatar"), 96);
+    const json& com = obj(pv, "community");
+    p->community = str(com, "name") + "@" + hostOf(str(com, "actor_id"));
+    p->sensitive = flag(post, "nsfw") || flag(com, "nsfw");
+
+    std::vector<Media> bodyImages;
+    p->body = parseMarkdown(str(post, "body"), &bodyImages);
+
+    std::string url = str(post, "url");
+    std::string ctype = str(post, "url_content_type");
+    std::string thumb = str(post, "thumbnail_url");
+    if (!url.empty()) {
+        bool img = ctype.compare(0, 6, "image/") == 0 || looksLikeImage(url);
+        bool vid = ctype.compare(0, 6, "video/") == 0 || looksLikeVideo(url);
+        if (img) {
+            Media m;
+            m.fullUrl = url;
+            // GIFs: keep the original for the preview too, so it animates.
+            bool gif = ctype == "image/gif" || url.find(".gif") != std::string::npos;
+            m.previewUrl = gif ? url : (!thumb.empty() ? pictrsThumb(thumb, 720) : pictrsThumb(url, 720));
+            m.alt = str(post, "alt_text");
+            p->media.push_back(m);
+        } else if (vid && !thumb.empty()) {
+            Media m;
+            m.kind = MediaKind::Video;
+            m.previewUrl = m.fullUrl = pictrsThumb(thumb, 720);
+            p->media.push_back(m);
+        } else {
+            p->card.url = url;
+            p->card.title = decodeEntities(str(post, "embed_title"));
+            p->card.description = decodeEntities(str(post, "embed_description"));
+            p->card.imageUrl = thumb.empty() ? "" : pictrsThumb(thumb, 256);
+        }
+    }
+    for (Media& m : bodyImages) {
+        m.previewUrl = pictrsThumb(m.fullUrl, 720);
+        p->media.push_back(m);
+    }
+    const json& counts = obj(pv, "counts");
+    p->score = static_cast<int>(num(counts, "score"));
+    p->replies = static_cast<int>(num(counts, "comments"));
+    p->hasScore = true;
+    (void)host;
+    return p;
+}
+
+PostPtr parseLemmyComment(const json& cv) {
+    const json& c = obj(cv, "comment");
+    if (!c.is_object()) return nullptr;
+    auto p = std::make_shared<Post>();
+    p->platform = Platform::Lemmy;
+    p->id = "c" + std::to_string(num(c, "id"));
+    p->lemmyPath = str(c, "path");
+    p->createdAt = p->sortTime = parseIsoTime(str(c, "published"));
+    const json& creator = obj(cv, "creator");
+    p->author.displayName = str(creator, "display_name");
+    if (p->author.displayName.empty()) p->author.displayName = str(creator, "name");
+    p->author.handle = str(creator, "name") + "@" + hostOf(str(creator, "actor_id"));
+    p->author.avatarUrl = pictrsThumb(str(creator, "avatar"), 96);
+    if (flag(c, "deleted") || flag(c, "removed")) {
+        Block b;
+        b.spans.push_back({flag(c, "removed") ? "[entfernt]" : "[gelöscht]", StyleItalic, ""});
+        p->body.blocks.push_back(b);
+    } else {
+        std::vector<Media> imgs;
+        p->body = parseMarkdown(str(c, "content"), &imgs);
+        for (Media& m : imgs) {
+            m.previewUrl = pictrsThumb(m.fullUrl, 720);
+            p->media.push_back(m);
+        }
+    }
+    const json& counts = obj(cv, "counts");
+    p->score = static_cast<int>(num(counts, "score"));
+    p->replies = static_cast<int>(num(counts, "child_count"));
+    p->hasScore = true;
+    p->url = str(c, "ap_id");
+    return p;
+}
+
+class LemmySource : public Source {
+public:
+    LemmySource(std::string instance, std::string user, std::string pass, std::string listing, std::string sort)
+        : base_(stripSlash(instance)), user_(std::move(user)), pass_(std::move(pass)), listing_(std::move(listing)),
+          sort_(std::move(sort)) {
+        host_ = hostOf(base_);
+        if (listing_.empty()) listing_ = user_.empty() ? "All" : "Subscribed";
+        if (sort_.empty()) sort_ = "New";
+    }
+    Platform platform() const override { return Platform::Lemmy; }
+    std::string label() const override { return user_.empty() ? host_ : user_ + "@" + host_; }
+
+    FetchResult fetch(bool reset) override {
+        FetchResult r;
+        if (reset) {
+            page_ = 1;
+            cursor_.clear();
+        }
+        if (!user_.empty() && !login(r.error)) return r;
+        std::string url = base_ + "/api/v3/post/list?limit=25&type_=" + listing_ + "&sort=" + sort_;
+        if (!cursor_.empty()) url += "&page_cursor=" + http::urlEncode(cursor_);
+        else if (page_ > 1) url += "&page=" + std::to_string(page_);
+        json j;
+        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        for (const auto& pv : obj(j, "posts"))
+            if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
+        cursor_ = str(j, "next_page");
+        ++page_;
+        r.end = obj(j, "posts").empty();
+        return r;
+    }
+
+    ThreadResult thread(const Post& post) override {
+        ThreadResult r;
+        if (!user_.empty() && !login(r.error)) return r;
+        json pj;
+        if (parseJson(http::get(base_ + "/api/v3/post?id=" + post.id, auth()), pj, r.error))
+            r.thread.root = parseLemmyPost(obj(pj, "post_view"), host_);
+        if (!r.thread.root) {
+            r.error.clear();
+            r.thread.root = std::make_shared<Post>(post);
+        }
+        json j;
+        std::string url = base_ + "/api/v3/comment/list?post_id=" + post.id +
+                          "&sort=Top&type_=All&max_depth=8&limit=50";
+        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        // Build the tree from "0.12.34" paths, keep the server's order.
+        std::map<std::string, std::vector<PostPtr>> children;
+        std::vector<PostPtr> all;
+        for (const auto& cv : obj(j, "comments")) {
+            PostPtr c = parseLemmyComment(cv);
+            if (!c) continue;
+            std::string path = c->lemmyPath;
+            size_t last = path.rfind('.');
+            size_t prev = last == std::string::npos ? std::string::npos : path.rfind('.', last - 1);
+            std::string parent = (last == std::string::npos) ? "0"
+                                 : path.substr(prev == std::string::npos ? 0 : prev + 1,
+                                               last - (prev == std::string::npos ? 0 : prev + 1));
+            c->parentId = parent;
+            children[parent].push_back(c);
+            all.push_back(c);
+        }
+        std::function<void(const std::string&, int)> walk = [&](const std::string& id, int depth) {
+            auto it = children.find(id);
+            if (it == children.end()) return;
+            for (const PostPtr& c : it->second) {
+                c->depth = depth;
+                r.thread.replies.push_back(c);
+                walk(c->id.substr(1), depth + 1);
+            }
+        };
+        walk("0", 1);
+        // Orphans (parent not loaded) at the end.
+        if (r.thread.replies.size() < all.size()) {
+            for (const PostPtr& c : all) {
+                if (std::find(r.thread.replies.begin(), r.thread.replies.end(), c) == r.thread.replies.end()) {
+                    c->depth = 1;
+                    r.thread.replies.push_back(c);
+                }
+            }
+        }
+        return r;
+    }
+
+private:
+    bool login(std::string& error) {
+        if (!jwt_.empty()) return true;
+        json body = {{"username_or_email", user_}, {"password", pass_}};
+        json j;
+        if (!parseJson(http::postJson(base_ + "/api/v3/user/login", body.dump()), j, error)) {
+            error = "Anmeldung: " + error;
+            return false;
+        }
+        jwt_ = str(j, "jwt");
+        if (jwt_.empty()) {
+            error = "Anmeldung: kein Token (E-Mail bestätigt?)";
+            return false;
+        }
+        return true;
+    }
+    std::vector<std::string> auth() const {
+        if (jwt_.empty()) return {};
+        return {"Authorization: Bearer " + jwt_};
+    }
+    std::string base_, host_, user_, pass_, listing_, sort_, jwt_, cursor_;
+    int page_ = 1;
+};
+
+} // namespace
+
+PostPtr mastodonStatus(const std::string& text, Platform p) {
+    json j = json::parse(text, nullptr, false);
+    return parseMastodon(j, p, "test.social");
+}
+
+std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vector<std::string>& warnings) {
+    std::vector<std::unique_ptr<Source>> out;
+    for (const char* sec : {"mastodon", "pixelfed"}) {
+        if (!cfg.hasSection(sec) || !cfg.getBool(sec, "enabled", true)) continue;
+        std::string inst = cfg.get(sec, "instance");
+        if (inst.empty()) continue;
+        std::string token = cfg.get(sec, "token");
+        Platform p = std::string(sec) == "pixelfed" ? Platform::Pixelfed : Platform::Mastodon;
+        if (token.empty()) warnings.push_back(std::string(sec) + ": kein Token - zeige öffentliche lokale Timeline");
+        out.push_back(std::make_unique<MastodonSource>(p, inst, token, cfg.get(sec, "timeline", "home")));
+    }
+    if (cfg.hasSection("bluesky") && cfg.getBool("bluesky", "enabled", true)) {
+        std::string handle = cfg.get("bluesky", "handle"), pw = cfg.get("bluesky", "app_password");
+        if (handle.empty() || pw.empty()) warnings.push_back("bluesky: kein Login - zeige Discover-Feed");
+        out.push_back(std::make_unique<BlueskySource>(cfg.get("bluesky", "service", "https://bsky.social"), handle, pw,
+                                                      cfg.get("bluesky", "feed", "timeline")));
+    }
+    if (cfg.hasSection("lemmy") && cfg.getBool("lemmy", "enabled", true)) {
+        std::string inst = cfg.get("lemmy", "instance");
+        if (!inst.empty())
+            out.push_back(std::make_unique<LemmySource>(inst, cfg.get("lemmy", "username"), cfg.get("lemmy", "password"),
+                                                        cfg.get("lemmy", "listing"), cfg.get("lemmy", "sort")));
+    }
+    return out;
+}

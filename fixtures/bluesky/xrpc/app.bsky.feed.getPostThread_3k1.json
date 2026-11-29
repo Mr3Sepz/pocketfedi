@@ -1,0 +1,121 @@
+{
+ "thread": {
+  "$type": "app.bsky.feed.defs#threadViewPost",
+  "post": {
+   "uri": "at://did:plc:demo5/app.bsky.feed.post/3k1",
+   "cid": "bafy3k1",
+   "author": {
+    "did": "did:plc:demo5",
+    "handle": "eva.bsky.social",
+    "displayName": "Eva 🦋",
+    "avatar": "demo://img/avatar5.png"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
+    "createdAt": "2026-11-28T23:56:07.000Z",
+    "facets": [
+     {
+      "index": {
+       "byteStart": 69,
+       "byteEnd": 83
+      },
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "retrohandheld"
+       }
+      ]
+     },
+     {
+      "index": {
+       "byteStart": 88,
+       "byteEnd": 104
+      },
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#mention",
+        "did": "did:plc:demo6"
+       }
+      ]
+     }
+    ]
+   },
+   "indexedAt": "2026-11-28T23:56:07.000Z",
+   "replyCount": 2,
+   "repostCount": 5,
+   "likeCount": 33,
+   "quoteCount": 0,
+   "labels": []
+  },
+  "replies": [
+   {
+    "$type": "app.bsky.feed.defs#threadViewPost",
+    "post": {
+     "uri": "at://did:plc:demo6/app.bsky.feed.post/3r1",
+     "cid": "bafy3r1",
+     "author": {
+      "did": "did:plc:demo6",
+      "handle": "tom.example.com",
+      "displayName": "Tom",
+      "avatar": "demo://img/avatar6.png"
+     },
+     "record": {
+      "$type": "app.bsky.feed.post",
+      "text": "Ich teste mit! Welche Firmware?",
+      "createdAt": "2026-11-28T23:57:07.000Z",
+      "reply": {
+       "parent": {
+        "uri": "at://did:plc:demo5/app.bsky.feed.post/3k1"
+       },
+       "root": {
+        "uri": "at://did:plc:demo5/app.bsky.feed.post/3k1"
+       }
+      }
+     },
+     "indexedAt": "2026-11-28T23:57:07.000Z",
+     "replyCount": 1,
+     "repostCount": 0,
+     "likeCount": 2,
+     "quoteCount": 0,
+     "labels": []
+    },
+    "replies": [
+     {
+      "$type": "app.bsky.feed.defs#threadViewPost",
+      "post": {
+       "uri": "at://did:plc:demo5/app.bsky.feed.post/3r2",
+       "cid": "bafy3r2",
+       "author": {
+        "did": "did:plc:demo5",
+        "handle": "eva.bsky.social",
+        "displayName": "Eva 🦋",
+        "avatar": "demo://img/avatar5.png"
+       },
+       "record": {
+        "$type": "app.bsky.feed.post",
+        "text": "muOS 🙂",
+        "createdAt": "2026-11-28T23:58:07.000Z",
+        "reply": {
+         "parent": {
+          "uri": "at://did:plc:demo6/app.bsky.feed.post/3r1"
+         },
+         "root": {
+          "uri": "at://did:plc:demo5/app.bsky.feed.post/3k1"
+         }
+        }
+       },
+       "indexedAt": "2026-11-28T23:58:07.000Z",
+       "replyCount": 0,
+       "repostCount": 0,
+       "likeCount": 0,
+       "quoteCount": 0,
+       "labels": []
+      },
+      "replies": []
+     }
+    ]
+   }
+  ]
+ }
+}

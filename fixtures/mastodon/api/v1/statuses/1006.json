@@ -1,0 +1,35 @@
+{
+ "id": "1006",
+ "created_at": "2026-11-28T22:47:07.000Z",
+ "url": "https://demo.social/@anna/1006",
+ "uri": "https://demo.social/users/anna/statuses/1006",
+ "account": {
+  "id": "100",
+  "username": "anna",
+  "acct": "anna",
+  "display_name": "Anna Beispiel 🌻",
+  "avatar": "demo://img/avatar0.png",
+  "avatar_static": "demo://img/avatar0.png",
+  "url": "https://demo.social/@anna"
+ },
+ "content": "<p><span class=\"h-card\"><a href=\"https://chaos.social/@ben\" class=\"u-url mention\">@<span>ben</span></a></span> Haha, so wahr 😂</p>",
+ "spoiler_text": "",
+ "sensitive": false,
+ "media_attachments": [],
+ "mentions": [
+  {
+   "id": "101",
+   "username": "ben",
+   "acct": "ben@chaos.social"
+  }
+ ],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": "1002",
+ "in_reply_to_account_id": "101",
+ "replies_count": 0,
+ "reblogs_count": 0,
+ "favourites_count": 5
+}

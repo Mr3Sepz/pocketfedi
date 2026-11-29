@@ -7,6 +7,8 @@ All people, posts and images are invented. Run: python3 tools/make_fixtures.py
 import json
 import math
 import os
+import shutil
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -142,8 +144,37 @@ def make_images():
     im.save(os.path.join(IMG, "card.jpg"), quality=85)
 
 
+def make_videos():
+    """Small H.264 test videos (MP4, looping GIF-video, HLS). Needs ffmpeg."""
+    out = os.path.join(OUT, "video")
+    if not shutil.which("ffmpeg"):
+        print("ffmpeg missing - keeping existing fixtures/video")
+        return
+    os.makedirs(os.path.join(out, "hls"), exist_ok=True)
+    def ff(*args):
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args], check=True, cwd=out)
+    ff("-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=44100",
+       "-t", "8", "-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-b:v", "500k", "-g", "50",
+       "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", "clip.mp4")
+    ff("-ss", "2", "-i", "clip.mp4", "-frames:v", "1", "-q:v", "4", "clip.jpg")
+    ff("-f", "lavfi", "-i", "mandelbrot=size=480x480:rate=20", "-t", "3", "-c:v", "libx264", "-preset", "veryfast",
+       "-b:v", "400k", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", "loop.mp4")
+    ff("-i", "loop.mp4", "-frames:v", "1", "-q:v", "4", "loop.jpg")
+    for f in os.listdir(os.path.join(out, "hls")):
+        os.remove(os.path.join(out, "hls", f))
+    ff("-f", "lavfi", "-i", "smptebars=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=44100",
+       "-t", "6", "-c:v", "libx264", "-preset", "veryfast", "-b:v", "400k", "-g", "50", "-pix_fmt", "yuv420p",
+       "-c:a", "aac", "-b:a", "64k", "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod",
+       "-hls_segment_filename", "hls/seg%d.ts", "hls/index.m3u8")
+    ff("-i", "hls/index.m3u8", "-frames:v", "1", "-q:v", "4", "hls.jpg")
+
+
 def img(name):
     return "demo://img/" + name
+
+
+def vid(name):
+    return "demo://video/" + name
 
 
 # ---------------------------------------------------------------- Mastodon
@@ -209,6 +240,16 @@ def make_mastodon():
                  media_attachments=[m_media("comic_tall.png", 720, 2600,
                                             "Sechs Comic-Felder: Ich will nur kurz das Fediverse checken ... drei Stunden später noch ein Thread.")],
                  replies_count=8, reblogs_count=140, favourites_count=410),
+        m_status(1010, 33, cleo, "<p>Kurzes Testvideo mit Ton 🎬</p>",
+                 media_attachments=[{"id": "v1", "type": "video", "url": vid("clip.mp4"), "preview_url": vid("clip.jpg"),
+                                     "description": "Testbild mit Sinuston, 8 Sekunden",
+                                     "meta": {"original": {"width": 640, "height": 360}}}],
+                 replies_count=1, reblogs_count=3, favourites_count=12),
+        m_status(1011, 47, ben, "<p>Endlosschleife (GIF) ♾️</p>",
+                 media_attachments=[{"id": "v2", "type": "gifv", "url": vid("loop.mp4"), "preview_url": vid("loop.jpg"),
+                                     "description": "Mandelbrot-Animation",
+                                     "meta": {"original": {"width": 480, "height": 480}}}],
+                 favourites_count=7),
         m_status(1008, 160, dev, '<p>日本語のテスト：こんにちは、フェディバース！ Ελληνικά, Кириллица, emoji 👩‍💻🇩🇪 ❤️</p>',
                  favourites_count=9),
     ]
@@ -343,7 +384,11 @@ def make_bluesky():
                 embed=b_images(("meme_webp.webp", 800, 800, "Niemand: / Lemmy: *webp*")), counts=(3, 22, 150))
     p6 = b_post("3k6", 100, news, "Sensibler Inhalt (Testbild)", embed=b_images(("photo4.jpg", 1200, 800, "Testbild")),
                 labels=[{"val": "graphic-media", "src": "did:plc:demo7"}])
-    feed = [{"post": p1}, {"post": p2}, {"post": p3},
+    p7 = b_post("3k7", 26, eva, "HLS-Video vom Handheld-Treffen 📹", embed={
+        "$type": "app.bsky.embed.video#view", "cid": "bafyvid", "playlist": vid("hls/index.m3u8"),
+        "thumbnail": vid("hls.jpg"), "alt": "Farbbalken mit Ton", "aspectRatio": {"width": 16, "height": 9}},
+        counts=(0, 2, 19))
+    feed = [{"post": p1}, {"post": p2}, {"post": p3}, {"post": p7},
             {"post": p4},
             {"post": b_post("3k0", 300, tom, "Alter Beitrag, von Eva geteilt", counts=(0, 1, 2)),
              "reason": {"$type": "app.bsky.feed.defs#reasonRepost", "by": eva, "indexedAt": ts(28)}},
@@ -427,6 +472,8 @@ def make_lemmy():
                url="https://example.org/h700-vergleich", thumb=img("card.jpg"),
                embed_title="H700-Handhelds im Vergleich", embed_description="RG35XX Plus, SP, H, 40XX und mehr.",
                score=95, comments=20),
+        l_post(13, 30, b, tech, "Video ohne Vorschaubild (MP4 direkt verlinkt)", url=vid("clip.mp4"),
+               ctype="video/mp4", score=42, comments=0),
         l_post(12, 140, c, memes, "WebP-Meme direkt von pict-rs", url=img("meme_webp.webp"), ctype="image/webp",
                score=640, comments=18),
     ]
@@ -472,6 +519,7 @@ def make_ini():
 
 if __name__ == "__main__":
     make_images()
+    make_videos()
     make_mastodon()
     make_pixelfed()
     make_bluesky()

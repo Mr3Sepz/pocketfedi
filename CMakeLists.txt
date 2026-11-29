@@ -29,11 +29,13 @@ add_executable(pocketfedi
   src/Sources.cpp
   src/Text.cpp
   src/Views.cpp
+  src/Video.cpp
+  src/VideoView.cpp
   src/stb_write_impl.c
   src/tests.cpp
 )
 target_include_directories(pocketfedi PRIVATE src third_party)
-target_link_libraries(pocketfedi PRIVATE PkgConfig::SDL2 Threads::Threads m)
+target_link_libraries(pocketfedi PRIVATE PkgConfig::SDL2 Threads::Threads m ${CMAKE_DL_LIBS})
 
 if(POCKETFEDI_STATIC_CURL)
   set(P ${CMAKE_PREFIX_PATH})

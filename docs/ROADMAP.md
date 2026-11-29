@@ -7,15 +7,16 @@
 - Threads und Kommentarbäume, Link-Vorschauen, Zitate, Inhaltswarnungen, sensible Medien
 - Demo-Modus, Selbsttests, Gerätetest-Skript
 
-## Stufe 2 – Aktionen und Entdecken (fertig, wartet auf den Gerätetest)
+## Stufe 2 – Aktionen und Entdecken (fertig, auf dem Gerät getestet)
 - Liken/Favorisieren, Boosten/Reposten, Up-/Downvote (Aktionsmenü auf Y)
 - Profile, Hashtag-Timelines (plattformübergreifend), Lemmy-Communities
 - Suche mit Bildschirmtastatur über alle Konten
 
-## Stufe 3 – Video
-- vorher prüfen: Bibliotheken der Firmware (`probe`), Leistung des H700
-- FFmpeg (nur H.264/AAC, MP4 und HLS) statisch, Software-Dekodierung bis ca. 480p,
-  Ton über SDL; Bluesky-HLS in der kleinsten Auflösung, Mastodon-MP4 vorab laden
+## Stufe 3 – Video (fertig, wartet auf den Gerätetest)
+- libmpv der Firmware per dlopen, Software-Rendering in eine SDL-Textur, Ton über mpv
+- MP4 (Mastodon, Pixelfed, Lemmy), HLS (Bluesky, kleinste Auflösung), GIF-Videos in Schleife
+- Gerätetest 2c: kein nutzbarer Hardware-Decoder, Software reicht bis 720p; Ton beim
+  Start aus dem Ports-Menü noch zu prüfen
 
 ## Danach – Komfort
 - **Konten auswählen**: mehrere Konten pro Plattform, im Menü umschalten (Wunsch aus dem Handtest)

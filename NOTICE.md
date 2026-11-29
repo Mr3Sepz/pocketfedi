@@ -9,6 +9,7 @@ pocketfedi itself is GPLv3. It bundles or links:
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) 1.4 | WebP decoding | BSD 3-clause |
 | [SDL2](https://libsdl.org) | window, input, rendering (firmware's copy at runtime) | zlib |
 | [stb_image, stb_truetype, stb_image_write](https://github.com/nothings/stb) | image decoding, font rasterising | public domain / MIT |
+| libmpv headers (`third_party/mpv`) | video playback API; libmpv itself is the firmware's, loaded at runtime | ISC |
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON | MIT |
 | DejaVu Sans / Sans Mono (`fonts/DejaVu*.ttf`) | text | Bitstream Vera / DejaVu license (free) |
 | Noto Color Emoji (`fonts/emoji.ttf`) | emoji | SIL Open Font License 1.1 |

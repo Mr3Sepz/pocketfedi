@@ -1,0 +1,38 @@
+{
+ "thread": {
+  "$type": "app.bsky.feed.defs#threadViewPost",
+  "post": {
+   "uri": "at://did:plc:demo5/app.bsky.feed.post/3k7",
+   "cid": "bafy3k7",
+   "author": {
+    "did": "did:plc:demo5",
+    "handle": "eva.bsky.social",
+    "displayName": "Eva 🦋",
+    "avatar": "demo://img/avatar5.png"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "text": "HLS-Video vom Handheld-Treffen 📹",
+    "createdAt": "2026-11-29T21:15:35.000Z"
+   },
+   "indexedAt": "2026-11-29T21:15:35.000Z",
+   "replyCount": 0,
+   "repostCount": 2,
+   "likeCount": 19,
+   "quoteCount": 0,
+   "labels": [],
+   "embed": {
+    "$type": "app.bsky.embed.video#view",
+    "cid": "bafyvid",
+    "playlist": "demo://video/hls/index.m3u8",
+    "thumbnail": "demo://video/hls.jpg",
+    "alt": "Farbbalken mit Ton",
+    "aspectRatio": {
+     "width": 16,
+     "height": 9
+    }
+   }
+  },
+  "replies": []
+ }
+}

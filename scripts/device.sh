@@ -68,7 +68,10 @@ shot:18_status,b,wait:5,find:Guten Morgen,y,wait:10,shot:19_actions,a,idle,wait:
 y,act:Anna,idle,wait:40,shot:21_profile,b,y,act:# handheld,idle,wait:40,shot:22_hashtag,b,\
 r2,wait:10,type:handheld,wait:5,shot:23_keyboard,start,idle,wait:40,shot:24_search,b,\
 find:Jedes,y,act:Upvote,idle,wait:20,y,wait:5,shot:25_lemmy_actions,act:!memes,idle,wait:40,shot:26_community,\
-b,y,act:meme_lord,idle,wait:40,shot:27_lemmy_profile,b,wait:5"
+b,y,act:meme_lord,idle,wait:40,shot:27_lemmy_profile,b,\
+find:Kurzes Testvideo,idle,wait:20,shot:28_video_feed,x,wait:150,shot:29_video_play,right,wait:40,shot:30_video_seek,\
+a,wait:20,shot:31_video_pause,up,wait:5,shot:32_video_volume,b,find:Endlosschleife,x,wait:120,shot:33_gifv,b,\
+find:HLS-Video,x,wait:200,shot:34_bsky_hls,b,find:Video ohne,x,wait:150,shot:35_lemmy_video,b,wait:5"
 
 # Read-only walk with real accounts: feed, a thread, a profile, a hashtag
 # from the first post that has one, a search. No likes or boosts.
@@ -149,7 +152,7 @@ case "$CMD" in
             echo "-- protocols"; ffmpeg -hide_banner -protocols 2>&1 | grep -E "^ +(https|tls|hls|crypto)$" | tr -s " " | tr "\n" " "; echo'
     for c in clip360 clip480 clip720; do
       echo "== software decode $c (4 threads)"
-      remote "ffmpeg -hide_banner -benchmark -threads 4 -i /tmp/pfvideo/$c.mp4 -an -f null - 2>&1 | grep -E 'frame=|bench:' | tail -2"
+      remote "ffmpeg -hide_banner -benchmark -threads 4 -i /tmp/pfvideo/$c.mp4 -an -f null - 2>&1 | grep -E 'frame=|bench:' | tail -2" || true
     done
     echo "== mpv"
     remote 'mpv --version 2>&1 | head -3; echo "-- vo"; mpv --vo=help 2>&1 | tail -n +2 | head -20
@@ -157,20 +160,20 @@ case "$CMD" in
     for hw in no auto; do
       for c in clip480 clip720; do
         echo "== mpv decode only, hwdec=$hw, $c"
-        remote "s=\$(date +%s%N); mpv --no-config --no-audio --vo=null --untimed --hwdec=$hw --msg-level=all=info,vd=v \
+        remote "s=\$(date +%s); mpv --no-config --no-audio --vo=null --untimed --hwdec=$hw --msg-level=all=info,vd=v \
                 /tmp/pfvideo/$c.mp4 2>&1 | grep -iE 'hardware|hwdec|using|error|fail' | head -5;
-                e=\$(date +%s%N); echo \"time for 15 s of video: \$(( (e - s) / 1000000 )) ms\""
+                e=\$(date +%s); echo \"time for 15 s of video: \$((e - s)) s\"" || true
       done
     done
     echo "== on-screen playback, 5 s each (watch the device; sound should play)"
     for c in clip360 clip480 clip720; do
       echo "-- $c"
       remote "mpv --no-config --fs --length=5 --hwdec=auto --log-file=/tmp/pfvideo/$c.log /tmp/pfvideo/$c.mp4 >/dev/null 2>&1; echo exit \$?;
-              grep -iE 'VO:|AO:|Using hardware|hwdec|dropped|error|fail|drm|sdl|gpu' /tmp/pfvideo/$c.log | head -12"
+              grep -iE 'VO:|AO:|Using hardware|hwdec|dropped|error|fail|drm|sdl|gpu' /tmp/pfvideo/$c.log | head -12" || true
     done
     echo "== HTTPS stream through mpv/ffmpeg (5 s, no picture)"
     remote "mpv --no-config --vo=null --ao=null --length=5 --msg-level=all=warn \
-            'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4' 2>&1 | head -5; echo exit \$?"
+            'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4' 2>&1 | head -5; echo exit \$?" || true
     } 2>&1 | tee "$OUT/video/video.txt"
     remote "rm -rf /tmp/pfvideo"
     ;;

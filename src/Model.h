@@ -52,6 +52,7 @@ struct Media {
     MediaKind kind = MediaKind::Image;
     std::string previewUrl; // small image, also for videos (thumbnail)
     std::string fullUrl;
+    std::string videoUrl;   // MP4 / WebM / HLS playlist for videos and GIF-videos
     std::string alt;
     int width = 0, height = 0; // aspect ratio hint, 0 = unknown
 };

@@ -1,0 +1,39 @@
+{
+ "post_view": {
+  "post": {
+   "id": 13,
+   "name": "Video ohne Vorschaubild (MP4 direkt verlinkt)",
+   "body": null,
+   "url": "demo://video/clip.mp4",
+   "url_content_type": "video/mp4",
+   "thumbnail_url": null,
+   "published": "2026-11-29T21:11:35.123456Z",
+   "nsfw": false,
+   "ap_id": "https://lemmy.demo/post/13",
+   "embed_title": null,
+   "embed_description": null
+  },
+  "creator": {
+   "id": 2,
+   "name": "handheld_hans",
+   "display_name": null,
+   "actor_id": "https://feddit.de/u/handheld_hans",
+   "avatar": "demo://img/avatar2.png",
+   "local": true
+  },
+  "community": {
+   "id": 2,
+   "name": "retrogaming",
+   "title": "Retro Gaming",
+   "actor_id": "https://feddit.de/c/retrogaming",
+   "nsfw": false
+  },
+  "counts": {
+   "post_id": 13,
+   "score": 42,
+   "upvotes": 42,
+   "downvotes": 0,
+   "comments": 0
+  }
+ }
+}

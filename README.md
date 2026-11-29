@@ -5,8 +5,8 @@ Anbernic RG35XX SP mit muOS). **Mastodon, Pixelfed, Bluesky und Lemmy** erschein
 in einem gemeinsamen, nach Zeit sortierten Feed. Der Schwerpunkt liegt auf dem
 Lesen und Ansehen, besonders von Bildern und Memes.
 
-Stand: **Stufe 2**. Lesen, Threads, Bilder, Liken/Teilen/Voten, Profile,
-Hashtags, Communities und Suche funktionieren. Antworten und Videos gibt es noch nicht.
+Stand: **Stufe 3**. Lesen, Threads, Bilder, Videos, Liken/Teilen/Voten, Profile,
+Hashtags, Communities und Suche funktionieren. Antworten gibt es noch nicht.
 
 ## Was es kann
 
@@ -42,7 +42,10 @@ Hashtags, Communities und Suche funktionieren. Antworten und Videos gibt es noch
   Discover-Feed.
 - **Demo-Modus** mit erfundenen Beispieldaten, offline (`--demo` oder `demo = true`).
 
-Videos werden nur als Vorschaubild angezeigt.
+- **Videos** (X auf einem Beitrag): MP4 von Mastodon, Pixelfed und Lemmy, HLS-Streams von
+  Bluesky (kleinste Auflösung), GIF-Videos als Endlosschleife. Abgespielt wird über die
+  `libmpv` der Firmware (muOS bringt sie mit), dekodiert in Software, flüssig bis 720p.
+  Fehlt `libmpv`, gibt es nur das Vorschaubild.
 
 ## Einrichten
 
@@ -76,6 +79,15 @@ Die Datei enthält Zugangsdaten. Gib sie nicht weiter und lade sie nicht ins Rep
 | SELECT | neu laden (nur im Feed) |
 | START | Menü (Suche, Filter, Schriftgröße, sensible Medien, Status) |
 | SELECT + START | beenden |
+
+| Video | |
+|---|---|
+| A | Pause / weiter (am Ende: von vorn) |
+| ◀ / ▶ | 5 Sekunden zurück / vor |
+| ▲ / ▼ | Lautstärke (wird gespeichert) |
+| L1 / R1 | vorheriges / nächstes Medium |
+| SELECT | Alt-Text |
+| B | zurück |
 
 | Bildschirmtastatur | |
 |---|---|

@@ -29,6 +29,13 @@ Tasten (Bildbetrachter)
   SELECT           Alt-Text (Bildbeschreibung) ein/aus
   B                zurück
 
+Tasten (Video)
+  A                Pause / weiter
+  links / rechts   5 Sekunden zurück / vor
+  hoch / runter    Lautstärke
+  L1 / R1          vorheriges / nächstes Medium
+  B                zurück
+
 Probleme
   log.txt in diesem Ordner enthält Fehlermeldungen.
   Zertifikatsfehler: meist stimmt die Uhrzeit des Geräts nicht (WLAN an, Uhr

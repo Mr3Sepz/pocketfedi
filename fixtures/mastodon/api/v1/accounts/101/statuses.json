@@ -1,7 +1,7 @@
 [
  {
   "id": "1002",
-  "created_at": "2026-11-29T17:34:13.000Z",
+  "created_at": "2026-11-29T21:32:35.000Z",
   "url": "https://demo.social/@ben/1002",
   "uri": "https://demo.social/users/ben/statuses/1002",
   "account": {
@@ -47,8 +47,51 @@
   "favourites_count": 240
  },
  {
+  "id": "1011",
+  "created_at": "2026-11-29T20:54:35.000Z",
+  "url": "https://demo.social/@ben/1011",
+  "uri": "https://demo.social/users/ben/statuses/1011",
+  "account": {
+   "id": "101",
+   "username": "ben",
+   "acct": "ben@chaos.social",
+   "display_name": "Ben",
+   "avatar": "demo://img/avatar1.png",
+   "avatar_static": "demo://img/avatar1.png",
+   "url": "https://demo.social/@ben"
+  },
+  "content": "<p>Endlosschleife (GIF) ♾️</p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [
+   {
+    "id": "v2",
+    "type": "gifv",
+    "url": "demo://video/loop.mp4",
+    "preview_url": "demo://video/loop.jpg",
+    "description": "Mandelbrot-Animation",
+    "meta": {
+     "original": {
+      "width": 480,
+      "height": 480
+     }
+    }
+   }
+  ],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 0,
+  "reblogs_count": 0,
+  "favourites_count": 7
+ },
+ {
   "id": "1005",
-  "created_at": "2026-11-29T16:45:13.000Z",
+  "created_at": "2026-11-29T20:43:35.000Z",
   "url": "https://demo.social/@ben/1005",
   "uri": "https://demo.social/users/ben/statuses/1005",
   "account": {

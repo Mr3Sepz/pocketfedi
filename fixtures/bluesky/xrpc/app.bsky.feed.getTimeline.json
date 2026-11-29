@@ -13,7 +13,7 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
-     "createdAt": "2026-11-29T17:37:13.000Z",
+     "createdAt": "2026-11-29T21:35:35.000Z",
      "facets": [
       {
        "index": {
@@ -41,7 +41,7 @@
       }
      ]
     },
-    "indexedAt": "2026-11-29T17:37:13.000Z",
+    "indexedAt": "2026-11-29T21:35:35.000Z",
     "replyCount": 2,
     "repostCount": 5,
     "likeCount": 33,
@@ -62,9 +62,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Physik-Simulation in 24 Frames 😄",
-     "createdAt": "2026-11-29T17:25:13.000Z"
+     "createdAt": "2026-11-29T21:23:35.000Z"
     },
-    "indexedAt": "2026-11-29T17:25:13.000Z",
+    "indexedAt": "2026-11-29T21:23:35.000Z",
     "replyCount": 0,
     "repostCount": 3,
     "likeCount": 21,
@@ -99,9 +99,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Studie: Menschen mit Handhelds sind 37 % glücklicher* \n\n*Quelle: ich",
-     "createdAt": "2026-11-29T17:10:13.000Z"
+     "createdAt": "2026-11-29T21:08:35.000Z"
     },
-    "indexedAt": "2026-11-29T17:10:13.000Z",
+    "indexedAt": "2026-11-29T21:08:35.000Z",
     "replyCount": 9,
     "repostCount": 14,
     "likeCount": 77,
@@ -120,6 +120,40 @@
   },
   {
    "post": {
+    "uri": "at://did:plc:demo5/app.bsky.feed.post/3k7",
+    "cid": "bafy3k7",
+    "author": {
+     "did": "did:plc:demo5",
+     "handle": "eva.bsky.social",
+     "displayName": "Eva 🦋",
+     "avatar": "demo://img/avatar5.png"
+    },
+    "record": {
+     "$type": "app.bsky.feed.post",
+     "text": "HLS-Video vom Handheld-Treffen 📹",
+     "createdAt": "2026-11-29T21:15:35.000Z"
+    },
+    "indexedAt": "2026-11-29T21:15:35.000Z",
+    "replyCount": 0,
+    "repostCount": 2,
+    "likeCount": 19,
+    "quoteCount": 0,
+    "labels": [],
+    "embed": {
+     "$type": "app.bsky.embed.video#view",
+     "cid": "bafyvid",
+     "playlist": "demo://video/hls/index.m3u8",
+     "thumbnail": "demo://video/hls.jpg",
+     "alt": "Farbbalken mit Ton",
+     "aspectRatio": {
+      "width": 16,
+      "height": 9
+     }
+    }
+   }
+  },
+  {
+   "post": {
     "uri": "at://did:plc:demo6/app.bsky.feed.post/3k4",
     "cid": "bafy3k4",
     "author": {
@@ -131,9 +165,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Bin dabei! Testgerät liegt bereit.",
-     "createdAt": "2026-11-29T16:59:13.000Z"
+     "createdAt": "2026-11-29T20:57:35.000Z"
     },
-    "indexedAt": "2026-11-29T16:59:13.000Z",
+    "indexedAt": "2026-11-29T20:57:35.000Z",
     "replyCount": 1,
     "repostCount": 0,
     "likeCount": 8,
@@ -169,7 +203,7 @@
        "value": {
         "$type": "app.bsky.feed.post",
         "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
-        "createdAt": "2026-11-29T17:37:13.000Z",
+        "createdAt": "2026-11-29T21:35:35.000Z",
         "facets": [
          {
           "index": {
@@ -197,7 +231,7 @@
          }
         ]
        },
-       "indexedAt": "2026-11-29T17:37:13.000Z",
+       "indexedAt": "2026-11-29T21:35:35.000Z",
        "embeds": []
       }
      }
@@ -217,9 +251,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Alter Beitrag, von Eva geteilt",
-     "createdAt": "2026-11-29T12:43:13.000Z"
+     "createdAt": "2026-11-29T16:41:35.000Z"
     },
-    "indexedAt": "2026-11-29T12:43:13.000Z",
+    "indexedAt": "2026-11-29T16:41:35.000Z",
     "replyCount": 0,
     "repostCount": 1,
     "likeCount": 2,
@@ -234,7 +268,7 @@
      "displayName": "Eva 🦋",
      "avatar": "demo://img/avatar5.png"
     },
-    "indexedAt": "2026-11-29T17:15:13.000Z"
+    "indexedAt": "2026-11-29T21:13:35.000Z"
    }
   },
   {
@@ -250,9 +284,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Webp-Meme aus dem Lemmy-Rabbithole mitgebracht",
-     "createdAt": "2026-11-29T16:33:13.000Z"
+     "createdAt": "2026-11-29T20:31:35.000Z"
     },
-    "indexedAt": "2026-11-29T16:33:13.000Z",
+    "indexedAt": "2026-11-29T20:31:35.000Z",
     "replyCount": 3,
     "repostCount": 22,
     "likeCount": 150,
@@ -287,9 +321,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Sensibler Inhalt (Testbild)",
-     "createdAt": "2026-11-29T16:03:13.000Z"
+     "createdAt": "2026-11-29T20:01:35.000Z"
     },
-    "indexedAt": "2026-11-29T16:03:13.000Z",
+    "indexedAt": "2026-11-29T20:01:35.000Z",
     "replyCount": 0,
     "repostCount": 0,
     "likeCount": 0,

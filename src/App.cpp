@@ -91,6 +91,7 @@ void App::startSources() {
     if (saved.load(opt_.baseDir + "/settings.ini", ignored)) {
         fs_ = std::clamp(saved.getInt("display", "font_size", fs_), 12, 26);
         showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
+        volume_ = std::clamp(saved.getInt("display", "volume", volume_), 0, 130);
     }
     if (opt_.fontSize > 0) fs_ = std::clamp(opt_.fontSize, 12, 26);
     auto list = createSources(cfg_, warnings_);
@@ -502,9 +503,9 @@ void App::scriptStep() {
 
 // ================================================================== update
 
-void App::toast(const std::string& msg) {
+void App::toast(const std::string& msg, uint32_t ms) {
     toast_ = msg;
-    toastUntil_ = nowMs_ + 4500;
+    toastUntil_ = nowMs_ + ms;
 }
 
 int App::cardHeight(const PostPtr& p, CardMode mode, int indent) {
@@ -576,6 +577,9 @@ void App::updateViewer() {
     }
     v.index = std::clamp(v.index, 0, n - 1);
     const Media& m = p.media[v.index];
+    for (int b = 0; b < static_cast<int>(Btn::Count); ++b)
+        if (down_[b]) v.lastInput = nowMs_;
+    if (!m.videoUrl.empty() && updateVideo(m)) return;
     ImageEntry* full = images_->get(m.fullUrl, ImageClass::Full);
     ImageEntry* e = (full && full->state == ImageEntry::Ready) ? full : images_->get(m.previewUrl, ImageClass::Preview);
     int iw = 0, ih = 0;
@@ -598,8 +602,6 @@ void App::updateViewer() {
         v.panX = v.panY = 0;
         v.initialised = false;
     };
-    for (int b = 0; b < static_cast<int>(Btn::Count); ++b)
-        if (down_[b]) v.lastInput = nowMs_;
     if (pressed(Btn::B)) {
         revealed_.insert(p.key());
         viewer_.reset();
@@ -659,7 +661,8 @@ void App::saveSettings() {
         return;
     }
     std::fprintf(f, "; written by pocketfedi (menu). Delete to use config.ini values again.\n[display]\n");
-    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\n", fs_, showSensitive_ ? "true" : "false");
+    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\n", fs_, showSensitive_ ? "true" : "false",
+                 volume_);
     std::fclose(f);
 }
 
@@ -835,6 +838,10 @@ App::CardCache& App::cache(const Post& p, int w, CardMode mode) {
 
 void App::drawImage(ImageEntry* e, const SDL_Rect& r, bool cover, bool alignTop) {
     SDL_Texture* t = images_->texture(e, nowMs_);
+    if (!e) { // no preview image (e.g. Lemmy video without thumbnail)
+        fillRect(r, {24, 24, 32, 255});
+        return;
+    }
     if (!t) {
         fillRect(r, {24, 24, 32, 255});
         if (e && e->state == ImageEntry::Failed) {
@@ -896,7 +903,16 @@ int App::mediaBlock(const Post& p, int x, int y, int w, CardMode mode, bool draw
             text_->draw(s, at + 5, by + 1, 12, FontStyle::Bold, c);
             return b.w + 4;
         };
-        if (m.kind == MediaKind::Video) bx += badge("\xE2\x96\xB6 Video", kText, bx);
+        if (m.kind == MediaKind::Video) {
+            bx += badge("\xE2\x96\xB6 Video", kText, bx);
+            // play symbol in the middle
+            int cs = std::min(56, std::min(r.w, r.h) - 8);
+            if (cs > 24) {
+                fillRect({r.x + (r.w - cs) / 2, r.y + (r.h - cs) / 2, cs, cs}, {0, 0, 0, 150});
+                float pw = text_->measure("\xE2\x96\xB6", cs / 2, FontStyle::Bold);
+                text_->draw("\xE2\x96\xB6", r.x + (r.w - pw) / 2 + 2, r.y + (r.h - cs) / 2 + cs / 6, cs / 2, FontStyle::Bold, kText);
+            }
+        }
         if (m.kind == MediaKind::Gifv) bx += badge("GIF", kText, bx);
         if (e && e->animated()) bx += badge("GIF", kText, bx);
         if (!m.alt.empty()) bx += badge("ALT", kText, bx);
@@ -1255,6 +1271,10 @@ void App::drawViewer() {
     const Post& p = *v.post;
     if (p.media.empty()) return;
     const Media& m = p.media[std::clamp(v.index, 0, static_cast<int>(p.media.size()) - 1)];
+    if (!m.videoUrl.empty()) {
+        drawVideo(m);
+        return;
+    }
     ImageEntry* full = images_->get(m.fullUrl, ImageClass::Full);
     ImageEntry* e = full;
     bool fullReady = full && full->state == ImageEntry::Ready;
@@ -1291,6 +1311,7 @@ void App::drawViewer() {
     if (e && e->state == ImageEntry::Ready) info += "  \xC2\xB7  " + std::to_string(e->srcW) + "\xC3\x97" + std::to_string(e->srcH);
     if (m.kind == MediaKind::Video) info += "  \xC2\xB7  Video (nur Vorschaubild)";
     if (m.kind == MediaKind::Gifv) info += "  \xC2\xB7  GIF-Video (nur Vorschaubild)";
+    if (m.kind == MediaKind::Audio) info += "  \xC2\xB7  Audio";
     std::string hints = "A Anpassen  X/Y Zoom  L/R Bild  B Zur\xC3\xBC" "ck";
     if (!m.alt.empty()) hints = "SELECT Alt-Text  " + hints;
     if (v.showAlt && !m.alt.empty()) {

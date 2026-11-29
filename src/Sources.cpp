@@ -185,7 +185,9 @@ PostPtr parseMastodon(const json& j, Platform platform, const std::string& host)
         media.fullUrl = str(m, "url");
         if (media.fullUrl.empty()) media.fullUrl = str(m, "remote_url");
         if (media.previewUrl.empty()) media.previewUrl = media.fullUrl;
-        // Videos: the full "url" is an mp4; the viewer uses the preview.
+        // Videos: "url" is the mp4 (played by libmpv), images show the preview.
+        if (media.kind == MediaKind::Video || media.kind == MediaKind::Gifv || media.kind == MediaKind::Audio)
+            media.videoUrl = media.fullUrl;
         if (media.kind != MediaKind::Image) media.fullUrl = media.previewUrl;
         media.alt = str(m, "description");
         const json& meta = obj(m, "meta");
@@ -459,6 +461,7 @@ void parseBskyEmbed(const json& e, Post& p, int nesting) {
         Media m;
         m.kind = MediaKind::Video;
         m.previewUrl = m.fullUrl = str(e, "thumbnail");
+        m.videoUrl = str(e, "playlist"); // HLS
         m.alt = str(e, "alt");
         const json& ar = obj(e, "aspectRatio");
         m.width = static_cast<int>(num(ar, "width"));
@@ -869,10 +872,11 @@ PostPtr parseLemmyPost(const json& pv, const std::string& host) {
             m.previewUrl = gif ? url : (!thumb.empty() ? pictrsThumb(thumb, 720) : pictrsThumb(url, 720));
             m.alt = str(post, "alt_text");
             p->media.push_back(m);
-        } else if (vid && !thumb.empty()) {
+        } else if (vid) {
             Media m;
             m.kind = MediaKind::Video;
-            m.previewUrl = m.fullUrl = pictrsThumb(thumb, 720);
+            m.previewUrl = m.fullUrl = thumb.empty() ? "" : pictrsThumb(thumb, 720);
+            m.videoUrl = url;
             p->media.push_back(m);
         } else {
             p->card.url = url;
@@ -1176,6 +1180,16 @@ PostPtr mastodonStatus(const std::string& text, Platform p) {
 
 std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vector<std::string>& warnings) {
     std::vector<std::unique_ptr<Source>> out;
+    // Say why a section does not become a source (no secrets in the log).
+    for (const char* sec : {"mastodon", "pixelfed", "bluesky", "lemmy"}) {
+        std::string why;
+        if (!cfg.hasSection(sec)) why = "Abschnitt [" + std::string(sec) + "] fehlt";
+        else if (!cfg.getBool(sec, "enabled", true)) why = "enabled = false";
+        else if (std::string(sec) != "bluesky" && cfg.get(sec, "instance").empty()) why = "instance ist leer";
+        std::fprintf(stderr, "config [%s]: %s\n", sec, why.empty() ? "aktiv" : ("nicht aktiv - " + why).c_str());
+        if (std::string(sec) == "lemmy" && why.empty() && cfg.get(sec, "username").empty())
+            std::fprintf(stderr, "config [lemmy]: ohne username - nur \xC3\xB6" "ffentliche Beitr\xC3\xA4ge\n");
+    }
     for (const char* sec : {"mastodon", "pixelfed"}) {
         if (!cfg.hasSection(sec) || !cfg.getBool(sec, "enabled", true)) continue;
         std::string inst = cfg.get(sec, "instance");

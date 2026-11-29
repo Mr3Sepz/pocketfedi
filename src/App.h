@@ -6,6 +6,7 @@
 #include "Model.h"
 #include "Sources.h"
 #include "Text.h"
+#include "Video.h"
 
 #include <SDL.h>
 
@@ -100,6 +101,9 @@ struct Viewer {
     bool showAlt = false;
     bool initialised = false;
     uint32_t lastInput = 0; // overlay hides after a few seconds
+    std::unique_ptr<VideoPlayer> video; // playing media[videoIndex]
+    int videoIndex = -1;
+    uint32_t volumeUntil = 0;           // show the volume bar until
 };
 
 class App {
@@ -139,6 +143,7 @@ private:
     void activate(const PostPtr& p); // A on a list row
     int specialCard(const Post& p, int x, int y, int w, CardMode mode, bool selected, bool draw);
     void drawFooter(const Post& p, int x, int y, int w, int size);
+    std::string platformLabel(const Post& p) const;
 
     // input
     void pollEvents();
@@ -151,6 +156,9 @@ private:
     void update();
     void updateList(CardList& list, bool isFeed);
     void updateViewer();
+    bool updateVideo(const Media& m); // true if the video handled the input
+    void drawVideo(const Media& m);
+    std::string resolveUrl(const std::string& url) const;
     void updateMenu();
     void setFontSize(int size);
     void saveSettings();
@@ -171,7 +179,7 @@ private:
     void fillRect(const SDL_Rect& r, SDL_Color c);
     void rectOutline(const SDL_Rect& r, SDL_Color c);
     std::string timeAgo(std::time_t t) const;
-    void toast(const std::string& msg);
+    void toast(const std::string& msg, uint32_t ms = 4500);
     void screenshot(const std::string& name);
     int cardHeight(const PostPtr& p, CardMode mode, int indent);
 
@@ -194,6 +202,7 @@ private:
     std::vector<SDL_GameController*> pads_;
     TextTheme theme_;
     int fs_ = 17;
+    int volume_ = 80; // video volume, saved in settings.ini
 
     struct SourceState {
         std::unique_ptr<Source> src;

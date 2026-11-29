@@ -28,7 +28,7 @@ sh scripts/device.sh <ip> all 2>&1 | tee device-run.txt
 | `probe` | Firmware, Ordner, SDL, Speicher, **Uhrzeit (UTC)**, Netzwerk |
 | `selftest` | `pocketfedi --test`: Text-Parser, JSON-Umwandlung, Bild-Decoder inkl. WebP und GIF |
 | `net` | HTTPS mit dem eingebauten TLS-Stack zu mastodon.social, Bluesky und lemmy.world (ohne Login) |
-| `demo` | geskripteter Durchlauf durch die Demo-Daten, 27 Screenshots (ab 19: Aktionen, Like, Profil, Hashtag, Tastatur, Suche, Lemmy-Vote, Community, Lemmy-Profil) |
+| `demo` | geskripteter Durchlauf durch die Demo-Daten, 35 Screenshots (ab 19: Aktionen, Like, Profil, Hashtag, Tastatur, Suche, Lemmy-Vote, Community, Lemmy-Profil; ab 28: Video-Vorschau, Wiedergabe, Spulen, Pause, Lautstärke, GIF-Video, Bluesky-HLS, Lemmy-Video) |
 
 Weitere Befehle:
 
@@ -69,6 +69,11 @@ Controller-Mapping, deshalb ersetzt der geskriptete Lauf diesen Test nicht.
    Gegenprobe im Browser/Handy, dann mit Y → „Favorit entfernen“ zurücknehmen.
    Kommt „Token ohne Schreibrecht“, fehlt dem Mastodon-Token `write:favourites`.
 6. Profil (Y → 👤), Hashtag (Y → #…), Suche (R2) einmal mit echten Daten durchgehen.
+7. Video **aus dem Ports-Menü** (nur dort ist der Ton sicher verfügbar): Demo-Beitrag
+   „Kurzes Testvideo mit Ton“ → X. Ist ein Ton zu hören? Läuft das Bild flüssig?
+   Lautstärke mit hoch/runter, Spulen mit links/rechts, Pause mit A. Danach ein echtes
+   Video aus dem Feed (Mastodon/Bluesky). Steht unten „kein Ton“, kam mpv nicht an das
+   Audiogerät.
 
 ## Ergebnisse festhalten
 

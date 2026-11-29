@@ -1,0 +1,43 @@
+{
+ "id": "1010",
+ "created_at": "2026-11-29T21:08:35.000Z",
+ "url": "https://demo.social/@cleo/1010",
+ "uri": "https://demo.social/users/cleo/statuses/1010",
+ "account": {
+  "id": "102",
+  "username": "cleo",
+  "acct": "cleo@mastodon.art",
+  "display_name": "Cleo ✨",
+  "avatar": "demo://img/avatar2.png",
+  "avatar_static": "demo://img/avatar2.png",
+  "url": "https://demo.social/@cleo"
+ },
+ "content": "<p>Kurzes Testvideo mit Ton 🎬</p>",
+ "spoiler_text": "",
+ "sensitive": false,
+ "media_attachments": [
+  {
+   "id": "v1",
+   "type": "video",
+   "url": "demo://video/clip.mp4",
+   "preview_url": "demo://video/clip.jpg",
+   "description": "Testbild mit Sinuston, 8 Sekunden",
+   "meta": {
+    "original": {
+     "width": 640,
+     "height": 360
+    }
+   }
+  }
+ ],
+ "mentions": [],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": null,
+ "in_reply_to_account_id": null,
+ "replies_count": 1,
+ "reblogs_count": 3,
+ "favourites_count": 12
+}

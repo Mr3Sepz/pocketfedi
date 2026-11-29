@@ -303,7 +303,7 @@ void App::runAction(const PostPtr& p, Action a, bool on) {
             case Action::Upvote: what = on ? "\xE2\x96\xB2 Upvote" : "Vote entfernt"; break;
             case Action::Downvote: what = on ? "\xE2\x96\xBC Downvote" : "Vote entfernt"; break;
             }
-            toast(what);
+            toast(what, 1800);
         });
     });
 }
@@ -596,6 +596,21 @@ void App::drawKeyboard() {
 
 // ============================================================ list rows
 
+std::string App::platformLabel(const Post& p) const {
+    std::string name = platformName(p.platform);
+    // Accounts/posts from other servers reached through a Mastodon/Pixelfed
+    // account (Lemmy users, Threads, Bluesky bridge ...): "via Mastodon".
+    if ((p.platform == Platform::Mastodon || p.platform == Platform::Pixelfed) && p.source >= 0 &&
+        p.source < static_cast<int>(sources_.size())) {
+        std::string host = sources_[p.source].src->label();
+        const std::string& h = p.author.handle;
+        if (!host.empty() && h.size() > host.size() + 1 &&
+            h.compare(h.size() - host.size() - 1, std::string::npos, "@" + host) != 0)
+            return "via " + name;
+    }
+    return name;
+}
+
 void App::drawFooter(const Post& p, int x, int y, int w, int size) {
     float cx = static_cast<float>(x);
     auto seg = [&](const std::string& s, SDL_Color c, bool bold = false) {
@@ -613,7 +628,7 @@ void App::drawFooter(const Post& p, int x, int y, int w, int size) {
         seg("\xE2\x87\x84 " + fmtCount(p.boosts), p.boosted ? boostC : kDim, p.boosted);
         seg("\xE2\x99\xA5 " + fmtCount(p.likes), p.liked ? likeC : kDim, p.liked);
     }
-    std::string pn = platformName(p.platform);
+    std::string pn = platformLabel(p);
     float pw = text_->measure(pn, size, FontStyle::Bold);
     text_->draw(pn, x + w - pw, y, size, FontStyle::Bold, platformColor(p.platform));
 }
@@ -698,7 +713,7 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
     }
     if (draw) {
         text_->drawClipped(counts, ix, cy, iw * 0.8f, small, FontStyle::Regular, kDim);
-        std::string pn = platformName(p.platform);
+        std::string pn = platformLabel(p);
         float pw = text_->measure(pn, small, FontStyle::Bold);
         text_->draw(pn, ix + iw - pw, cy, small, FontStyle::Bold, platformColor(p.platform));
     }

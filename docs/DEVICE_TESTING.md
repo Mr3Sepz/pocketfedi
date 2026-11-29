@@ -37,6 +37,11 @@ sh scripts/device.sh <ip> live    # mit der config.ini auf dem Gerät (echte Kon
 sh scripts/device.sh <ip> log     # log.txt vom letzten Start aus dem Ports-Menü
 ```
 
+```sh
+sh scripts/device.sh <ip> video   # Video-Fähigkeiten: ffmpeg/mpv, Decoder-Tempo, Hardware-Dekodierung,
+                                  # je 5 s Wiedergabe auf dem Bildschirm (360p, 480p, 720p) - zuschauen!
+```
+
 Die Ergebnisse landen in `device-out/<lauf>/` (`run.log` und `shots/`).
 
 **Während eines geskripteten Laufs keine Tasten drücken.** Das muOS-Menü läuft im

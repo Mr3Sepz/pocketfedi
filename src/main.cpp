@@ -24,6 +24,7 @@ void usage() {
         "  --script STEPS    scripted input, e.g. \"idle,shot:feed,down*2,a,idle,shot:thread\"\n"
         "  --shots DIR       folder for screenshots of the script\n"
         "  --frames N        quit after N frames\n"
+        "  --font-size N     font size for this run (tests; not saved)\n"
         "  --test            run parser self-tests and exit\n"
         "  --fetch URL       download URL once (network/TLS check) and exit");
 }
@@ -50,6 +51,7 @@ int main(int argc, char** argv) {
         else if (a == "--script") opt.script = next();
         else if (a == "--shots") opt.shotDir = next();
         else if (a == "--frames") opt.frames = std::atoi(next().c_str());
+        else if (a == "--font-size") opt.fontSize = std::atoi(next().c_str());
         else if (a == "--test") test = true;
         else if (a == "--fetch") fetchUrl = next();
         else if (a == "--help" || a == "-h") {

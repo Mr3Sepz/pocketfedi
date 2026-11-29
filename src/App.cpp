@@ -92,6 +92,7 @@ void App::startSources() {
         fs_ = std::clamp(saved.getInt("display", "font_size", fs_), 12, 26);
         showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
     }
+    if (opt_.fontSize > 0) fs_ = std::clamp(opt_.fontSize, 12, 26);
     auto list = createSources(cfg_, warnings_);
     for (auto& s : list) {
         SourceState st;

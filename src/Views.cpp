@@ -270,15 +270,32 @@ void App::runAction(const PostPtr& p, Action a, bool on) {
                 toast(err);
                 return;
             }
-            target->liked = result->liked;
-            target->boosted = result->boosted;
-            target->likes = result->likes;
-            target->boosts = result->boosts;
-            target->score = result->score;
-            target->myVote = result->myVote;
-            target->likeRef = result->likeRef;
-            target->boostRef = result->boostRef;
-            cardCache_.erase(target.get());
+            // The same post can exist as separate objects (feed, profile,
+            // hashtag, search): update every copy.
+            std::string key = target->key();
+            auto apply = [&](const PostPtr& x) {
+                if (!x || x->key() != key) return;
+                x->liked = result->liked;
+                x->boosted = result->boosted;
+                x->likes = result->likes;
+                x->boosts = result->boosts;
+                x->score = result->score;
+                x->myVote = result->myVote;
+                x->likeRef = result->likeRef;
+                x->boostRef = result->boostRef;
+            };
+            apply(target);
+            for (const PostPtr& x : all_) {
+                apply(x);
+                if (x->quote) apply(x->quote);
+            }
+            for (const auto& v : views_) {
+                for (const PostPtr& x : v->list.items) {
+                    apply(x);
+                    if (x->quote) apply(x->quote);
+                }
+                for (const PostPtr& x : v->all) apply(x);
+            }
             const char* what = "";
             switch (a) {
             case Action::Like: what = on ? "\xE2\x99\xA5 gesetzt" : "\xE2\x99\xA5 entfernt"; break;
@@ -676,7 +693,7 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
     } else if (p.platform == Platform::Lemmy) {
         counts = fmtCount(p.postsCount) + " Beitr\xC3\xA4ge  \xC2\xB7  " + fmtCount(p.following) + " Kommentare";
     } else {
-        counts = fmtCount(p.postsCount) + " Beitr\xC3\xA4ge  \xC2\xB7  " + fmtCount(p.following) + " Folgt  \xC2\xB7  " +
+        counts = fmtCount(p.postsCount) + " Beitr\xC3\xA4ge  \xC2\xB7  folgt " + fmtCount(p.following) + "  \xC2\xB7  " +
                  fmtCount(p.followers) + " Follower";
     }
     if (draw) {

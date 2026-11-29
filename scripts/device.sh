@@ -13,6 +13,8 @@
 #   live           like demo, but with the device's config.ini (real accounts)
 #   run ARGS...    pocketfedi with ARGS; log and screenshots fetched
 #   log            fetch log.txt written when started from the Ports menu
+#   video          video capabilities: ffmpeg/mpv, decoder speed, hardware decoding,
+#                  5-second playback test on screen (tools/videotest clips)
 #   all            deploy, probe, selftest, net, demo
 #
 # Environment:
@@ -66,7 +68,7 @@ shot:18_status,b,wait:5,find:Guten Morgen,y,wait:10,shot:19_actions,a,idle,wait:
 y,act:Anna,idle,wait:40,shot:21_profile,b,y,act:# handheld,idle,wait:40,shot:22_hashtag,b,\
 r2,wait:10,type:handheld,wait:5,shot:23_keyboard,start,idle,wait:40,shot:24_search,b,\
 find:Jedes,y,act:Upvote,idle,wait:20,y,wait:5,shot:25_lemmy_actions,act:!memes,idle,wait:40,shot:26_community,\
-b,y,act:meme_lord,idle,wait:40,down*3,wait:20,shot:27_lemmy_profile,b,wait:5"
+b,y,act:meme_lord,idle,wait:40,shot:27_lemmy_profile,b,wait:5"
 
 # Read-only walk with real accounts: feed, a thread, a profile, a hashtag
 # from the first post that has one, a search. No likes or boosts.
@@ -125,7 +127,7 @@ case "$CMD" in
     done
     ;;
   demo)
-    run_remote demo --demo --fullscreen --shots shots --script "'$DEMO_SCRIPT'"
+    run_remote demo --demo --fullscreen --font-size 19 --shots shots --script "'$DEMO_SCRIPT'"
     ;;
   live)
     run_remote live --fullscreen --shots shots \
@@ -133,6 +135,44 @@ case "$CMD" in
     ;;
   run)
     run_remote run "$@"
+    ;;
+  video)
+    VT=$ROOT/tools/videotest
+    [ -f "$VT/clip480.mp4" ] || VT=$(dirname "$0")/../tools/videotest
+    mkdir -p "$OUT/video"
+    remote "rm -rf /tmp/pfvideo && mkdir -p /tmp/pfvideo"
+    tar -C "$VT" -cf - clip360.mp4 clip480.mp4 clip720.mp4 | remote "tar -C /tmp/pfvideo -xf -"
+    {
+    echo "== ffmpeg"
+    remote 'ffmpeg -hide_banner -version 2>&1 | head -2; echo "-- hwaccels"; ffmpeg -hide_banner -hwaccels 2>&1 | tail -n +2
+            echo "-- decoders"; ffmpeg -hide_banner -decoders 2>&1 | grep -iE " (h264|hevc|vp8|vp9|av1|aac|mp3|opus)|cedar|v4l2|sunxi"
+            echo "-- protocols"; ffmpeg -hide_banner -protocols 2>&1 | grep -E "^ +(https|tls|hls|crypto)$" | tr -s " " | tr "\n" " "; echo'
+    for c in clip360 clip480 clip720; do
+      echo "== software decode $c (4 threads)"
+      remote "ffmpeg -hide_banner -benchmark -threads 4 -i /tmp/pfvideo/$c.mp4 -an -f null - 2>&1 | grep -E 'frame=|bench:' | tail -2"
+    done
+    echo "== mpv"
+    remote 'mpv --version 2>&1 | head -3; echo "-- vo"; mpv --vo=help 2>&1 | tail -n +2 | head -20
+            echo "-- ao"; mpv --ao=help 2>&1 | tail -n +2 | head -10; echo "-- hwdec"; mpv --hwdec=help 2>&1 | head -25'
+    for hw in no auto; do
+      for c in clip480 clip720; do
+        echo "== mpv decode only, hwdec=$hw, $c"
+        remote "s=\$(date +%s%N); mpv --no-config --no-audio --vo=null --untimed --hwdec=$hw --msg-level=all=info,vd=v \
+                /tmp/pfvideo/$c.mp4 2>&1 | grep -iE 'hardware|hwdec|using|error|fail' | head -5;
+                e=\$(date +%s%N); echo \"time for 15 s of video: \$(( (e - s) / 1000000 )) ms\""
+      done
+    done
+    echo "== on-screen playback, 5 s each (watch the device; sound should play)"
+    for c in clip360 clip480 clip720; do
+      echo "-- $c"
+      remote "mpv --no-config --fs --length=5 --hwdec=auto --log-file=/tmp/pfvideo/$c.log /tmp/pfvideo/$c.mp4 >/dev/null 2>&1; echo exit \$?;
+              grep -iE 'VO:|AO:|Using hardware|hwdec|dropped|error|fail|drm|sdl|gpu' /tmp/pfvideo/$c.log | head -12"
+    done
+    echo "== HTTPS stream through mpv/ffmpeg (5 s, no picture)"
+    remote "mpv --no-config --vo=null --ao=null --length=5 --msg-level=all=warn \
+            'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4' 2>&1 | head -5; echo exit \$?"
+    } 2>&1 | tee "$OUT/video/video.txt"
+    remote "rm -rf /tmp/pfvideo"
     ;;
   log)
     detect_dirs

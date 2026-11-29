@@ -26,6 +26,7 @@ struct AppOptions {
     std::string script;       // scripted input for tests
     std::string shotDir = "."; // screenshots from the script
     int frames = 0;           // quit after N frames (0 = run)
+    int fontSize = 0;         // overrides config/settings (tests)
     bool headless = false;
     bool fullscreen = false;
 };

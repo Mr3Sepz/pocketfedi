@@ -131,8 +131,22 @@ void App::startSources() {
         warnings_.push_back(err);
         return;
     }
-    fs_ = std::clamp(cfg_.getInt("general", "font_size", 17), 12, 26);
-    showSensitive_ = cfg_.getBool("general", "show_sensitive", false);
+    // Display settings: config.ini (in demo mode the user's, not demo.ini),
+    // then settings.ini, which the menu writes.
+    Config display = cfg_;
+    if (!opt_.userConfigPath.empty() && opt_.userConfigPath != opt_.configPath) {
+        Config user;
+        std::string ignored;
+        if (user.load(opt_.userConfigPath, ignored)) display = user;
+    }
+    fs_ = std::clamp(display.getInt("general", "font_size", 19), 12, 26);
+    showSensitive_ = display.getBool("general", "show_sensitive", false);
+    Config saved;
+    std::string ignored;
+    if (saved.load(opt_.baseDir + "/settings.ini", ignored)) {
+        fs_ = std::clamp(saved.getInt("display", "font_size", fs_), 12, 26);
+        showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
+    }
     auto list = createSources(cfg_, warnings_);
     for (auto& s : list) {
         SourceState st;
@@ -642,8 +656,29 @@ void App::updateViewer() {
     v.panY = panY ? std::clamp(v.panY, 0.0f, static_cast<float>(dh - H)) : 0;
 }
 
+void App::setFontSize(int size) {
+    size = std::clamp(size, 12, 26);
+    if (size == fs_) return;
+    fs_ = size;
+    theme_.size = fs_;
+    cardCache_.clear();
+    saveSettings();
+}
+
+void App::saveSettings() {
+    std::string path = opt_.baseDir + "/settings.ini";
+    FILE* f = std::fopen(path.c_str(), "w");
+    if (!f) {
+        std::fprintf(stderr, "cannot write %s\n", path.c_str());
+        return;
+    }
+    std::fprintf(f, "; written by pocketfedi (menu). Delete to use config.ini values again.\n[display]\n");
+    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\n", fs_, showSensitive_ ? "true" : "false");
+    std::fclose(f);
+}
+
 void App::updateMenu() {
-    const int items = 5;
+    const int items = 6;
     if (repeat(Btn::Down)) menuSel_ = (menuSel_ + 1) % items;
     if (repeat(Btn::Up)) menuSel_ = (menuSel_ + items - 1) % items;
     auto cycleFilter = [&](int d) {
@@ -656,6 +691,8 @@ void App::updateMenu() {
     };
     if (menuSel_ == 1 && pressed(Btn::Left)) cycleFilter(-1);
     if (menuSel_ == 1 && pressed(Btn::Right)) cycleFilter(1);
+    if (menuSel_ == 2 && repeat(Btn::Left)) setFontSize(fs_ - 1);
+    if (menuSel_ == 2 && repeat(Btn::Right)) setFontSize(fs_ + 1);
     if (pressed(Btn::A)) {
         switch (menuSel_) {
         case 0:
@@ -663,15 +700,17 @@ void App::updateMenu() {
             menuOpen_ = false;
             break;
         case 1: cycleFilter(1); break;
-        case 2:
+        case 2: setFontSize(fs_ >= 26 ? 12 : fs_ + 1); break;
+        case 3:
             showSensitive_ = !showSensitive_;
             cardCache_.clear();
+            saveSettings();
             break;
-        case 3:
+        case 4:
             infoOpen_ = true;
             menuOpen_ = false;
             break;
-        case 4: quit_ = true; break;
+        case 5: quit_ = true; break;
         }
     }
     if (pressed(Btn::B) || pressed(Btn::Start)) menuOpen_ = false;
@@ -905,14 +944,17 @@ int App::mediaBlock(const Post& p, int x, int y, int w, CardMode mode, bool draw
                 bool tall = aspect > 2.0;
                 drawImage(e, r, tall, true);
                 if (tall) {
-                    // fade + hint: the whole meme is in the viewer / thread
+                    // fade at the cut + a hint in the top corner, so it is
+                    // visible as soon as the image is
                     for (int k = 0; k < 24; ++k) {
                         SDL_Rect f{x, y + h - 24 + k, w, 1};
                         fillRect(f, {0, 0, 0, static_cast<Uint8>(k * 8)});
                     }
                     std::string s = "\xE2\x96\xBC langes Bild \xC2\xB7 X";
-                    float tw = text_->measure(s, 12, FontStyle::Bold);
-                    text_->draw(s, x + w - tw - 8, y + h - 20, 12, FontStyle::Bold, kText);
+                    float tw = text_->measure(s, 13, FontStyle::Bold);
+                    SDL_Rect b{x + w - static_cast<int>(tw) - 16, y + 6, static_cast<int>(tw) + 10, 20};
+                    fillRect(b, {0, 0, 0, 190});
+                    text_->draw(s, b.x + 5, b.y + 1, 13, FontStyle::Bold, kText);
                 }
                 badges(m, r, e);
             }
@@ -1262,13 +1304,15 @@ void App::drawViewer() {
 
 void App::drawMenu() {
     fillRect({0, 0, W, H}, {0, 0, 0, 160});
-    SDL_Rect box{W / 2 - 170, 90, 340, 250};
+    // Fixed sizes: the menu must stay usable at any font size.
+    SDL_Rect box{W / 2 - 180, 70, 360, 300};
     fillRect(box, {30, 30, 40, 255});
     rectOutline(box, {70, 70, 90, 255});
-    text_->draw("Men\xC3\xBC", box.x + 16, box.y + 10, fs_ + 2, FontStyle::Bold, kText);
+    text_->draw("Men\xC3\xBC", box.x + 16, box.y + 10, 20, FontStyle::Bold, kText);
     std::vector<std::string> items = {
         "Neu laden",
         std::string("Filter: \xE2\x97\x80 ") + kFilterNames[filter_ + 1] + " \xE2\x96\xB6",
+        "Schriftgr\xC3\xB6\xC3\x9F" "e: \xE2\x97\x80 " + std::to_string(fs_) + " \xE2\x96\xB6",
         std::string("Sensible Medien: ") + (showSensitive_ ? "anzeigen" : "verbergen"),
         "Quellen & Status",
         "Beenden",
@@ -1276,12 +1320,12 @@ void App::drawMenu() {
     for (size_t i = 0; i < items.size(); ++i) {
         SDL_Rect r{box.x + 10, box.y + 48 + static_cast<int>(i) * 38, box.w - 20, 34};
         if (static_cast<int>(i) == menuSel_) fillRect(r, {54, 54, 74, 255});
-        text_->draw(items[i], r.x + 10, r.y + 6, fs_, FontStyle::Regular, kText);
+        text_->draw(items[i], r.x + 10, r.y + 6, 18, FontStyle::Regular, kText);
     }
 }
 
 void App::drawInfo() {
-    fillRect({0, 0, W, H}, {14, 14, 18, 245});
+    fillRect({0, 0, W, H}, {14, 14, 18, 255});
     int y = 12;
     text_->draw("Quellen & Status", 16, y, fs_ + 2, FontStyle::Bold, kText);
     y += 34;
@@ -1318,7 +1362,7 @@ void App::drawInfo() {
 }
 
 void App::drawToast() {
-    if (toast_.empty() || nowMs_ > toastUntil_) return;
+    if (toast_.empty() || nowMs_ > toastUntil_ || infoOpen_) return;
     float tw = std::min<float>(W - 40, text_->measure(toast_, 14, FontStyle::Regular));
     SDL_Rect r{static_cast<int>((W - tw) / 2) - 12, H - BOT - 40, static_cast<int>(tw) + 24, 30};
     fillRect(r, {50, 50, 66, 235});

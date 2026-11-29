@@ -60,7 +60,7 @@ down*3,wait:20,shot:04_comments,b,wait:10,x,idle,wait:30,shot:05_viewer,b,find:S
 find:Lange Meme,idle,wait:30,shot:07_comic,x,idle,wait:40,shot:08_comic_viewer,hold-down:60,wait:10,shot:09_pan,\
 a,wait:10,shot:10_fit,b,find:Handheld-Projekt,a,idle,wait:30,shot:11_bsky_thread,b,find:Testger,idle,wait:30,\
 shot:12_quote,find:Webp,idle,wait:30,shot:13_webp,find:Spoiler,idle,wait:30,shot:14_cw,find:日本語,\
-idle,wait:20,shot:15_unicode,y,idle,wait:20,shot:16_filter,start,wait:10,shot:17_menu,down*3,a,wait:10,\
+idle,wait:20,shot:15_unicode,y,idle,wait:20,shot:16_filter,start,wait:10,shot:17_menu,down*4,a,wait:10,\
 shot:18_status,b,wait:5"
 
 run_remote() { # name, args...
@@ -114,7 +114,7 @@ case "$CMD" in
     ;;
   live)
     run_remote live --fullscreen --shots shots \
-      --script "'idle,wait:120,idle,shot:01_live,down,idle,wait:60,shot:02_live,down*4,idle,wait:60,shot:03_live,start,down*3,a,wait:10,shot:04_status,b'"
+      --script "'idle,wait:120,idle,shot:01_live,down,idle,wait:60,shot:02_live,down*4,idle,wait:60,shot:03_live,start,down*4,a,wait:10,shot:04_status,b'"
     ;;
   run)
     run_remote run "$@"

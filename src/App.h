@@ -20,6 +20,7 @@ enum class Btn { Up, Down, Left, Right, A, B, X, Y, L1, R1, L2, R2, Start, Selec
 struct AppOptions {
     std::string baseDir;      // folder with fonts/, cacert.pem
     std::string configPath;
+    std::string userConfigPath; // the user's config.ini (also read in demo mode for [general])
     std::string fixturesDir;
     std::string script;       // scripted input for tests
     std::string shotDir = "."; // screenshots from the script
@@ -90,6 +91,8 @@ private:
     void updateList(CardList& list, bool isFeed);
     void updateViewer();
     void updateMenu();
+    void setFontSize(int size);
+    void saveSettings();
 
     // drawing
     void render();

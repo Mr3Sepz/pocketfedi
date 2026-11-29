@@ -52,8 +52,8 @@ def make_images():
         d.line([(0, y), (w, y)], fill=(40 + y // 8, 90 + y // 12, 140 - y // 10))
     d.ellipse([330, 230, 570, 470], fill=(250, 200, 80))  # "sun"
     d.rectangle([0, 560, w, h], fill=(50, 110, 60))
-    outlined(d, (w // 2, 24), "WENN DER AKKU 1% HAT", 64)
-    outlined(d, (w // 2, h - 30), "UND DAS UPDATE STARTET", 64, anchor="mb")
+    outlined(d, (w // 2, 24), "WENN DER AKKU 1% HAT", 56)
+    outlined(d, (w // 2, h - 30), "UND DAS UPDATE STARTET", 56, anchor="mb")
     im.save(os.path.join(IMG, "meme1.jpg"), quality=88)
 
     # Tall comic-style meme (many panels) -> tests "fit width" + scrolling
@@ -413,7 +413,7 @@ def make_lemmy():
 def make_ini():
     with open(os.path.join(OUT, "demo.ini"), "w", encoding="utf-8") as f:
         f.write("; Demo-Konfiguration: alle Daten kommen aus fixtures/ (offline)\n"
-                "[general]\nfont_size = 17\n\n"
+                "[general]\n\n"
                 "[mastodon]\ninstance = demo://mastodon\ntoken = demo\n\n"
                 "[pixelfed]\ninstance = demo://pixelfed\ntoken = demo\n\n"
                 "[bluesky]\nservice = demo://bluesky\nhandle = eva.bsky.social\napp_password = demo\n\n"

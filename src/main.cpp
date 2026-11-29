@@ -78,6 +78,7 @@ int main(int argc, char** argv) {
         std::string err;
         if (c.load(opt.configPath, err) && c.getBool("general", "demo", false)) demo = true;
     }
+    opt.userConfigPath = opt.configPath;
     if (demo) opt.configPath = opt.fixturesDir + "/demo.ini";
     App app(opt);
     return app.run();

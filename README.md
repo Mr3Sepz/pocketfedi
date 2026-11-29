@@ -62,7 +62,7 @@ Die Datei enthält Zugangsdaten. Gib sie nicht weiter und lade sie nicht ins Rep
 | X | Bilder im Vollbild |
 | Y | Filter |
 | SELECT | neu laden |
-| START | Menü |
+| START | Menü (Filter, Schriftgröße, sensible Medien, Status) |
 | SELECT + START | beenden |
 
 | Bildbetrachter | |

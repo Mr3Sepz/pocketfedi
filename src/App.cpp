@@ -1,6 +1,7 @@
 #include "App.h"
 
 #include "Http.h"
+#include "UiConst.h"
 
 #include <stb/stb_image_write.h>
 
@@ -11,63 +12,7 @@
 #include <ctime>
 #include <sstream>
 
-namespace {
-
-constexpr int W = 640, H = 480;
-constexpr int TOP = 26, BOT = 22;
-constexpr int LIST_TOP = TOP + 6, LIST_BOTTOM = H - BOT - 6;
-constexpr int GAP = 6;
-constexpr int CARD_X = 6, CARD_W = W - 12;
-constexpr int DEPTH_INDENT = 14, MAX_DEPTH = 6;
-
-const SDL_Color kBg{14, 14, 18, 255};
-const SDL_Color kCard{28, 28, 36, 255};
-const SDL_Color kCardSel{40, 40, 54, 255};
-const SDL_Color kQuoteBg{22, 22, 30, 255};
-const SDL_Color kText{232, 232, 238, 255};
-const SDL_Color kDim{148, 148, 162, 255};
-const SDL_Color kFaint{90, 90, 104, 255};
-const SDL_Color kAccent{125, 175, 255, 255};
-const SDL_Color kWarn{240, 190, 90, 255};
-const SDL_Color kError{240, 100, 100, 255};
-
-SDL_Color platformColor(Platform p) {
-    switch (p) {
-    case Platform::Mastodon: return {124, 120, 255, 255};
-    case Platform::Bluesky: return {32, 139, 254, 255};
-    case Platform::Lemmy: return {0, 188, 140, 255};
-    case Platform::Pixelfed: return {236, 72, 153, 255};
-    }
-    return kAccent;
-}
-
-const char* kFilterNames[] = {"Alle", "Mastodon", "Bluesky", "Lemmy", "Pixelfed"};
-
-std::string fmtCount(int n) {
-    if (n >= 10000) return std::to_string(n / 1000) + "k";
-    if (n >= 1000) {
-        char b[16];
-        std::snprintf(b, sizeof b, "%.1fk", n / 1000.0);
-        std::string s = b;
-        size_t dot = s.find('.');
-        if (dot != std::string::npos) s[dot] = ',';
-        return s;
-    }
-    return std::to_string(n);
-}
-
-std::string domainOf(const std::string& url) {
-    size_t p = url.find("://");
-    size_t s = p == std::string::npos ? 0 : p + 3;
-    size_t e = url.find('/', s);
-    std::string d = url.substr(s, e == std::string::npos ? std::string::npos : e - s);
-    if (d.compare(0, 4, "www.") == 0) d.erase(0, 4);
-    return d;
-}
-
-bool hasImages(const Post& p) { return !p.media.empty() || (p.quote && !p.quote->media.empty()); }
-
-} // namespace
+using namespace ui;
 
 App::App(AppOptions opt) : opt_(std::move(opt)) {}
 
@@ -235,6 +180,7 @@ size_t App::maxPosts() const {
 }
 
 void App::mergePosts(Platform, std::vector<PostPtr> posts, bool reset, int sourceIndex) {
+    for (PostPtr& p : posts) stamp(p, sourceIndex);
     std::string selKey = (feed_.sel < static_cast<int>(feed_.items.size())) ? feed_.items[feed_.sel]->key() : "";
     std::unordered_map<std::string, size_t> index;
     for (size_t i = 0; i < all_.size(); ++i) index[all_[i]->key()] = i;
@@ -279,37 +225,41 @@ void App::rebuildVisible() {
 }
 
 void App::openThread(const PostPtr& p) {
-    auto tv = std::make_unique<ThreadView>();
+    auto tv = std::make_unique<ListView>();
+    tv->kind = ViewKind::Thread;
     tv->post = p;
+    tv->title = p->title.empty() ? "Thread" : p->title;
     tv->list.items = {p};
     tv->list.modes = {CardMode::Detail};
     tv->list.y = tv->list.target = LIST_TOP;
-    ThreadView* raw = tv.get();
-    threads_.push_back(std::move(tv));
-    Source* src = nullptr;
-    for (auto& s : sources_)
-        if (s.src->platform() == p->platform) src = s.src.get();
-    if (!src) {
+    ListView* raw = tv.get();
+    views_.push_back(std::move(tv));
+    int si = sourceFor(*p);
+    if (si < 0) {
         raw->loading = false;
         return;
     }
+    Source* src = sources_[si].src.get();
     Post copy = *p;
-    jobs_->api([this, src, copy, raw]() {
+    jobs_->api([this, src, copy, raw, si]() {
         auto res = std::make_shared<ThreadResult>(src->thread(copy));
-        jobs_->runOnMain([this, res, raw]() {
-            // still open?
-            bool open = false;
-            for (auto& t : threads_) open |= t.get() == raw;
-            if (!open) return;
+        jobs_->runOnMain([this, res, raw, si]() {
+            if (!viewAlive(raw)) return;
             raw->loading = false;
             raw->error = res->error;
+            if (!res->error.empty()) toast(res->error);
             if (!res->thread.root) return;
             CardList& l = raw->list;
             PostPtr root = res->thread.root;
-            if (root->boostedBy.empty()) root->boostedBy = raw->post->boostedBy;
+            if (root->boostedBy.empty()) {
+                root->boostedBy = raw->post->boostedBy;
+                root->boostedById = raw->post->boostedById;
+            }
+            stamp(root, si);
             l.items.clear();
             l.modes.clear();
             for (auto& a : res->thread.ancestors) {
+                stamp(a, si);
                 l.items.push_back(a);
                 l.modes.push_back(CardMode::Compact);
             }
@@ -317,11 +267,13 @@ void App::openThread(const PostPtr& p) {
             l.items.push_back(root);
             l.modes.push_back(CardMode::Detail);
             for (auto& r : res->thread.replies) {
+                stamp(r, si);
                 l.items.push_back(r);
                 l.modes.push_back(CardMode::Detail);
             }
             // Keep the root where it is on screen.
             if (l.sel == 0) l.sel = rootIndex;
+            raw->post = root;
             cardCache_.clear();
         });
     });
@@ -451,9 +403,28 @@ void App::scriptStep() {
         quit_ = true;
         return;
     }
+    if (t.compare(0, 4, "act:") == 0) { // run the action menu entry containing the text
+        if (actions_) {
+            std::string needle = t.substr(4);
+            for (const ActionItem& it : actions_->items) {
+                if (it.label.find(needle) != std::string::npos) {
+                    ActionItem copy = it;
+                    actions_.reset();
+                    if (copy.run) copy.run();
+                    return;
+                }
+            }
+            std::fprintf(stderr, "script: action '%s' not found\n", needle.c_str());
+        }
+        return;
+    }
+    if (t.compare(0, 5, "type:") == 0) { // enter text into the open keyboard
+        if (keyboard_) keyboard_->text = t.substr(5);
+        return;
+    }
     if (t.compare(0, 5, "find:") == 0) { // select the first post containing the text
         std::string needle = t.substr(5);
-        CardList& l = threads_.empty() ? feed_ : threads_.back()->list;
+        CardList& l = views_.empty() ? feed_ : views_.back()->list;
         for (size_t i = 0; i < l.items.size(); ++i) {
             const Post& p = *l.items[i];
             if ((p.title + " " + p.body.plain()).find(needle) != std::string::npos) {
@@ -469,6 +440,7 @@ void App::scriptStep() {
         {"up", Btn::Up}, {"down", Btn::Down}, {"left", Btn::Left}, {"right", Btn::Right},
         {"a", Btn::A},   {"b", Btn::B},       {"x", Btn::X},       {"y", Btn::Y},
         {"l1", Btn::L1}, {"r1", Btn::R1},     {"start", Btn::Start}, {"select", Btn::Select},
+        {"l2", Btn::L2}, {"r2", Btn::R2},
     };
     // "down*3" presses three times; "hold-down:30" holds for 30 frames.
     std::string name = t;
@@ -678,7 +650,7 @@ void App::saveSettings() {
 }
 
 void App::updateMenu() {
-    const int items = 6;
+    const int items = 7;
     if (repeat(Btn::Down)) menuSel_ = (menuSel_ + 1) % items;
     if (repeat(Btn::Up)) menuSel_ = (menuSel_ + items - 1) % items;
     auto cycleFilter = [&](int d) {
@@ -688,29 +660,35 @@ void App::updateMenu() {
         rebuildVisible();
         feed_.sel = 0;
         feed_.y = feed_.target = LIST_TOP;
+        views_.clear();
     };
-    if (menuSel_ == 1 && pressed(Btn::Left)) cycleFilter(-1);
-    if (menuSel_ == 1 && pressed(Btn::Right)) cycleFilter(1);
-    if (menuSel_ == 2 && repeat(Btn::Left)) setFontSize(fs_ - 1);
-    if (menuSel_ == 2 && repeat(Btn::Right)) setFontSize(fs_ + 1);
+    if (menuSel_ == 2 && pressed(Btn::Left)) cycleFilter(-1);
+    if (menuSel_ == 2 && pressed(Btn::Right)) cycleFilter(1);
+    if (menuSel_ == 3 && repeat(Btn::Left)) setFontSize(fs_ - 1);
+    if (menuSel_ == 3 && repeat(Btn::Right)) setFontSize(fs_ + 1);
     if (pressed(Btn::A)) {
         switch (menuSel_) {
         case 0:
+            views_.clear();
             refresh();
             menuOpen_ = false;
             break;
-        case 1: cycleFilter(1); break;
-        case 2: setFontSize(fs_ >= 26 ? 12 : fs_ + 1); break;
-        case 3:
+        case 1:
+            menuOpen_ = false;
+            openKeyboard();
+            break;
+        case 2: cycleFilter(1); break;
+        case 3: setFontSize(fs_ >= 26 ? 12 : fs_ + 1); break;
+        case 4:
             showSensitive_ = !showSensitive_;
             cardCache_.clear();
             saveSettings();
             break;
-        case 4:
+        case 5:
             infoOpen_ = true;
             menuOpen_ = false;
             break;
-        case 5: quit_ = true; break;
+        case 6: quit_ = true; break;
         }
     }
     if (pressed(Btn::B) || pressed(Btn::Start)) menuOpen_ = false;
@@ -729,18 +707,30 @@ void App::update() {
         updateViewer();
         return;
     }
-    CardList& l = threads_.empty() ? feed_ : threads_.back()->list;
-    bool isFeed = threads_.empty();
+    if (keyboard_) {
+        updateKeyboard();
+        return;
+    }
+    if (actions_) {
+        updateActions();
+        return;
+    }
+    CardList& l = views_.empty() ? feed_ : views_.back()->list;
+    bool isFeed = views_.empty();
     if (pressed(Btn::Start)) {
         menuOpen_ = true;
         menuSel_ = 0;
+        return;
+    }
+    if (pressed(Btn::R2)) {
+        openKeyboard();
         return;
     }
     if (isFeed && pressed(Btn::Select)) {
         refresh();
         toast("Lade neu \xE2\x80\xA6");
     }
-    if (isFeed && pressed(Btn::Y)) {
+    if (isFeed && pressed(Btn::L2)) {
         filter_ = filter_ + 1 >= kPlatformCount ? -1 : filter_ + 1;
         rebuildVisible();
         feed_.sel = 0;
@@ -748,7 +738,7 @@ void App::update() {
         toast(std::string("Filter: ") + kFilterNames[filter_ + 1]);
     }
     if (!isFeed && pressed(Btn::B)) {
-        threads_.pop_back();
+        views_.pop_back();
         return;
     }
     PostPtr cur = l.items.empty() ? nullptr : l.items[std::clamp(l.sel, 0, static_cast<int>(l.items.size()) - 1)];
@@ -763,13 +753,24 @@ void App::update() {
         viewer_->post = target;
         viewer_->lastInput = nowMs_;
     };
-    if (cur && pressed(Btn::X)) openViewer(cur);
+    if (cur && pressed(Btn::X) && cur->kind == ItemKind::Post) openViewer(cur);
+    if (cur && pressed(Btn::Y)) openActions(cur);
     if (cur && pressed(Btn::A)) {
-        if (isFeed) openThread(cur);
-        else if (hasImages(*cur)) openViewer(cur);
-        else if (cur != threads_.back()->post && cur->platform != Platform::Lemmy) openThread(cur);
+        if (cur->kind != ItemKind::Post) {
+            activate(cur);
+        } else if (isFeed) {
+            openThread(cur);
+        } else {
+            ListView* v = views_.back().get();
+            bool isRoot = v->kind == ViewKind::Thread && cur == v->post;
+            if (v->kind != ViewKind::Thread) openThread(cur);
+            else if (hasImages(*cur)) openViewer(cur);
+            else if (!isRoot && cur->platform != Platform::Lemmy) openThread(cur);
+        }
     }
     updateList(l, isFeed);
+    if (!isFeed && views_.back()->kind != ViewKind::Thread && l.sel >= static_cast<int>(l.items.size()) - 6)
+        loadView(views_.back().get(), true);
 }
 
 // ================================================================= drawing
@@ -1021,6 +1022,7 @@ int App::linkCard(const Post& p, int x, int y, int w, bool draw) {
 }
 
 int App::card(const Post& p, int x, int y, int w, CardMode mode, bool selected, bool draw) {
+    if (p.kind != ItemKind::Post) return specialCard(p, x, y, w, mode, selected, draw);
     const bool quote = mode == CardMode::Quote;
     const bool compact = mode == CardMode::Compact;
     const int stripe = quote ? 0 : 4;
@@ -1146,19 +1148,7 @@ int App::card(const Post& p, int x, int y, int w, CardMode mode, bool selected, 
 
     // Footer
     if (!quote) {
-        std::string f;
-        if (p.hasScore) {
-            f = "\xE2\x96\xB2 " + fmtCount(p.score) + "    \xF0\x9F\x92\xAC " + fmtCount(p.replies);
-        } else {
-            f = "\xE2\x86\xA9 " + fmtCount(p.replies) + "    \xE2\x87\x84 " + fmtCount(p.boosts) + "    \xE2\x99\xA5 " +
-                fmtCount(p.likes);
-        }
-        if (draw) {
-            text_->draw(f, ix, cy, small, FontStyle::Regular, kDim);
-            std::string pn = platformName(p.platform);
-            float pw = text_->measure(pn, small, FontStyle::Bold);
-            text_->draw(pn, ix + iw - pw, cy, small, FontStyle::Bold, platformColor(p.platform));
-        }
+        if (draw) drawFooter(p, ix, cy, iw, small);
         cy += smallLh;
     } else {
         cy -= 6;
@@ -1198,10 +1188,9 @@ void App::drawTopBar() {
     float x = 8;
     x += text_->draw("pocketfedi", x, 3, 15, FontStyle::Bold, kText);
     std::string where;
-    if (!threads_.empty()) {
-        const Post& p = *threads_.back()->post;
-        where = p.title.empty() ? "Thread" : p.title;
-        if (threads_.back()->loading) where += "  \xE2\x80\xA6";
+    if (!views_.empty()) {
+        where = views_.back()->title;
+        if (views_.back()->loading) where += "  \xE2\x80\xA6";
     } else {
         where = kFilterNames[filter_ + 1];
     }
@@ -1305,12 +1294,13 @@ void App::drawViewer() {
 void App::drawMenu() {
     fillRect({0, 0, W, H}, {0, 0, 0, 160});
     // Fixed sizes: the menu must stay usable at any font size.
-    SDL_Rect box{W / 2 - 180, 70, 360, 300};
+    SDL_Rect box{W / 2 - 180, 50, 360, 336};
     fillRect(box, {30, 30, 40, 255});
     rectOutline(box, {70, 70, 90, 255});
     text_->draw("Men\xC3\xBC", box.x + 16, box.y + 10, 20, FontStyle::Bold, kText);
     std::vector<std::string> items = {
         "Neu laden",
+        "Suchen \xE2\x80\xA6",
         std::string("Filter: \xE2\x97\x80 ") + kFilterNames[filter_ + 1] + " \xE2\x96\xB6",
         "Schriftgr\xC3\xB6\xC3\x9F" "e: \xE2\x97\x80 " + std::to_string(fs_) + " \xE2\x96\xB6",
         std::string("Sensible Medien: ") + (showSensitive_ ? "anzeigen" : "verbergen"),
@@ -1362,7 +1352,7 @@ void App::drawInfo() {
 }
 
 void App::drawToast() {
-    if (toast_.empty() || nowMs_ > toastUntil_ || infoOpen_) return;
+    if (toast_.empty() || nowMs_ > toastUntil_ || infoOpen_ || keyboard_) return;
     float tw = std::min<float>(W - 40, text_->measure(toast_, 14, FontStyle::Regular));
     SDL_Rect r{static_cast<int>((W - tw) / 2) - 12, H - BOT - 40, static_cast<int>(tw) + 24, 30};
     fillRect(r, {50, 50, 66, 235});
@@ -1375,8 +1365,13 @@ void App::render() {
     if (viewer_) {
         drawViewer();
     } else {
-        CardList& l = threads_.empty() ? feed_ : threads_.back()->list;
-        if (l.items.empty()) {
+        CardList& l = views_.empty() ? feed_ : views_.back()->list;
+        if (l.items.empty() && !views_.empty()) {
+            const ListView& v = *views_.back();
+            std::string msg = v.loading ? "Lade \xE2\x80\xA6" : v.error.empty() ? "Nichts gefunden." : v.error;
+            Layout ml = layoutPlain(*text_, msg, W - 80, fs_, FontStyle::Regular, v.error.empty() ? kDim : kError);
+            drawLayout(renderer_, *text_, ml, 40, 140);
+        } else if (l.items.empty()) {
             int y = 120;
             bool loading = false;
             for (auto& s : sources_) loading |= s.loading;
@@ -1400,12 +1395,18 @@ void App::render() {
         } else {
             drawList(l);
         }
-        if (!threads_.empty() && threads_.back()->loading) {
-            text_->draw("Lade Antworten \xE2\x80\xA6", W / 2 - 60, H - BOT - 26, 13, FontStyle::Italic, kDim);
+        if (!views_.empty() && views_.back()->loading && !l.items.empty()) {
+            text_->draw("Lade \xE2\x80\xA6", W / 2 - 30, H - BOT - 26, 13, FontStyle::Italic, kDim);
         }
         drawTopBar();
-        if (threads_.empty()) drawHints("A Thread  X Bilder  Y Filter  SELECT Neu laden  START Men\xC3\xBC");
-        else drawHints("A Bilder  X Bilder  B Zur\xC3\xBC" "ck  L/R Seite  START Men\xC3\xBC");
+        if (views_.empty())
+            drawHints("A Thread  X Bilder  Y Aktionen  R2 Suche  L2 Filter  SELECT Neu  START Men\xC3\xBC");
+        else if (views_.back()->kind == ViewKind::Thread)
+            drawHints("A \xC3\x96" "ffnen/Bilder  X Bilder  Y Aktionen  B Zur\xC3\xBC" "ck  R2 Suche  START Men\xC3\xBC");
+        else
+            drawHints("A \xC3\x96" "ffnen  X Bilder  Y Aktionen  B Zur\xC3\xBC" "ck  R2 Suche  START Men\xC3\xBC");
+        if (actions_) drawActions();
+        if (keyboard_) drawKeyboard();
         if (menuOpen_) drawMenu();
         if (infoOpen_) drawInfo();
     }

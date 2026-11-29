@@ -13,9 +13,12 @@ Tasten (Feed)
   L1 / R1          5 Beiträge zurück / vor
   A                Thread mit Antworten bzw. Kommentaren öffnen
   X                Bilder des Beitrags im Vollbild
-  Y                Filter: Alle / Mastodon / Bluesky / Lemmy / Pixelfed
+  Y                Aktionen: Liken/Teilen/Voten, Profile, Hashtags, Communities
+  B                zurück
+  R2               Suche (Bildschirmtastatur: A tippen, B löschen, START suchen)
+  L2               Filter: Alle / Mastodon / Bluesky / Lemmy / Pixelfed
   SELECT           neu laden
-  START            Menü (Filter, sensible Medien, Status, Beenden)
+  START            Menü (Suche, Filter, Schriftgröße, sensible Medien, Status)
   SELECT + START   beenden
 
 Tasten (Bildbetrachter)

@@ -97,6 +97,11 @@ HttpResponse demo(const HttpRequest& req) {
         if (!hasExt) path += ".json";
         f.open(path, std::ios::binary);
     }
+    if (!f && req.method == "POST") { // likes, boosts, votes: pretend success
+        r.status = 200;
+        r.body = "{}";
+        return r;
+    }
     if (!f) {
         r.status = 404;
         r.body = "{\"error\":\"not in demo data\"}";

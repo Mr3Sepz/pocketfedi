@@ -5,8 +5,8 @@ Anbernic RG35XX SP mit muOS). **Mastodon, Pixelfed, Bluesky und Lemmy** erschein
 in einem gemeinsamen, nach Zeit sortierten Feed. Der Schwerpunkt liegt auf dem
 Lesen und Ansehen, besonders von Bildern und Memes.
 
-Stand: **Stufe 1**. Lesen, Threads und Bilder funktionieren. Liken, Teilen und
-Antworten gibt es noch nicht.
+Stand: **Stufe 2**. Lesen, Threads, Bilder, Liken/Teilen/Voten, Profile,
+Hashtags, Communities und Suche funktionieren. Antworten und Videos gibt es noch nicht.
 
 ## Was es kann
 
@@ -30,6 +30,14 @@ Antworten gibt es noch nicht.
   jeweils eingerückt.
 - **Link-Vorschauen, zitierte Beiträge** (Bluesky und Mastodon 4.4+),
   **Inhaltswarnungen**, **sensible Medien** (verborgen, bis du X drückst).
+- **Aktionen (Y):** Favorisieren/Boosten (Mastodon, Pixelfed), Gefällt mir/Reposten
+  (Bluesky), Up-/Downvote (Lemmy). Dazu Profile der Autorin, der teilenden Person
+  und aller Erwähnten, Hashtags und Lemmy-Communities aus dem Text.
+- **Profile** mit Banner, Bio, Zahlen und den Beiträgen (bei Lemmy auch Kommentaren).
+- **Hashtags** als gemeinsame Timeline aus Mastodon, Pixelfed und Bluesky.
+  **Lemmy-Communities** mit Beschreibung und Beiträgen.
+- **Suche (R2)** über die Bildschirmtastatur auf allen Konten: Profile, Hashtags,
+  Communities und Beiträge. `#tag` öffnet direkt den Hashtag, `!name@instanz` die Community.
 - **Ohne Konto:** Mastodon und Lemmy zeigen dann öffentliche Timelines, Bluesky den
   Discover-Feed.
 - **Demo-Modus** mit erfundenen Beispieldaten, offline (`--demo` oder `demo = true`).
@@ -42,8 +50,9 @@ Videos werden nur als Vorschaubild angezeigt.
    der Ordner `pocketfedi/` in den Ports-Ordner (muOS: `/mnt/sdcard/ports`).
 2. Beim ersten Start entsteht `config.ini` mit `demo = true`.
 3. Trag in `config.ini` die Zugangsdaten ein und setze `demo = false`:
-   - **Mastodon:** Einstellungen → Entwicklung → Neue Anwendung (Berechtigung `read`)
-     → Zugriffs-Token
+   - **Mastodon:** Einstellungen → Entwicklung → Neue Anwendung → „Dein Zugriffstoken“.
+     Berechtigungen: `read`, zum Liken zusätzlich `write:favourites`, zum Boosten
+     `write:statuses`
    - **Pixelfed:** Einstellungen → Anwendungen → Persönliches Zugriffs-Token
    - **Bluesky:** Handle und ein **App-Passwort** (Einstellungen → Datenschutz und
      Sicherheit), nicht das normale Passwort
@@ -54,16 +63,27 @@ Die Datei enthält Zugangsdaten. Gib sie nicht weiter und lade sie nicht ins Rep
 
 ## Tasten
 
-| Feed | |
+| Feed und Listen | |
 |---|---|
 | Steuerkreuz | Beitrag wählen; lange Beiträge werden zuerst gescrollt |
 | L1 / R1 | 5 Beiträge zurück / vor |
-| A | Thread öffnen |
+| A | Thread öffnen (in Listen: Profil, Hashtag, Community öffnen) |
+| B | zurück |
 | X | Bilder im Vollbild |
-| Y | Filter |
-| SELECT | neu laden |
-| START | Menü (Filter, Schriftgröße, sensible Medien, Status) |
+| Y | Aktionen: Liken, Teilen, Voten, Profile, Hashtags, Communities |
+| R2 | Suche |
+| L2 | Filter (nur im Feed) |
+| SELECT | neu laden (nur im Feed) |
+| START | Menü (Suche, Filter, Schriftgröße, sensible Medien, Status) |
 | SELECT + START | beenden |
+
+| Bildschirmtastatur | |
+|---|---|
+| Steuerkreuz + A | Taste wählen und tippen |
+| B | löschen (bei leerem Feld: abbrechen) |
+| X / Y | Leerzeichen / Großbuchstabe |
+| START | suchen |
+| SELECT | abbrechen |
 
 | Bildbetrachter | |
 |---|---|

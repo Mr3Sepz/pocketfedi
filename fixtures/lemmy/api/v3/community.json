@@ -1,0 +1,18 @@
+{
+ "community_view": {
+  "community": {
+   "id": 1,
+   "name": "memes",
+   "title": "Memes",
+   "actor_id": "https://lemmy.demo/c/memes",
+   "nsfw": false,
+   "description": "Die besten Memes im Fediverse. Regel 1: sei nett.",
+   "icon": "demo://img/avatar3.png",
+   "banner": "demo://img/photo4.jpg"
+  },
+  "counts": {
+   "subscribers": 54321,
+   "posts": 9876
+  }
+ }
+}

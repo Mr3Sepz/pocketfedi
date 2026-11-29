@@ -1,0 +1,11 @@
+{
+ "did": "did:plc:demo5",
+ "handle": "eva.bsky.social",
+ "displayName": "Eva 🦋",
+ "avatar": "demo://img/avatar5.png",
+ "description": "Baut Handheld-Sachen. #retrohandheld",
+ "banner": "demo://img/photo3.jpg",
+ "followersCount": 321,
+ "followsCount": 123,
+ "postsCount": 456
+}

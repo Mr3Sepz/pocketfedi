@@ -1,0 +1,13 @@
+{
+ "id": "105",
+ "username": "wanderlust",
+ "acct": "wanderlust",
+ "display_name": "Wanderlust",
+ "avatar": "demo://img/avatar5.png",
+ "avatar_static": "demo://img/avatar5.png",
+ "url": "https://demo.social/@wanderlust",
+ "note": "<p>Pixelfed-Demo</p>",
+ "followers_count": 55,
+ "following_count": 10,
+ "statuses_count": 88
+}

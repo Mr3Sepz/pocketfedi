@@ -1,0 +1,14 @@
+{
+ "id": "102",
+ "username": "cleo",
+ "acct": "cleo@mastodon.art",
+ "display_name": "Cleo ✨",
+ "avatar": "demo://img/avatar2.png",
+ "avatar_static": "demo://img/avatar2.png",
+ "url": "https://demo.social/@cleo",
+ "note": "<p>Demo-Profil von Cleo ✨. Mag <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\">#<span>handheld</span></a> und Retro-Spiele 🎮</p>",
+ "header_static": "demo://img/photo2.jpg",
+ "followers_count": 222,
+ "following_count": 80,
+ "statuses_count": 402
+}

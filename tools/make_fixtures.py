@@ -234,6 +234,24 @@ def make_mastodon():
     write("mastodon/api/v1/statuses/1002/context.json", {"ancestors": [], "descendants": [r1, r2, r3]})
     reply = next(s for s in statuses if s["id"] == "1006")
     write("mastodon/api/v1/statuses/1006/context.json", {"ancestors": [meme], "descendants": []})
+    # profiles, hashtag timeline, search
+    accounts = {"100": anna, "101": ben, "102": cleo, "103": dev}
+    for aid, acc in accounts.items():
+        full = dict(acc)
+        full.update({"note": f"<p>Demo-Profil von {acc['display_name']}. Mag <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\">#<span>handheld</span></a> und Retro-Spiele 🎮</p>",
+                     "header_static": img("photo2.jpg"), "followers_count": 120 + int(aid), "following_count": 80,
+                     "statuses_count": 300 + int(aid)})
+        write(f"mastodon/api/v1/accounts/{aid}.json", full)
+        own = [x for x in statuses if (x["reblog"] or x)["account"]["id"] == aid and not x["reblog"]]
+        write(f"mastodon/api/v1/accounts/{aid}/statuses.json", own)
+    tagged = [x for x in statuses if "handheld" in (x["reblog"] or x)["content"] or "Handheld" in (x["reblog"] or x)["content"]]
+    write("mastodon/api/v1/timelines/tag/handheld.json", tagged)
+    write("mastodon/api/v2/search.json", {
+        "accounts": [dict(anna, note="<p>Demo-Profil</p>", followers_count=100, following_count=80, statuses_count=300),
+                     dict(ben, note="<p>Memes und Akkus.</p>", followers_count=42, following_count=12, statuses_count=99)],
+        "hashtags": [{"name": "handheld", "url": "https://demo.social/tags/handheld",
+                      "history": [{"day": "1", "uses": "12", "accounts": "5"}, {"day": "2", "uses": "7", "accounts": "3"}]}],
+        "statuses": [s for s in statuses if s["id"] in ("1001", "1004")]})
 
 
 def make_pixelfed():
@@ -248,6 +266,14 @@ def make_pixelfed():
                  favourites_count=12),
     ]
     write("pixelfed/api/v1/timelines/home.json", statuses)
+    write("pixelfed/api/v1/timelines/tag/handheld.json", [])
+    write("pixelfed/api/v1/timelines/tag/berge.json", statuses[:1])
+    write("pixelfed/api/v2/search.json", {"accounts": [dict(acc, note="<p>Fotos aus den Bergen</p>")], "hashtags": [],
+                                          "statuses": []})
+    for a in (acc, acc2):
+        write(f"pixelfed/api/v1/accounts/{a['id']}.json", dict(a, note="<p>Pixelfed-Demo</p>", followers_count=55,
+                                                                 following_count=10, statuses_count=88))
+        write(f"pixelfed/api/v1/accounts/{a['id']}/statuses.json", [x for x in statuses if x["account"]["id"] == a["id"]])
     for s in statuses:
         write(f"pixelfed/api/v1/statuses/{s['id']}.json", s)
         write(f"pixelfed/api/v1/statuses/{s['id']}/context.json", {"ancestors": [], "descendants": []})
@@ -336,6 +362,15 @@ def make_bluesky():
     r1 = b_post("3r1", 5, tom, "Ich teste mit! Welche Firmware?", counts=(1, 0, 2),
                 reply={"parent": {"uri": p1["uri"]}, "root": {"uri": p1["uri"]}})
     r2 = b_post("3r2", 4, eva, "muOS 🙂", reply={"parent": {"uri": r1["uri"]}, "root": {"uri": p1["uri"]}})
+    write("bluesky/xrpc/app.bsky.actor.getProfile.json", dict(eva, description="Baut Handheld-Sachen. #retrohandheld",
+                                                              banner=img("photo3.jpg"), followersCount=321,
+                                                              followsCount=123, postsCount=456))
+    write("bluesky/xrpc/app.bsky.feed.getAuthorFeed.json", {"feed": [{"post": p1}, {"post": p5}], "cursor": "next"})
+    write("bluesky/xrpc/app.bsky.feed.searchPosts.json", {"posts": [p1, p4], "cursor": "next"})
+    write("bluesky/xrpc/app.bsky.actor.searchActors.json", {"actors": [dict(eva, description="Handheld-Bastlerin"),
+                                                                       dict(tom, description="Testet alles")]})
+    write("bluesky/xrpc/com.atproto.repo.createRecord.json", {"uri": "at://did:plc:demo5/app.bsky.feed.like/3demo",
+                                                              "cid": "bafydemo"})
     write("bluesky/xrpc/app.bsky.feed.getPostThread_3k1.json", {"thread": {
         "$type": "app.bsky.feed.defs#threadViewPost", "post": p1, "replies": [
             {"$type": "app.bsky.feed.defs#threadViewPost", "post": r1, "replies": [
@@ -408,6 +443,21 @@ def make_lemmy():
         l_comment(105, 1, b, "0.105", "Bild dazu:\n\n![Stern](demo://img/sticker.png)", 8, 0),
     ]
     write("lemmy/api/v3/comment/list_7.json", {"comments": comments})
+    write("lemmy/api/v3/user.json", {
+        "person_view": {"person": dict(a, bio="Ich poste **nur** Memes. Wirklich.", banner=img("photo1.jpg")),
+                        "counts": {"post_count": 321, "comment_count": 1234}},
+        "posts": [p for p in posts if p["creator"]["name"] == "meme_lord"],
+        "comments": [dict(comments[2], post={"id": 7, "name": "Jedes. Einzelne. Mal."})]})
+    write("lemmy/api/v3/community.json", {"community_view": {
+        "community": dict(memes, description="Die besten Memes im Fediverse. Regel 1: sei nett.", icon=img("avatar3.png"),
+                          banner=img("photo4.jpg")),
+        "counts": {"subscribers": 54321, "posts": 9876}}})
+    write("lemmy/api/v3/search.json", {
+        "users": [{"person": a, "counts": {"post_count": 321, "comment_count": 1234}}],
+        "communities": [{"community": dict(memes, description="Memes!"), "counts": {"subscribers": 54321, "posts": 9876}},
+                        {"community": dict(tech, description="Alles über Retro-Handhelds"),
+                         "counts": {"subscribers": 4321, "posts": 876}}],
+        "posts": posts[1:3], "comments": []})
 
 
 def make_ini():

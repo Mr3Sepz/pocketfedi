@@ -7,10 +7,18 @@
 - Threads und Kommentarbäume, Link-Vorschauen, Zitate, Inhaltswarnungen, sensible Medien
 - Demo-Modus, Selbsttests, Gerätetest-Skript
 
-## Stufe 2 – Komfort
+## Stufe 2 – Aktionen und Entdecken (fertig, wartet auf den Gerätetest)
+- Liken/Favorisieren, Boosten/Reposten, Up-/Downvote (Aktionsmenü auf Y)
+- Profile, Hashtag-Timelines (plattformübergreifend), Lemmy-Communities
+- Suche mit Bildschirmtastatur über alle Konten
+
+## Stufe 3 – Video
+- vorher prüfen: Bibliotheken der Firmware (`probe`), Leistung des H700
+- FFmpeg (nur H.264/AAC, MP4 und HLS) statisch, Software-Dekodierung bis ca. 480p,
+  Ton über SDL; Bluesky-HLS in der kleinsten Auflösung, Mastodon-MP4 vorab laden
+
+## Danach – Komfort
 - **Konten auswählen**: mehrere Konten pro Plattform, im Menü umschalten (Wunsch aus dem Handtest)
-- **Hashtags und Erwähnungen anwählbar**: im Thread einen Link/Tag auswählen und dessen
-  Timeline öffnen (Wunsch aus dem Handtest)
 - Flaggen und kombinierte Emojis (👩‍💻) über die GSUB-Ligaturen der Emoji-Schrift
 - Bild-Cache auf der SD-Karte (weniger Downloads nach einem Neustart)
 - Gelesen-Markierung und „neue Beiträge“-Hinweis, Feed beim Start an der letzten Position
@@ -23,4 +31,3 @@
 
 ## Später / offen
 - Antworten über die Bildschirmtastatur
-- Videos (wahrscheinlich nur kurze Clips, Leistung des H700 ist zu prüfen)

@@ -1,0 +1,16 @@
+{
+ "accounts": [
+  {
+   "id": "104",
+   "username": "fotofreund",
+   "acct": "fotofreund",
+   "display_name": "Foto Freund 📷",
+   "avatar": "demo://img/avatar4.png",
+   "avatar_static": "demo://img/avatar4.png",
+   "url": "https://demo.social/@fotofreund",
+   "note": "<p>Fotos aus den Bergen</p>"
+  }
+ ],
+ "hashtags": [],
+ "statuses": []
+}

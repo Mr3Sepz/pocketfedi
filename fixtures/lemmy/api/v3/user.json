@@ -1,0 +1,123 @@
+{
+ "person_view": {
+  "person": {
+   "id": 1,
+   "name": "meme_lord",
+   "display_name": null,
+   "actor_id": "https://lemmy.demo/u/meme_lord",
+   "avatar": "demo://img/avatar1.png",
+   "local": true,
+   "bio": "Ich poste **nur** Memes. Wirklich.",
+   "banner": "demo://img/photo1.jpg"
+  },
+  "counts": {
+   "post_count": 321,
+   "comment_count": 1234
+  }
+ },
+ "posts": [
+  {
+   "post": {
+    "id": 7,
+    "name": "Jedes. Einzelne. Mal.",
+    "body": null,
+    "url": "demo://img/meme1.jpg",
+    "url_content_type": "image/jpeg",
+    "thumbnail_url": null,
+    "published": "2026-11-29T17:39:13.123456Z",
+    "nsfw": false,
+    "ap_id": "https://lemmy.demo/post/7",
+    "embed_title": null,
+    "embed_description": null
+   },
+   "creator": {
+    "id": 1,
+    "name": "meme_lord",
+    "display_name": null,
+    "actor_id": "https://lemmy.demo/u/meme_lord",
+    "avatar": "demo://img/avatar1.png",
+    "local": true
+   },
+   "community": {
+    "id": 1,
+    "name": "memes",
+    "title": "Memes",
+    "actor_id": "https://lemmy.demo/c/memes",
+    "nsfw": false
+   },
+   "counts": {
+    "post_id": 7,
+    "score": 1532,
+    "upvotes": 1532,
+    "downvotes": 0,
+    "comments": 87
+   }
+  },
+  {
+   "post": {
+    "id": 10,
+    "name": "Animiert, weil warum nicht",
+    "body": null,
+    "url": "demo://img/bounce.gif",
+    "url_content_type": "image/gif",
+    "thumbnail_url": null,
+    "published": "2026-11-29T16:37:13.123456Z",
+    "nsfw": false,
+    "ap_id": "https://lemmy.demo/post/10",
+    "embed_title": null,
+    "embed_description": null
+   },
+   "creator": {
+    "id": 1,
+    "name": "meme_lord",
+    "display_name": null,
+    "actor_id": "https://lemmy.demo/u/meme_lord",
+    "avatar": "demo://img/avatar1.png",
+    "local": true
+   },
+   "community": {
+    "id": 1,
+    "name": "memes",
+    "title": "Memes",
+    "actor_id": "https://lemmy.demo/c/memes",
+    "nsfw": false
+   },
+   "counts": {
+    "post_id": 10,
+    "score": 310,
+    "upvotes": 310,
+    "downvotes": 0,
+    "comments": 12
+   }
+  }
+ ],
+ "comments": [
+  {
+   "comment": {
+    "id": 103,
+    "content": "Klassiker. 😅",
+    "path": "0.101.102.103",
+    "published": "2026-11-29T17:42:13.000Z",
+    "deleted": false,
+    "removed": false,
+    "ap_id": "https://lemmy.demo/comment/103"
+   },
+   "creator": {
+    "id": 1,
+    "name": "meme_lord",
+    "display_name": null,
+    "actor_id": "https://lemmy.demo/u/meme_lord",
+    "avatar": "demo://img/avatar1.png",
+    "local": true
+   },
+   "counts": {
+    "score": 12,
+    "child_count": 0
+   },
+   "post": {
+    "id": 7,
+    "name": "Jedes. Einzelne. Mal."
+   }
+  }
+ ]
+}

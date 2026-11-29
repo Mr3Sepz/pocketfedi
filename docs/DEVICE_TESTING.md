@@ -28,12 +28,12 @@ sh scripts/device.sh <ip> all 2>&1 | tee device-run.txt
 | `probe` | Firmware, Ordner, SDL, Speicher, **Uhrzeit (UTC)**, Netzwerk |
 | `selftest` | `pocketfedi --test`: Text-Parser, JSON-Umwandlung, Bild-Decoder inkl. WebP und GIF |
 | `net` | HTTPS mit dem eingebauten TLS-Stack zu mastodon.social, Bluesky und lemmy.world (ohne Login) |
-| `demo` | geskripteter Durchlauf durch die Demo-Daten, 18 Screenshots |
+| `demo` | geskripteter Durchlauf durch die Demo-Daten, 27 Screenshots (ab 19: Aktionen, Like, Profil, Hashtag, Tastatur, Suche, Lemmy-Vote, Community, Lemmy-Profil) |
 
 Weitere Befehle:
 
 ```sh
-sh scripts/device.sh <ip> live    # mit der config.ini auf dem Gerät (echte Konten), 4 Screenshots
+sh scripts/device.sh <ip> live    # mit der config.ini auf dem Gerät (echte Konten), 10 Screenshots, nur lesend
 sh scripts/device.sh <ip> log     # log.txt vom letzten Start aus dem Ports-Menü
 ```
 
@@ -42,6 +42,10 @@ Die Ergebnisse landen in `device-out/<lauf>/` (`run.log` und `shots/`).
 **Während eines geskripteten Laufs keine Tasten drücken.** Das muOS-Menü läuft im
 Hintergrund weiter und liest die Tasten mit. Hängt es danach, hilft
 `ssh root@<ip> touch /tmp/safe_quit`.
+
+`live` liest nur: Feed, Thread, Profil, Suche nach „fediverse“, Hashtag
+#retrogaming, Statusseite. Es liked, teilt und votet **nichts**. Das echte Liken
+prüfst du von Hand (siehe unten), damit kein Skript in deinem Namen handelt.
 
 ## Was ein Mensch prüfen sollte
 
@@ -56,6 +60,10 @@ Controller-Mapping, deshalb ersetzt der geskriptete Lauf diesen Test nicht.
 4. Danach echte Konten in `config.ini` eintragen, `demo = false` setzen und neu
    starten. Unter START → „Quellen & Status“ stehen pro Konto Fehler und Anzahl der
    Beiträge.
+5. Aktionen: Y auf einem Beitrag → Favorisieren. Das Herz wird rosa, die Zahl steigt.
+   Gegenprobe im Browser/Handy, dann mit Y → „Favorit entfernen“ zurücknehmen.
+   Kommt „Token ohne Schreibrecht“, fehlt dem Mastodon-Token `write:favourites`.
+6. Profil (Y → 👤), Hashtag (Y → #…), Suche (R2) einmal mit echten Daten durchgehen.
 
 ## Ergebnisse festhalten
 

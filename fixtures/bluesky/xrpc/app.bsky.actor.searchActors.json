@@ -1,0 +1,18 @@
+{
+ "actors": [
+  {
+   "did": "did:plc:demo5",
+   "handle": "eva.bsky.social",
+   "displayName": "Eva 🦋",
+   "avatar": "demo://img/avatar5.png",
+   "description": "Handheld-Bastlerin"
+  },
+  {
+   "did": "did:plc:demo6",
+   "handle": "tom.example.com",
+   "displayName": "Tom",
+   "avatar": "demo://img/avatar6.png",
+   "description": "Testet alles"
+  }
+ ]
+}

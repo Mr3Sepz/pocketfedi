@@ -1,0 +1,60 @@
+[
+ {
+  "id": "1004",
+  "created_at": "2026-11-29T17:02:13.000Z",
+  "url": "https://demo.social/@retrodev/1004",
+  "uri": "https://demo.social/users/retrodev/statuses/1004",
+  "account": {
+   "id": "103",
+   "username": "retrodev",
+   "acct": "retrodev@fosstodon.org",
+   "display_name": "Retro Dev",
+   "avatar": "demo://img/avatar3.png",
+   "avatar_static": "demo://img/avatar3.png",
+   "url": "https://demo.social/@retrodev"
+  },
+  "content": "<p>Mini-Tipp für SDL2 auf Handhelds:</p><pre><code>SDL_SetHint(SDL_HINT_RENDER_VSYNC, \"1\");\nSDL_RenderSetLogicalSize(r, 640, 480);</code></pre><p>Und <code>SDL_GAMECONTROLLERCONFIG</code> nicht vergessen!</p><ul><li>vsync an</li><li>logische Auflösung</li><li>Controller-Mapping</li></ul>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 7,
+  "reblogs_count": 21,
+  "favourites_count": 64
+ },
+ {
+  "id": "1008",
+  "created_at": "2026-11-29T15:03:13.000Z",
+  "url": "https://demo.social/@retrodev/1008",
+  "uri": "https://demo.social/users/retrodev/statuses/1008",
+  "account": {
+   "id": "103",
+   "username": "retrodev",
+   "acct": "retrodev@fosstodon.org",
+   "display_name": "Retro Dev",
+   "avatar": "demo://img/avatar3.png",
+   "avatar_static": "demo://img/avatar3.png",
+   "url": "https://demo.social/@retrodev"
+  },
+  "content": "<p>日本語のテスト：こんにちは、フェディバース！ Ελληνικά, Кириллица, emoji 👩‍💻🇩🇪 ❤️</p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 0,
+  "reblogs_count": 0,
+  "favourites_count": 9
+ }
+]

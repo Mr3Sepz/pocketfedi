@@ -9,6 +9,7 @@
 
 #include <SDL.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -42,11 +43,51 @@ struct CardList {
     float target = 0;
 };
 
-struct ThreadView {
-    CardList list;
-    PostPtr post;
-    bool loading = true;
+// One source's contribution to a list view (profile, hashtag, community,
+// search): fetches pages on the API thread.
+struct Pager {
+    int source = -1;
+    std::function<FetchResult(Source&, PageCursor&)> fetch;
+    std::shared_ptr<PageCursor> cursor = std::make_shared<PageCursor>();
+    bool loading = false, end = false, requested = false;
     std::string error;
+    uint32_t lastMs = 0;
+};
+
+enum class ViewKind { Thread, Profile, Tag, Community, Search };
+
+// A pushed screen above the feed.
+struct ListView {
+    ViewKind kind = ViewKind::Thread;
+    std::string title;
+    CardList list;
+    PostPtr post;          // thread root (Thread)
+    bool loading = true;   // Thread: replies loading
+    std::string error;
+    std::vector<Pager> pagers;
+    std::vector<PostPtr> all; // merged results (non-thread views)
+    bool grouped = false;     // search: sections Profile / Hashtags / Beiträge
+};
+
+struct ActionItem {
+    std::string label;
+    std::function<void()> run;
+    bool enabled = true;
+};
+
+struct ActionMenu {
+    std::vector<ActionItem> items;
+    int sel = 0;
+    std::string title;
+};
+
+// On-screen keyboard for search.
+struct Keyboard {
+    std::string title;
+    std::string text;
+    int row = 1, col = 0;
+    bool shift = false;
+    std::function<void(const std::string&)> done;
 };
 
 struct Viewer {
@@ -78,6 +119,25 @@ private:
     void rebuildVisible();
     size_t maxPosts() const;
     void openThread(const PostPtr& p);
+    void openProfile(int source, const std::string& ref, const std::string& title);
+    void openTag(const std::string& tag);
+    void openCommunity(int source, const std::string& name);
+    void openSearch(const std::string& query);
+    void openKeyboard();
+    void loadView(ListView* v, bool more);
+    void rebuildView(ListView* v);
+    bool viewAlive(const ListView* v) const;
+    void stamp(const PostPtr& p, int source);
+    int sourceFor(const Post& p) const;
+    void openActions(const PostPtr& p);
+    void runAction(const PostPtr& p, Action a, bool on);
+    void updateActions();
+    void updateKeyboard();
+    void drawActions();
+    void drawKeyboard();
+    void activate(const PostPtr& p); // A on a list row
+    int specialCard(const Post& p, int x, int y, int w, CardMode mode, bool selected, bool draw);
+    void drawFooter(const Post& p, int x, int y, int w, int size);
 
     // input
     void pollEvents();
@@ -155,7 +215,10 @@ private:
     std::unordered_set<std::string> revealed_;
     std::unordered_map<const Post*, CardCache> cardCache_;
 
-    std::vector<std::unique_ptr<ThreadView>> threads_; // stack of open threads
+    std::vector<std::unique_ptr<ListView>> views_; // stack of screens above the feed
+    std::unique_ptr<ActionMenu> actions_;
+    std::unique_ptr<Keyboard> keyboard_;
+    std::string lastQuery_;
     std::unique_ptr<Viewer> viewer_;
     bool menuOpen_ = false;
     int menuSel_ = 0;

@@ -1,0 +1,136 @@
+{
+ "posts": [
+  {
+   "uri": "at://did:plc:demo5/app.bsky.feed.post/3k1",
+   "cid": "bafy3k1",
+   "author": {
+    "did": "did:plc:demo5",
+    "handle": "eva.bsky.social",
+    "displayName": "Eva 🦋",
+    "avatar": "demo://img/avatar5.png"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
+    "createdAt": "2026-11-29T17:37:13.000Z",
+    "facets": [
+     {
+      "index": {
+       "byteStart": 69,
+       "byteEnd": 83
+      },
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "retrohandheld"
+       }
+      ]
+     },
+     {
+      "index": {
+       "byteStart": 88,
+       "byteEnd": 104
+      },
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#mention",
+        "did": "did:plc:demo6"
+       }
+      ]
+     }
+    ]
+   },
+   "indexedAt": "2026-11-29T17:37:13.000Z",
+   "replyCount": 2,
+   "repostCount": 5,
+   "likeCount": 33,
+   "quoteCount": 0,
+   "labels": []
+  },
+  {
+   "uri": "at://did:plc:demo6/app.bsky.feed.post/3k4",
+   "cid": "bafy3k4",
+   "author": {
+    "did": "did:plc:demo6",
+    "handle": "tom.example.com",
+    "displayName": "Tom",
+    "avatar": "demo://img/avatar6.png"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "text": "Bin dabei! Testgerät liegt bereit.",
+    "createdAt": "2026-11-29T16:59:13.000Z"
+   },
+   "indexedAt": "2026-11-29T16:59:13.000Z",
+   "replyCount": 1,
+   "repostCount": 0,
+   "likeCount": 8,
+   "quoteCount": 0,
+   "labels": [],
+   "embed": {
+    "$type": "app.bsky.embed.recordWithMedia#view",
+    "media": {
+     "$type": "app.bsky.embed.images#view",
+     "images": [
+      {
+       "thumb": "demo://img/sticker.png",
+       "fullsize": "demo://img/sticker.png",
+       "alt": "Gelber Stern",
+       "aspectRatio": {
+        "width": 500,
+        "height": 500
+       }
+      }
+     ]
+    },
+    "record": {
+     "record": {
+      "$type": "app.bsky.embed.record#viewRecord",
+      "uri": "at://did:plc:demo5/app.bsky.feed.post/3k1",
+      "cid": "bafy3k1",
+      "author": {
+       "did": "did:plc:demo5",
+       "handle": "eva.bsky.social",
+       "displayName": "Eva 🦋",
+       "avatar": "demo://img/avatar5.png"
+      },
+      "value": {
+       "$type": "app.bsky.feed.post",
+       "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
+       "createdAt": "2026-11-29T17:37:13.000Z",
+       "facets": [
+        {
+         "index": {
+          "byteStart": 69,
+          "byteEnd": 83
+         },
+         "features": [
+          {
+           "$type": "app.bsky.richtext.facet#tag",
+           "tag": "retrohandheld"
+          }
+         ]
+        },
+        {
+         "index": {
+          "byteStart": 88,
+          "byteEnd": 104
+         },
+         "features": [
+          {
+           "$type": "app.bsky.richtext.facet#mention",
+           "did": "did:plc:demo6"
+          }
+         ]
+        }
+       ]
+      },
+      "indexedAt": "2026-11-29T17:37:13.000Z",
+      "embeds": []
+     }
+    }
+   }
+  }
+ ],
+ "cursor": "next"
+}

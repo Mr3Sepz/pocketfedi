@@ -20,6 +20,17 @@ struct ThreadResult {
     std::string error;
 };
 
+// Paging state for profile / hashtag / community lists (owned by the view,
+// only touched on the API thread while a request runs).
+struct PageCursor {
+    std::string value;
+    std::string resolved; // e.g. Mastodon account id found by a lookup
+    int page = 1;
+    bool started = false;
+};
+
+enum class Action { Like, Boost, Upvote, Downvote };
+
 class Source {
 public:
     virtual ~Source() = default;
@@ -28,6 +39,30 @@ public:
     // newer=false: first page (reset) / next older page.
     virtual FetchResult fetch(bool reset) = 0;
     virtual ThreadResult thread(const Post& post) = 0;
+
+    // Profile: first page starts with an ItemKind::Account header item.
+    // ref = Author::id or a mention href / handle.
+    virtual FetchResult profile(const std::string& ref, PageCursor& c) = 0;
+    // Hashtag timeline (without '#'). Default: not supported.
+    virtual FetchResult tag(const std::string& tag, PageCursor& c) {
+        FetchResult r;
+        r.end = true;
+        return r;
+    }
+    virtual bool supportsTags() const { return false; }
+    // Lemmy community timeline (name@host).
+    virtual FetchResult community(const std::string& name, PageCursor& c) {
+        FetchResult r;
+        r.error = "nicht unterst\xC3\xBCtzt";
+        r.end = true;
+        return r;
+    }
+    // Search: accounts, tags/communities and posts in one result.
+    virtual FetchResult search(const std::string& query) = 0;
+    // Like/boost/vote; on=false undoes. Updates the post's counters/state
+    // in `p` (a copy, applied by the caller). Returns an error text or "".
+    virtual std::string act(Post& p, Action a, bool on) = 0;
+    virtual bool canAct() const = 0; // logged in with write access
 };
 
 // Creates all sources enabled and configured in config.ini.

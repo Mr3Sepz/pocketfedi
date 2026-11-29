@@ -1,0 +1,14 @@
+{
+ "id": "101",
+ "username": "ben",
+ "acct": "ben@chaos.social",
+ "display_name": "Ben",
+ "avatar": "demo://img/avatar1.png",
+ "avatar_static": "demo://img/avatar1.png",
+ "url": "https://demo.social/@ben",
+ "note": "<p>Demo-Profil von Ben. Mag <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\">#<span>handheld</span></a> und Retro-Spiele 🎮</p>",
+ "header_static": "demo://img/photo2.jpg",
+ "followers_count": 221,
+ "following_count": 80,
+ "statuses_count": 401
+}

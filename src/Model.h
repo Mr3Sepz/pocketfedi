@@ -64,6 +64,7 @@ struct LinkCard {
 };
 
 struct Author {
+    std::string id;          // platform reference for profile lookups
     std::string displayName;
     std::string handle; // @user@instance / @handle.bsky.social / user@instance
     std::string avatarUrl;
@@ -72,7 +73,13 @@ struct Author {
 struct Post;
 using PostPtr = std::shared_ptr<Post>;
 
+// Rows in lists are mostly posts; profiles, hashtags, communities and
+// section headers (search results) reuse the same structure.
+enum class ItemKind { Post, Account, Tag, Community, Header };
+
 struct Post {
+    ItemKind kind = ItemKind::Post;
+    int source = -1;             // index of the account (source) it came from
     Platform platform = Platform::Mastodon;
     std::string id;     // platform id (status id, at:// uri, lemmy post id)
     std::string cid;    // bluesky only
@@ -82,6 +89,7 @@ struct Post {
     std::time_t sortTime = 0;    // position in the feed (boost/repost time)
 
     std::string boostedBy;       // "X hat geteilt"
+    std::string boostedById;     // profile reference of the booster
     std::string cursorId;        // Mastodon: id of the outer (boost) status, for paging
     std::string replyTo;         // "Antwort an @x"
 
@@ -99,7 +107,18 @@ struct Post {
     int replies = 0, boosts = 0, likes = 0, score = 0;
     bool hasScore = false;       // Lemmy shows score instead of likes
 
+    // Own interaction state
+    bool liked = false, boosted = false;
+    int myVote = 0;              // Lemmy: -1, 0, 1
+    std::string likeRef, boostRef; // Bluesky: record URIs needed to undo
+
+    // ItemKind::Account / Tag / Community
+    std::string bannerUrl;
+    int followers = 0, following = 0, postsCount = 0;
+    std::string tagName;         // Tag: without '#'; Community: name@host
+
     std::string parentId;        // reply parent (thread building)
+    std::string threadId;        // open this post's thread instead (Lemmy comments in profiles)
     // Nesting depth inside a thread view
     int depth = 0;
     std::string lemmyPath;

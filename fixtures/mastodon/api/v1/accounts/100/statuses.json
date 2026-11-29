@@ -1,0 +1,71 @@
+[
+ {
+  "id": "1001",
+  "created_at": "2026-11-29T17:40:13.000Z",
+  "url": "https://demo.social/@anna/1001",
+  "uri": "https://demo.social/users/anna/statuses/1001",
+  "account": {
+   "id": "100",
+   "username": "anna",
+   "acct": "anna",
+   "display_name": "Anna Beispiel 🌻",
+   "avatar": "demo://img/avatar0.png",
+   "avatar_static": "demo://img/avatar0.png",
+   "url": "https://demo.social/@anna"
+  },
+  "content": "<p>Guten Morgen, Fediverse! ☕ Heute endlich den <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\" rel=\"tag\">#<span>handheld</span></a> eingerichtet.</p><p>Mehr dazu: <a href=\"https://example.org/blog/rg35xx-sp-erfahrungen\" rel=\"nofollow noopener\" target=\"_blank\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">example.org/blog/rg35xx-sp-erf</span><span class=\"invisible\">ahrungen</span></a></p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [],
+  "tags": [],
+  "emojis": [],
+  "card": {
+   "url": "https://example.org/blog/rg35xx-sp-erfahrungen",
+   "title": "Erfahrungen mit dem RG35XX SP",
+   "description": "Ein Klapp-Handheld im Game-Boy-SP-Stil mit H700-Chip: was taugt er im Alltag?",
+   "image": "demo://img/card.jpg"
+  },
+  "reblog": null,
+  "in_reply_to_id": null,
+  "in_reply_to_account_id": null,
+  "replies_count": 4,
+  "reblogs_count": 2,
+  "favourites_count": 17
+ },
+ {
+  "id": "1006",
+  "created_at": "2026-11-29T16:28:13.000Z",
+  "url": "https://demo.social/@anna/1006",
+  "uri": "https://demo.social/users/anna/statuses/1006",
+  "account": {
+   "id": "100",
+   "username": "anna",
+   "acct": "anna",
+   "display_name": "Anna Beispiel 🌻",
+   "avatar": "demo://img/avatar0.png",
+   "avatar_static": "demo://img/avatar0.png",
+   "url": "https://demo.social/@anna"
+  },
+  "content": "<p><span class=\"h-card\"><a href=\"https://chaos.social/@ben\" class=\"u-url mention\">@<span>ben</span></a></span> Haha, so wahr 😂</p>",
+  "spoiler_text": "",
+  "sensitive": false,
+  "media_attachments": [],
+  "mentions": [
+   {
+    "id": "101",
+    "username": "ben",
+    "acct": "ben@chaos.social"
+   }
+  ],
+  "tags": [],
+  "emojis": [],
+  "card": null,
+  "reblog": null,
+  "in_reply_to_id": "1002",
+  "in_reply_to_account_id": "101",
+  "replies_count": 0,
+  "reblogs_count": 0,
+  "favourites_count": 5
+ }
+]

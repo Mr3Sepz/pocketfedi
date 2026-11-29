@@ -1,0 +1,113 @@
+{
+ "accounts": [
+  {
+   "id": "100",
+   "username": "anna",
+   "acct": "anna",
+   "display_name": "Anna Beispiel 🌻",
+   "avatar": "demo://img/avatar0.png",
+   "avatar_static": "demo://img/avatar0.png",
+   "url": "https://demo.social/@anna",
+   "note": "<p>Demo-Profil</p>",
+   "followers_count": 100,
+   "following_count": 80,
+   "statuses_count": 300
+  },
+  {
+   "id": "101",
+   "username": "ben",
+   "acct": "ben@chaos.social",
+   "display_name": "Ben",
+   "avatar": "demo://img/avatar1.png",
+   "avatar_static": "demo://img/avatar1.png",
+   "url": "https://demo.social/@ben",
+   "note": "<p>Memes und Akkus.</p>",
+   "followers_count": 42,
+   "following_count": 12,
+   "statuses_count": 99
+  }
+ ],
+ "hashtags": [
+  {
+   "name": "handheld",
+   "url": "https://demo.social/tags/handheld",
+   "history": [
+    {
+     "day": "1",
+     "uses": "12",
+     "accounts": "5"
+    },
+    {
+     "day": "2",
+     "uses": "7",
+     "accounts": "3"
+    }
+   ]
+  }
+ ],
+ "statuses": [
+  {
+   "id": "1001",
+   "created_at": "2026-11-29T17:40:13.000Z",
+   "url": "https://demo.social/@anna/1001",
+   "uri": "https://demo.social/users/anna/statuses/1001",
+   "account": {
+    "id": "100",
+    "username": "anna",
+    "acct": "anna",
+    "display_name": "Anna Beispiel 🌻",
+    "avatar": "demo://img/avatar0.png",
+    "avatar_static": "demo://img/avatar0.png",
+    "url": "https://demo.social/@anna"
+   },
+   "content": "<p>Guten Morgen, Fediverse! ☕ Heute endlich den <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\" rel=\"tag\">#<span>handheld</span></a> eingerichtet.</p><p>Mehr dazu: <a href=\"https://example.org/blog/rg35xx-sp-erfahrungen\" rel=\"nofollow noopener\" target=\"_blank\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">example.org/blog/rg35xx-sp-erf</span><span class=\"invisible\">ahrungen</span></a></p>",
+   "spoiler_text": "",
+   "sensitive": false,
+   "media_attachments": [],
+   "mentions": [],
+   "tags": [],
+   "emojis": [],
+   "card": {
+    "url": "https://example.org/blog/rg35xx-sp-erfahrungen",
+    "title": "Erfahrungen mit dem RG35XX SP",
+    "description": "Ein Klapp-Handheld im Game-Boy-SP-Stil mit H700-Chip: was taugt er im Alltag?",
+    "image": "demo://img/card.jpg"
+   },
+   "reblog": null,
+   "in_reply_to_id": null,
+   "in_reply_to_account_id": null,
+   "replies_count": 4,
+   "reblogs_count": 2,
+   "favourites_count": 17
+  },
+  {
+   "id": "1004",
+   "created_at": "2026-11-29T17:02:13.000Z",
+   "url": "https://demo.social/@retrodev/1004",
+   "uri": "https://demo.social/users/retrodev/statuses/1004",
+   "account": {
+    "id": "103",
+    "username": "retrodev",
+    "acct": "retrodev@fosstodon.org",
+    "display_name": "Retro Dev",
+    "avatar": "demo://img/avatar3.png",
+    "avatar_static": "demo://img/avatar3.png",
+    "url": "https://demo.social/@retrodev"
+   },
+   "content": "<p>Mini-Tipp für SDL2 auf Handhelds:</p><pre><code>SDL_SetHint(SDL_HINT_RENDER_VSYNC, \"1\");\nSDL_RenderSetLogicalSize(r, 640, 480);</code></pre><p>Und <code>SDL_GAMECONTROLLERCONFIG</code> nicht vergessen!</p><ul><li>vsync an</li><li>logische Auflösung</li><li>Controller-Mapping</li></ul>",
+   "spoiler_text": "",
+   "sensitive": false,
+   "media_attachments": [],
+   "mentions": [],
+   "tags": [],
+   "emojis": [],
+   "card": null,
+   "reblog": null,
+   "in_reply_to_id": null,
+   "in_reply_to_account_id": null,
+   "replies_count": 7,
+   "reblogs_count": 21,
+   "favourites_count": 64
+  }
+ ]
+}

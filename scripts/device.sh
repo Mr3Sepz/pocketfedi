@@ -54,14 +54,26 @@ detect_dirs() {
 
 # Standard walk through the demo feed: feed, Lemmy thread with comments,
 # image viewer (fit, fit width, pan), grid, Bluesky thread and quote, WebP,
-# content warning, Unicode/emoji, filter, menu, status page.
+# content warning, Unicode/emoji, filter, menu, status page, action menu,
+# like, profile, hashtag, keyboard + search, Lemmy vote, community, profile.
 DEMO_SCRIPT="idle,wait:30,idle,shot:01_feed,find:Jedes,idle,wait:20,shot:02_meme,a,idle,wait:30,shot:03_thread,\
 down*3,wait:20,shot:04_comments,b,wait:10,x,idle,wait:30,shot:05_viewer,b,find:Skizzen,idle,wait:30,shot:06_grid,\
 find:Lange Meme,idle,wait:30,shot:07_comic,x,idle,wait:40,shot:08_comic_viewer,hold-down:60,wait:10,shot:09_pan,\
 a,wait:10,shot:10_fit,b,find:Handheld-Projekt,a,idle,wait:30,shot:11_bsky_thread,b,find:Testger,idle,wait:30,\
 shot:12_quote,find:Webp,idle,wait:30,shot:13_webp,find:Spoiler,idle,wait:30,shot:14_cw,find:日本語,\
-idle,wait:20,shot:15_unicode,y,idle,wait:20,shot:16_filter,start,wait:10,shot:17_menu,down*4,a,wait:10,\
-shot:18_status,b,wait:5"
+idle,wait:20,shot:15_unicode,l2,idle,wait:20,shot:16_filter,l2,l2,l2,l2,wait:5,start,wait:10,shot:17_menu,down*5,a,wait:10,\
+shot:18_status,b,wait:5,find:Guten Morgen,y,wait:10,shot:19_actions,a,idle,wait:20,shot:20_liked,\
+y,act:Anna,idle,wait:40,shot:21_profile,b,y,act:# handheld,idle,wait:40,shot:22_hashtag,b,\
+r2,wait:10,type:handheld,wait:5,shot:23_keyboard,start,idle,wait:40,shot:24_search,b,\
+find:Jedes,y,act:Upvote,idle,wait:20,y,wait:5,shot:25_lemmy_actions,act:!memes,idle,wait:40,shot:26_community,\
+b,y,act:meme_lord,idle,wait:40,down*3,wait:20,shot:27_lemmy_profile,b,wait:5"
+
+# Read-only walk with real accounts: feed, a thread, a profile, a hashtag
+# from the first post that has one, a search. No likes or boosts.
+LIVE_SCRIPT="idle,wait:120,idle,shot:01_live,down,idle,wait:60,shot:02_live,a,idle,wait:90,shot:03_thread,b,\
+y,wait:10,shot:04_actions,act:👤,idle,wait:90,shot:05_profile,down*2,idle,wait:40,shot:06_profile_posts,b,\
+r2,type:fediverse,start,idle,wait:120,shot:07_search,down*4,wait:20,shot:08_search_more,b,\
+r2,type:#retrogaming,start,idle,wait:120,shot:09_hashtag,b,start,down*5,a,wait:10,shot:10_status,b"
 
 run_remote() { # name, args...
   name=$1
@@ -87,7 +99,10 @@ case "$CMD" in
             echo '--- memory'; free -m 2>/dev/null || head -3 /proc/meminfo
             echo '--- clock (UTC)'; date -u
             echo '--- network'; ip -4 addr 2>/dev/null | grep inet || ifconfig 2>/dev/null | grep 'inet '
-            echo '--- dns'; cat /etc/resolv.conf 2>/dev/null | grep nameserver"
+            echo '--- dns'; cat /etc/resolv.conf 2>/dev/null | grep nameserver
+            echo '--- video (for a later stage)'; ls /usr/lib /usr/lib/aarch64-linux-gnu 2>/dev/null | grep -iE 'avcodec|avformat|swscale|mpv|gstreamer|cedar|v4l2' | sort -u | head -20
+            for b in ffmpeg ffplay mpv gst-launch-1.0; do command -v \$b; done
+            ls /dev/video* /dev/cedar* 2>/dev/null; grep -iE 'h264|hevc|vpu|cedar' /proc/devices 2>/dev/null"
     ;;
   deploy)
     detect_dirs
@@ -114,7 +129,7 @@ case "$CMD" in
     ;;
   live)
     run_remote live --fullscreen --shots shots \
-      --script "'idle,wait:120,idle,shot:01_live,down,idle,wait:60,shot:02_live,down*4,idle,wait:60,shot:03_live,start,down*4,a,wait:10,shot:04_status,b'"
+      --script "'$LIVE_SCRIPT'"
     ;;
   run)
     run_remote run "$@"

@@ -1,0 +1,13 @@
+{
+ "id": "104",
+ "username": "fotofreund",
+ "acct": "fotofreund",
+ "display_name": "Foto Freund 📷",
+ "avatar": "demo://img/avatar4.png",
+ "avatar_static": "demo://img/avatar4.png",
+ "url": "https://demo.social/@fotofreund",
+ "note": "<p>Pixelfed-Demo</p>",
+ "followers_count": 55,
+ "following_count": 10,
+ "statuses_count": 88
+}

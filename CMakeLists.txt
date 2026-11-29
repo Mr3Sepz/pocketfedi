@@ -28,6 +28,7 @@ add_executable(pocketfedi
   src/RichTextParse.cpp
   src/Sources.cpp
   src/Text.cpp
+  src/Views.cpp
   src/stb_write_impl.c
   src/tests.cpp
 )

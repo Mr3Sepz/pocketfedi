@@ -1,0 +1,14 @@
+{
+ "id": "100",
+ "username": "anna",
+ "acct": "anna",
+ "display_name": "Anna Beispiel 🌻",
+ "avatar": "demo://img/avatar0.png",
+ "avatar_static": "demo://img/avatar0.png",
+ "url": "https://demo.social/@anna",
+ "note": "<p>Demo-Profil von Anna Beispiel 🌻. Mag <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\">#<span>handheld</span></a> und Retro-Spiele 🎮</p>",
+ "header_static": "demo://img/photo2.jpg",
+ "followers_count": 220,
+ "following_count": 80,
+ "statuses_count": 400
+}

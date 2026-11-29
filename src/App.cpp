@@ -100,6 +100,9 @@ void App::startSources() {
         sources_.push_back(std::move(st));
     }
     for (const std::string& w : warnings_) std::fprintf(stderr, "config: %s\n", w.c_str());
+    for (const SourceState& s : sources_)
+        std::fprintf(stderr, "Quelle: %s %s\n", platformName(s.src->platform()), s.src->label().c_str());
+    if (sources_.empty()) std::fprintf(stderr, "Keine Quellen: [mastodon]/[bluesky]/[lemmy] in config.ini pr\xC3\xBC" "fen\n");
 }
 
 // =============================================================== feed data
@@ -133,6 +136,16 @@ void App::refresh() {
                     return;
                 }
                 st.lastOk = std::time(nullptr);
+                std::fprintf(stderr, "%s (%s): %zu Beitr\xC3\xA4ge geladen\n", platformName(plat),
+                             st.src->label().c_str(), res->posts.size());
+                if (res->posts.empty()) {
+                    std::string hint = plat == Platform::Lemmy     ? " (keine Communities abonniert? listing = All probieren)"
+                                       : plat == Platform::Bluesky ? " (folgst du jemandem? feed = discover probieren)"
+                                                                   : "";
+                    st.error.clear();
+                    toast(std::string(platformName(plat)) + ": Timeline leer" + hint);
+                    std::fprintf(stderr, "%s: Timeline leer%s\n", platformName(plat), hint.c_str());
+                }
                 mergePosts(plat, std::move(res->posts), true, static_cast<int>(i));
             });
         });

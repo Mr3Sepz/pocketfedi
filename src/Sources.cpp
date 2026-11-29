@@ -1185,8 +1185,13 @@ std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vecto
         if (token.empty()) warnings.push_back(std::string(sec) + ": kein Token - zeige öffentliche lokale Timeline");
         out.push_back(std::make_unique<MastodonSource>(p, inst, token, cfg.get(sec, "timeline", "home")));
     }
+    // Accept "@name.bsky.social" / "@user" as well.
+    auto cleanName = [](std::string v) {
+        while (!v.empty() && (v[0] == '@' || v[0] == ' ')) v.erase(0, 1);
+        return v;
+    };
     if (cfg.hasSection("bluesky") && cfg.getBool("bluesky", "enabled", true)) {
-        std::string handle = cfg.get("bluesky", "handle"), pw = cfg.get("bluesky", "app_password");
+        std::string handle = cleanName(cfg.get("bluesky", "handle")), pw = cfg.get("bluesky", "app_password");
         if (handle.empty() || pw.empty()) warnings.push_back("bluesky: kein Login - zeige Discover-Feed");
         out.push_back(std::make_unique<BlueskySource>(cfg.get("bluesky", "service", "https://bsky.social"), handle, pw,
                                                       cfg.get("bluesky", "feed", "timeline")));
@@ -1194,7 +1199,8 @@ std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vecto
     if (cfg.hasSection("lemmy") && cfg.getBool("lemmy", "enabled", true)) {
         std::string inst = cfg.get("lemmy", "instance");
         if (!inst.empty())
-            out.push_back(std::make_unique<LemmySource>(inst, cfg.get("lemmy", "username"), cfg.get("lemmy", "password"),
+            out.push_back(std::make_unique<LemmySource>(inst, cleanName(cfg.get("lemmy", "username")),
+                                                        cfg.get("lemmy", "password"),
                                                         cfg.get("lemmy", "listing"), cfg.get("lemmy", "sort")));
     }
     return out;

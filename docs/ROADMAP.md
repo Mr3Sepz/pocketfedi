@@ -18,13 +18,14 @@
 - Gerätetest 2c: kein nutzbarer Hardware-Decoder, Software reicht bis 720p; Ton beim
   Start aus dem Ports-Menü noch zu prüfen
 
-## Danach – Komfort
-- **Konten auswählen**: mehrere Konten pro Plattform, im Menü umschalten (Wunsch aus dem Handtest)
-- Flaggen und kombinierte Emojis (👩‍💻) über die GSUB-Ligaturen der Emoji-Schrift
-- Bild-Cache auf der SD-Karte (weniger Downloads nach einem Neustart)
-- Gelesen-Markierung und „neue Beiträge“-Hinweis, Feed beim Start an der letzten Position
+## Stufe 4 – Komfort (fertig, wartet auf den Gerätetest)
+- mehrere Konten pro Plattform, Filter pro Konto
+- Flaggen und kombinierte Emojis über die GSUB-Ligaturen der Emoji-Schrift
+- Bild-Cache auf der SD-Karte
+- Feed startet an der letzten Position, „▲ N neu“
+
+## Danach
 - Eigene Emojis bei Mastodon (:shortcode:) als Bilder
-- Mehrere Konten pro Plattform
 
 ## Stufe 3 – Einfache Aktionen
 - Liken/Favorisieren, Boosten/Reposten, Up-/Downvoten

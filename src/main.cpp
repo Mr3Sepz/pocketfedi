@@ -52,6 +52,7 @@ int main(int argc, char** argv) {
         else if (a == "--shots") opt.shotDir = next();
         else if (a == "--frames") opt.frames = std::atoi(next().c_str());
         else if (a == "--font-size") opt.fontSize = std::atoi(next().c_str());
+        else if (a == "--with-state") opt.withState = true;
         else if (a == "--test") test = true;
         else if (a == "--fetch") fetchUrl = next();
         else if (a == "--help" || a == "-h") {

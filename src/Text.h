@@ -44,11 +44,23 @@ public:
     int glyphIndex(uint32_t cp) const;
     // PNG bytes of the glyph's bitmap (largest strike), empty if missing.
     bool glyphPng(int glyph, const unsigned char*& png, size_t& len) const;
+    // Longest ligature (GSUB type 4) at the start of `glyphs`: flags, ZWJ
+    // sequences, skin tones, keycaps. Returns the ligature glyph and sets
+    // `used` to the number of glyphs it replaces; 0 if none.
+    int ligature(const std::vector<uint16_t>& glyphs, size_t& used) const;
+    size_t ligatureCount() const { return ligCount_; }
 
 private:
+    struct Lig {
+        std::vector<uint16_t> rest; // components after the first glyph
+        uint16_t glyph;
+    };
+    void loadGsub(size_t gsub);
     uint32_t u32(size_t o) const;
     uint16_t u16(size_t o) const;
     std::vector<unsigned char> data_;
+    std::unordered_map<uint16_t, std::vector<Lig>> ligs_; // by first glyph, longest first
+    size_t ligCount_ = 0;
     size_t cmap12_ = 0, cmap4_ = 0, cblc_ = 0, cbdt_ = 0;
     size_t strike_ = 0; // offset of the chosen BitmapSize record
 };

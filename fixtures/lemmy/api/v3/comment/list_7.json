@@ -5,7 +5,7 @@
     "id": 101,
     "content": "Das Update kommt **immer** dann, wenn man es nicht braucht.",
     "path": "0.101",
-    "published": "2026-11-29T21:38:35.000Z",
+    "published": "2026-12-05T18:47:20.000Z",
     "deleted": false,
     "removed": false,
     "ap_id": "https://lemmy.demo/comment/101"
@@ -28,7 +28,7 @@
     "id": 102,
     "content": "Und danach ist die Hälfte der Einstellungen weg.",
     "path": "0.101.102",
-    "published": "2026-11-29T21:39:35.000Z",
+    "published": "2026-12-05T18:48:20.000Z",
     "deleted": false,
     "removed": false,
     "ap_id": "https://lemmy.demo/comment/102"
@@ -51,7 +51,7 @@
     "id": 103,
     "content": "Klassiker. 😅",
     "path": "0.101.102.103",
-    "published": "2026-11-29T21:40:35.000Z",
+    "published": "2026-12-05T18:49:20.000Z",
     "deleted": false,
     "removed": false,
     "ap_id": "https://lemmy.demo/comment/103"
@@ -74,7 +74,7 @@
     "id": 104,
     "content": "Ich lade nur noch an der Steckdose neben dem Bett …",
     "path": "0.104",
-    "published": "2026-11-29T21:39:35.000Z",
+    "published": "2026-12-05T18:48:20.000Z",
     "deleted": false,
     "removed": false,
     "ap_id": "https://lemmy.demo/comment/104"
@@ -97,7 +97,7 @@
     "id": 105,
     "content": "Bild dazu:\n\n![Stern](demo://img/sticker.png)",
     "path": "0.105",
-    "published": "2026-11-29T21:40:35.000Z",
+    "published": "2026-12-05T18:49:20.000Z",
     "deleted": false,
     "removed": false,
     "ap_id": "https://lemmy.demo/comment/105"

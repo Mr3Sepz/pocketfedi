@@ -10,6 +10,8 @@
 #include <cstdio>
 #include <functional>
 #include <map>
+#include <set>
+#include <cstring>
 
 using nlohmann::json;
 
@@ -1180,42 +1182,55 @@ PostPtr mastodonStatus(const std::string& text, Platform p) {
 
 std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vector<std::string>& warnings) {
     std::vector<std::unique_ptr<Source>> out;
-    // Say why a section does not become a source (no secrets in the log).
-    for (const char* sec : {"mastodon", "pixelfed", "bluesky", "lemmy"}) {
-        std::string why;
-        if (!cfg.hasSection(sec)) why = "Abschnitt [" + std::string(sec) + "] fehlt";
-        else if (!cfg.getBool(sec, "enabled", true)) why = "enabled = false";
-        else if (std::string(sec) != "bluesky" && cfg.get(sec, "instance").empty()) why = "instance ist leer";
-        std::fprintf(stderr, "config [%s]: %s\n", sec, why.empty() ? "aktiv" : ("nicht aktiv - " + why).c_str());
-        if (std::string(sec) == "lemmy" && why.empty() && cfg.get(sec, "username").empty())
-            std::fprintf(stderr, "config [lemmy]: ohne username - nur \xC3\xB6" "ffentliche Beitr\xC3\xA4ge\n");
-    }
-    for (const char* sec : {"mastodon", "pixelfed"}) {
-        if (!cfg.hasSection(sec) || !cfg.getBool(sec, "enabled", true)) continue;
-        std::string inst = cfg.get(sec, "instance");
-        if (inst.empty()) continue;
-        std::string token = cfg.get(sec, "token");
-        Platform p = std::string(sec) == "pixelfed" ? Platform::Pixelfed : Platform::Mastodon;
-        if (token.empty()) warnings.push_back(std::string(sec) + ": kein Token - zeige öffentliche lokale Timeline");
-        out.push_back(std::make_unique<MastodonSource>(p, inst, token, cfg.get(sec, "timeline", "home")));
-    }
     // Accept "@name.bsky.social" / "@user" as well.
     auto cleanName = [](std::string v) {
         while (!v.empty() && (v[0] == '@' || v[0] == ' ')) v.erase(0, 1);
         return v;
     };
-    if (cfg.hasSection("bluesky") && cfg.getBool("bluesky", "enabled", true)) {
-        std::string handle = cleanName(cfg.get("bluesky", "handle")), pw = cfg.get("bluesky", "app_password");
-        if (handle.empty() || pw.empty()) warnings.push_back("bluesky: kein Login - zeige Discover-Feed");
-        out.push_back(std::make_unique<BlueskySource>(cfg.get("bluesky", "service", "https://bsky.social"), handle, pw,
-                                                      cfg.get("bluesky", "feed", "timeline")));
+    // Sections: [mastodon], [mastodon 2], [mastodon:arbeit], [lemmy.zweit] ...
+    // Several accounts per platform are possible.
+    auto platformOf = [](const std::string& sec, std::string& kind) {
+        for (const char* k : {"mastodon", "pixelfed", "bluesky", "lemmy"}) {
+            size_t n = std::strlen(k);
+            if (sec.compare(0, n, k) == 0 && (sec.size() == n || std::strchr(" :.-_0123456789", sec[n]))) {
+                kind = k;
+                return true;
+            }
+        }
+        return false;
+    };
+    std::set<std::string> seenKinds;
+    for (const std::string& sec : cfg.sections()) {
+        std::string kind;
+        if (!platformOf(sec, kind)) continue;
+        seenKinds.insert(kind);
+        std::string why;
+        if (!cfg.getBool(sec, "enabled", true)) why = "enabled = false";
+        else if (kind != "bluesky" && cfg.get(sec, "instance").empty()) why = "instance ist leer";
+        std::fprintf(stderr, "config [%s]: %s\n", sec.c_str(), why.empty() ? "aktiv" : ("nicht aktiv - " + why).c_str());
+        if (!why.empty()) continue;
+        std::unique_ptr<Source> src;
+        if (kind == "mastodon" || kind == "pixelfed") {
+            std::string token = cfg.get(sec, "token");
+            Platform p = kind == "pixelfed" ? Platform::Pixelfed : Platform::Mastodon;
+            if (token.empty()) warnings.push_back(sec + ": kein Token - zeige \xC3\xB6" "ffentliche lokale Timeline");
+            src = std::make_unique<MastodonSource>(p, cfg.get(sec, "instance"), token, cfg.get(sec, "timeline", "home"));
+        } else if (kind == "bluesky") {
+            std::string handle = cleanName(cfg.get(sec, "handle")), pw = cfg.get(sec, "app_password");
+            if (handle.empty() || pw.empty()) warnings.push_back(sec + ": kein Login - zeige Discover-Feed");
+            src = std::make_unique<BlueskySource>(cfg.get(sec, "service", "https://bsky.social"), handle, pw,
+                                                  cfg.get(sec, "feed", "timeline"));
+        } else {
+            std::string user = cleanName(cfg.get(sec, "username"));
+            if (user.empty()) std::fprintf(stderr, "config [%s]: ohne username - nur \xC3\xB6" "ffentliche Beitr\xC3\xA4ge\n", sec.c_str());
+            src = std::make_unique<LemmySource>(cfg.get(sec, "instance"), user, cfg.get(sec, "password"),
+                                                cfg.get(sec, "listing"), cfg.get(sec, "sort"));
+        }
+        src->section = sec;
+        src->name = cfg.get(sec, "name");
+        out.push_back(std::move(src));
     }
-    if (cfg.hasSection("lemmy") && cfg.getBool("lemmy", "enabled", true)) {
-        std::string inst = cfg.get("lemmy", "instance");
-        if (!inst.empty())
-            out.push_back(std::make_unique<LemmySource>(inst, cleanName(cfg.get("lemmy", "username")),
-                                                        cfg.get("lemmy", "password"),
-                                                        cfg.get("lemmy", "listing"), cfg.get("lemmy", "sort")));
-    }
+    for (const char* k : {"mastodon", "pixelfed", "bluesky", "lemmy"})
+        if (!seenKinds.count(k)) std::fprintf(stderr, "config [%s]: nicht aktiv - Abschnitt fehlt\n", k);
     return out;
 }

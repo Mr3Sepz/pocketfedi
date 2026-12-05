@@ -5,7 +5,7 @@ Anbernic RG35XX SP mit muOS). **Mastodon, Pixelfed, Bluesky und Lemmy** erschein
 in einem gemeinsamen, nach Zeit sortierten Feed. Der Schwerpunkt liegt auf dem
 Lesen und Ansehen, besonders von Bildern und Memes.
 
-Stand: **Stufe 3**. Lesen, Threads, Bilder, Videos, Liken/Teilen/Voten, Profile,
+Stand: **Stufe 4**. Lesen, Threads, Bilder, Videos, Liken/Teilen/Voten, Profile,
 Hashtags, Communities und Suche funktionieren. Antworten gibt es noch nicht.
 
 ## Was es kann
@@ -38,6 +38,13 @@ Hashtags, Communities und Suche funktionieren. Antworten gibt es noch nicht.
   **Lemmy-Communities** mit Beschreibung und Beiträgen.
 - **Suche (R2)** über die Bildschirmtastatur auf allen Konten: Profile, Hashtags,
   Communities und Beiträge. `#tag` öffnet direkt den Hashtag, `!name@instanz` die Community.
+- **Mehrere Konten pro Plattform** (`[mastodon 2]`, `[bluesky arbeit]` …, optional
+  `name = …`); der Filter (L2) schaltet auch zwischen einzelnen Konten um.
+- **Letzte Position:** beim Start springt der Feed an die zuletzt gelesene Stelle,
+  oben steht „▲ N neu“ für die neueren Beiträge darüber (`state.ini`).
+- **Bild-Cache** auf der SD-Karte (Ordner `cache/`, Standard 200 MB, `image_cache_mb`).
+- **Emoji-Kombinationen:** Flaggen 🇩🇪, 👩‍💻, ❤️‍🔥, Hautfarben, Keycaps – aus den
+  Ligaturen der Emoji-Schrift.
 - **Ohne Konto:** Mastodon und Lemmy zeigen dann öffentliche Timelines, Bluesky den
   Discover-Feed.
 - **Demo-Modus** mit erfundenen Beispieldaten, offline (`--demo` oder `demo = true`).

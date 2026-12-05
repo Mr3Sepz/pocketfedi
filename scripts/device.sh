@@ -63,7 +63,7 @@ down*3,wait:20,shot:04_comments,b,wait:10,x,idle,wait:30,shot:05_viewer,b,find:S
 find:Lange Meme,idle,wait:30,shot:07_comic,x,idle,wait:40,shot:08_comic_viewer,hold-down:60,wait:10,shot:09_pan,\
 a,wait:10,shot:10_fit,b,find:Handheld-Projekt,a,idle,wait:30,shot:11_bsky_thread,b,find:Testger,idle,wait:30,\
 shot:12_quote,find:Webp,idle,wait:30,shot:13_webp,find:Spoiler,idle,wait:30,shot:14_cw,find:日本語,\
-idle,wait:20,shot:15_unicode,l2,idle,wait:20,shot:16_filter,l2,l2,l2,l2,wait:5,start,wait:10,shot:17_menu,down*5,a,wait:10,\
+idle,wait:20,shot:15_unicode,l2,idle,wait:20,shot:16_filter,l2*6,wait:5,start,wait:10,shot:17_menu,down*5,a,wait:10,\
 shot:18_status,b,wait:5,find:Guten Morgen,y,wait:10,shot:19_actions,a,idle,wait:20,shot:20_liked,\
 y,act:Anna,idle,wait:40,shot:21_profile,b,y,act:# handheld,idle,wait:40,shot:22_hashtag,b,\
 r2,wait:10,type:handheld,wait:5,shot:23_keyboard,start,idle,wait:40,shot:24_search,b,\
@@ -71,7 +71,9 @@ find:Jedes,y,act:Upvote,idle,wait:20,y,wait:5,shot:25_lemmy_actions,act:!memes,i
 b,y,act:meme_lord,idle,wait:40,shot:27_lemmy_profile,b,\
 find:Kurzes Testvideo,idle,wait:20,shot:28_video_feed,x,wait:150,shot:29_video_play,right,wait:40,shot:30_video_seek,\
 a,wait:20,shot:31_video_pause,up,wait:5,shot:32_video_volume,b,find:Endlosschleife,x,wait:120,shot:33_gifv,b,\
-find:HLS-Video,x,wait:200,shot:34_bsky_hls,b,find:Video ohne,x,wait:150,shot:35_lemmy_video,b,wait:5"
+find:HLS-Video,x,wait:200,shot:34_bsky_hls,b,find:Video ohne,x,wait:150,shot:35_lemmy_video,b,\
+find:Flaggen,idle,wait:20,shot:36_emoji,l2*3,idle,wait:20,shot:37_account_filter,l2*4,wait:5,\
+start,down*5,a,wait:10,shot:38_status_accounts,b,wait:5"
 
 # Read-only walk with real accounts: feed, a thread, a profile, a hashtag
 # from the first post that has one, a search. No likes or boosts.

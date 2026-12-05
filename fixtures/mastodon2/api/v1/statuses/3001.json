@@ -1,0 +1,29 @@
+{
+ "id": "3001",
+ "created_at": "2026-12-05T18:48:20.000Z",
+ "url": "https://demo.social/@eve/3001",
+ "uri": "https://demo.social/users/eve/statuses/3001",
+ "account": {
+  "id": "106",
+  "username": "eve",
+  "acct": "eve@social.example",
+  "display_name": "Eve (Zweitkonto)",
+  "avatar": "demo://img/avatar6.png",
+  "avatar_static": "demo://img/avatar6.png",
+  "url": "https://demo.social/@eve"
+ },
+ "content": "<p>Hallo aus dem <strong>zweiten</strong> Mastodon-Konto 👋</p>",
+ "spoiler_text": "",
+ "sensitive": false,
+ "media_attachments": [],
+ "mentions": [],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": null,
+ "in_reply_to_account_id": null,
+ "replies_count": 0,
+ "reblogs_count": 0,
+ "favourites_count": 4
+}

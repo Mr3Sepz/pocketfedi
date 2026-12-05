@@ -7,3 +7,6 @@ device-out/
 config.ini
 *.zip
 scripts/.deps-only.sh
+settings.ini
+state.ini
+cache/

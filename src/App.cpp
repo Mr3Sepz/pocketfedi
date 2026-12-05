@@ -102,7 +102,9 @@ void App::startSources() {
     }
     for (const std::string& w : warnings_) std::fprintf(stderr, "config: %s\n", w.c_str());
     for (const SourceState& s : sources_)
-        std::fprintf(stderr, "Quelle: %s %s\n", platformName(s.src->platform()), s.src->label().c_str());
+        std::fprintf(stderr, "Quelle: %s %s [%s]\n", platformName(s.src->platform()), s.src->displayName().c_str(),
+                     s.src->section.c_str());
+    buildFilters();
     if (sources_.empty()) std::fprintf(stderr, "Keine Quellen: [mastodon]/[bluesky]/[lemmy] in config.ini pr\xC3\xBC" "fen\n");
 }
 
@@ -138,7 +140,7 @@ void App::refresh() {
                 }
                 st.lastOk = std::time(nullptr);
                 std::fprintf(stderr, "%s (%s): %zu Beitr\xC3\xA4ge geladen\n", platformName(plat),
-                             st.src->label().c_str(), res->posts.size());
+                             st.src->displayName().c_str(), res->posts.size());
                 if (res->posts.empty()) {
                     std::string hint = plat == Platform::Lemmy     ? " (keine Communities abonniert? listing = All probieren)"
                                        : plat == Platform::Bluesky ? " (folgst du jemandem? feed = discover probieren)"
@@ -165,7 +167,7 @@ void App::loadMore() {
     for (size_t i = 0; i < sources_.size(); ++i) {
         SourceState& s = sources_[i];
         if (s.loading || s.end || !s.error.empty()) continue;
-        if (filter_ >= 0 && static_cast<int>(s.src->platform()) != filter_) continue;
+        if (!filterMatchesSource(static_cast<int>(i))) continue;
         // At most one page per source every 3 seconds.
         if (s.everRequested && nowMs_ - s.lastRequestMs < 3000) continue;
         s.loading = true;
@@ -215,10 +217,9 @@ void App::mergePosts(Platform, std::vector<PostPtr> posts, bool reset, int sourc
                      [](const PostPtr& a, const PostPtr& b) { return a->sortTime > b->sortTime; });
     // Only a reload trims the feed; pages loaded by scrolling are kept (see loadMore).
     if (reset && all_.size() > maxPosts()) all_.resize(maxPosts());
-    int count = 0;
+    for (SourceState& st : sources_) st.count = 0;
     for (const PostPtr& p : all_)
-        if (p->platform == sources_[sourceIndex].src->platform()) ++count;
-    sources_[sourceIndex].count = count;
+        if (p->source >= 0 && p->source < static_cast<int>(sources_.size())) ++sources_[p->source].count;
     cardCache_.clear();
     rebuildVisible();
     if (!selKey.empty()) {
@@ -229,12 +230,124 @@ void App::mergePosts(Platform, std::vector<PostPtr> posts, bool reset, int sourc
             }
         }
     }
+    // First load without a saved position: stay at the newest post while the
+    // other accounts are still arriving.
+    if (initialPhase_ && !userMoved_ && !restorePending_) {
+        feed_.sel = 0;
+        feed_.y = feed_.target = LIST_TOP;
+    }
+    tryRestore();
+    bool loading = false;
+    for (const SourceState& st : sources_) loading |= st.loading;
+    if (!loading) initialPhase_ = false;
+}
+
+void App::loadState() {
+    // Scripted test runs start at the top unless asked otherwise.
+    if (!opt_.script.empty() && !opt_.withState) return;
+    Config st;
+    std::string err;
+    if (!st.load(opt_.baseDir + "/state.ini", err)) return;
+    savedKey_ = st.get("feed", "key");
+    seenTime_ = static_cast<std::time_t>(std::atoll(st.get("feed", "seen").c_str()));
+    restorePending_ = !savedKey_.empty() || seenTime_ > 0;
+}
+
+void App::saveState() {
+    if (feed_.items.empty() || (!opt_.script.empty() && !opt_.withState)) return;
+    std::string key = feed_.items[std::clamp(feed_.sel, 0, static_cast<int>(feed_.items.size()) - 1)]->key();
+    std::string path = opt_.baseDir + "/state.ini";
+    FILE* f = std::fopen((path + ".tmp").c_str(), "w");
+    if (!f) return;
+    std::fprintf(f, "; reading position, written by pocketfedi\n[feed]\nkey = %s\nseen = %lld\n", key.c_str(),
+                 static_cast<long long>(seenTime_));
+    std::fclose(f);
+    std::rename((path + ".tmp").c_str(), path.c_str());
+    lastSavedKey_ = key;
+}
+
+// After the first pages arrived: jump to the post read last time (or the
+// first one older than what was seen). Stops as soon as the user moves.
+void App::tryRestore() {
+    if (!restorePending_ || userMoved_ || feed_.items.empty()) return;
+    int target = -1;
+    for (size_t i = 0; i < feed_.items.size(); ++i)
+        if (feed_.items[i]->key() == savedKey_) target = static_cast<int>(i);
+    if (target < 0 && seenTime_ > 0)
+        for (size_t i = 0; i < feed_.items.size() && target < 0; ++i)
+            if (feed_.items[i]->sortTime <= seenTime_) target = static_cast<int>(i);
+    bool loading = false;
+    for (const SourceState& s : sources_) loading |= s.loading;
+    if (target >= 0) {
+        feed_.sel = target;
+        feed_.y = feed_.target = LIST_TOP;
+    }
+    if (!loading) {
+        restorePending_ = false;
+        int n = newCount();
+        if (n > 0) toast(std::to_string(n) + (n == 1 ? " neuer Beitrag" : " neue Beitr\xC3\xA4ge") + " \xE2\x96\xB2", 3000);
+    }
+}
+
+int App::newCount() const {
+    if (seenTime_ <= 0) return 0;
+    int n = 0;
+    for (const PostPtr& p : feed_.items)
+        if (p->sortTime > seenTime_) ++n;
+    return n;
+}
+
+void App::buildFilters() {
+    filters_.clear();
+    filters_.push_back({"Alle", -1, -1});
+    for (int p = 0; p < kPlatformCount; ++p) {
+        std::vector<int> idx;
+        for (size_t i = 0; i < sources_.size(); ++i)
+            if (static_cast<int>(sources_[i].src->platform()) == p) idx.push_back(static_cast<int>(i));
+        if (idx.empty()) continue;
+        filters_.push_back({platformName(static_cast<Platform>(p)), p, -1});
+        if (idx.size() > 1)
+            for (int i : idx)
+                filters_.push_back({std::string(platformName(static_cast<Platform>(p))) + ": " +
+                                        sources_[i].src->displayName(),
+                                    p, i});
+    }
+    filter_ = 0;
+}
+
+bool App::filterMatches(const Post& p) const {
+    if (filters_.empty()) return true;
+    const FilterOption& f = filters_[std::clamp(filter_, 0, static_cast<int>(filters_.size()) - 1)];
+    if (f.source >= 0) return p.source == f.source;
+    return f.platform < 0 || static_cast<int>(p.platform) == f.platform;
+}
+
+bool App::filterMatchesSource(int source) const {
+    if (filters_.empty()) return true;
+    const FilterOption& f = filters_[std::clamp(filter_, 0, static_cast<int>(filters_.size()) - 1)];
+    if (f.source >= 0) return source == f.source;
+    return f.platform < 0 || static_cast<int>(sources_[source].src->platform()) == f.platform;
+}
+
+std::string App::filterName() const {
+    if (filters_.empty()) return "Alle";
+    return filters_[std::clamp(filter_, 0, static_cast<int>(filters_.size()) - 1)].label;
+}
+
+void App::cycleFilter(int d) {
+    int n = static_cast<int>(filters_.size());
+    if (n == 0) return;
+    filter_ = (filter_ + d + n) % n;
+    rebuildVisible();
+    feed_.sel = 0;
+    feed_.y = feed_.target = LIST_TOP;
+    views_.clear();
 }
 
 void App::rebuildVisible() {
     feed_.items.clear();
     for (const PostPtr& p : all_)
-        if (filter_ < 0 || static_cast<int>(p->platform) == filter_) feed_.items.push_back(p);
+        if (filterMatches(*p)) feed_.items.push_back(p);
     feed_.modes.assign(feed_.items.size(), CardMode::Feed);
     feed_.sel = std::clamp(feed_.sel, 0, std::max(0, static_cast<int>(feed_.items.size()) - 1));
 }
@@ -670,15 +783,6 @@ void App::updateMenu() {
     const int items = 7;
     if (repeat(Btn::Down)) menuSel_ = (menuSel_ + 1) % items;
     if (repeat(Btn::Up)) menuSel_ = (menuSel_ + items - 1) % items;
-    auto cycleFilter = [&](int d) {
-        filter_ += d;
-        if (filter_ >= kPlatformCount) filter_ = -1;
-        if (filter_ < -1) filter_ = kPlatformCount - 1;
-        rebuildVisible();
-        feed_.sel = 0;
-        feed_.y = feed_.target = LIST_TOP;
-        views_.clear();
-    };
     if (menuSel_ == 2 && pressed(Btn::Left)) cycleFilter(-1);
     if (menuSel_ == 2 && pressed(Btn::Right)) cycleFilter(1);
     if (menuSel_ == 3 && repeat(Btn::Left)) setFontSize(fs_ - 1);
@@ -748,11 +852,8 @@ void App::update() {
         toast("Lade neu \xE2\x80\xA6");
     }
     if (isFeed && pressed(Btn::L2)) {
-        filter_ = filter_ + 1 >= kPlatformCount ? -1 : filter_ + 1;
-        rebuildVisible();
-        feed_.sel = 0;
-        feed_.y = feed_.target = LIST_TOP;
-        toast(std::string("Filter: ") + kFilterNames[filter_ + 1]);
+        cycleFilter(1);
+        toast("Filter: " + filterName(), 2000);
     }
     if (!isFeed && pressed(Btn::B)) {
         views_.pop_back();
@@ -785,7 +886,18 @@ void App::update() {
             else if (!isRoot && cur->platform != Platform::Lemmy) openThread(cur);
         }
     }
+    if (isFeed && (pressed(Btn::Up) || pressed(Btn::Down) || pressed(Btn::L1) || pressed(Btn::R1)))
+        userMoved_ = true;
     updateList(l, isFeed);
+    if (isFeed && !feed_.items.empty() && !restorePending_ && !initialPhase_) {
+        const PostPtr& cur2 = feed_.items[std::clamp(feed_.sel, 0, static_cast<int>(feed_.items.size()) - 1)];
+        if (cur2->sortTime > seenTime_ && cur2->sortTime < 4102444800LL) seenTime_ = cur2->sortTime;
+        // Save the position now and then (the device may just be switched off).
+        if (cur2->key() != lastSavedKey_ && nowMs_ - lastStateSave_ > 5000) {
+            saveState();
+            lastStateSave_ = nowMs_;
+        }
+    }
     if (!isFeed && views_.back()->kind != ViewKind::Thread && l.sel >= static_cast<int>(l.items.size()) - 6)
         loadView(views_.back().get(), true);
 }
@@ -1222,9 +1334,15 @@ void App::drawTopBar() {
         where = views_.back()->title;
         if (views_.back()->loading) where += "  \xE2\x80\xA6";
     } else {
-        where = kFilterNames[filter_ + 1];
+        where = filterName();
     }
-    text_->drawClipped("  \xC2\xB7  " + where, x, 4, 330, 14, FontStyle::Regular, kDim);
+    x += text_->drawClipped("  \xC2\xB7  " + where, x, 4, 300, 14, FontStyle::Regular, kDim);
+    if (views_.empty()) {
+        int n = 0;
+        for (int i = 0; i < feed_.sel && i < static_cast<int>(feed_.items.size()); ++i)
+            if (feed_.items[i]->sortTime > seenTime_ && seenTime_ > 0) ++n;
+        if (n > 0) text_->draw("  \xE2\x96\xB2 " + std::to_string(n) + " neu", x, 4, 14, FontStyle::Bold, kAccent);
+    }
 
     // right: sources, image loads, clock
     std::time_t now = std::time(nullptr) + http::clockOffset();
@@ -1336,7 +1454,7 @@ void App::drawMenu() {
     std::vector<std::string> items = {
         "Neu laden",
         "Suchen \xE2\x80\xA6",
-        std::string("Filter: \xE2\x97\x80 ") + kFilterNames[filter_ + 1] + " \xE2\x96\xB6",
+        "Filter: \xE2\x97\x80 " + filterName() + " \xE2\x96\xB6",
         "Schriftgr\xC3\xB6\xC3\x9F" "e: \xE2\x97\x80 " + std::to_string(fs_) + " \xE2\x96\xB6",
         std::string("Sensible Medien: ") + (showSensitive_ ? "anzeigen" : "verbergen"),
         "Quellen & Status",
@@ -1357,7 +1475,8 @@ void App::drawInfo() {
     for (const SourceState& s : sources_) {
         SDL_Color c = platformColor(s.src->platform());
         fillRect({16, y + 5, 10, 10}, c);
-        std::string line = std::string(platformName(s.src->platform())) + "  " + s.src->label();
+        std::string line = std::string(platformName(s.src->platform())) + "  " + s.src->displayName();
+        if (!s.src->name.empty()) line += "  (" + s.src->label() + ")";
         text_->drawClipped(line, 34, y, W - 50, fs_ - 1, FontStyle::Bold, kText);
         y += text_->lineHeight(fs_ - 1);
         std::string st = s.loading ? "l\xC3\xA4" "dt \xE2\x80\xA6" : s.error.empty() ? "ok" : "Fehler";
@@ -1476,11 +1595,16 @@ int App::run() {
     jobs_ = std::make_unique<Jobs>(3);
     images_ = std::make_unique<ImageCache>(renderer_, *jobs_, 160u << 20);
     startSources();
+    {
+        int mb = std::clamp(cfg_.getInt("general", "image_cache_mb", 200), 0, 4000);
+        images_->setDiskCache(opt_.baseDir + "/cache", static_cast<size_t>(mb) << 20);
+    }
     theme_.size = fs_;
     theme_.text = kText;
     theme_.dim = kDim;
     theme_.accent = kAccent;
     feed_.y = feed_.target = LIST_TOP;
+    loadState();
     refresh();
 
     if (!opt_.script.empty()) {
@@ -1517,6 +1641,7 @@ int App::run() {
         if (opt_.frames > 0 && static_cast<int>(frame_) >= opt_.frames) quit_ = true;
         if (!script_.empty() && scriptPos_ >= script_.size() && opt_.frames == 0) quit_ = true;
     }
+    if (!restorePending_) saveState();
     jobs_->stop();
     std::fprintf(stderr, "posts: %zu, glyphs: %zu, images: %.1f MB\n", all_.size(), text_->glyphCount(),
                  images_->usedBytes() / 1048576.0);

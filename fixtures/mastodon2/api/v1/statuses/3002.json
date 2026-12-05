@@ -1,0 +1,47 @@
+{
+ "id": "3002",
+ "created_at": "2026-12-05T17:46:20.000Z",
+ "url": "https://demo.social/@eve/3002",
+ "uri": "https://demo.social/users/eve/statuses/3002",
+ "account": {
+  "id": "106",
+  "username": "eve",
+  "acct": "eve@social.example",
+  "display_name": "Eve (Zweitkonto)",
+  "avatar": "demo://img/avatar6.png",
+  "avatar_static": "demo://img/avatar6.png",
+  "url": "https://demo.social/@eve"
+ },
+ "content": "<p>Noch ein Beitrag, nur in diesem Konto sichtbar.</p>",
+ "spoiler_text": "",
+ "sensitive": false,
+ "media_attachments": [
+  {
+   "id": "photo2.jpg",
+   "type": "image",
+   "url": "demo://img/photo2.jpg",
+   "preview_url": "demo://img/photo2.jpg",
+   "description": "Hügel",
+   "meta": {
+    "original": {
+     "width": 1200,
+     "height": 800
+    },
+    "small": {
+     "width": 600,
+     "height": 400
+    }
+   }
+  }
+ ],
+ "mentions": [],
+ "tags": [],
+ "emojis": [],
+ "card": null,
+ "reblog": null,
+ "in_reply_to_id": null,
+ "in_reply_to_account_id": null,
+ "replies_count": 0,
+ "reblogs_count": 0,
+ "favourites_count": 0
+}

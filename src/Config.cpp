@@ -34,6 +34,8 @@ bool Config::load(const std::string& path, std::string& error) {
         if (t[0] == '[') {
             size_t e = t.find(']');
             section = lower(trim(t.substr(1, e == std::string::npos ? std::string::npos : e - 1)));
+            if (std::find(order_.begin(), order_.end(), section) == order_.end()) order_.push_back(section);
+            data_[section]; // keep empty sections visible
             continue;
         }
         size_t eq = t.find('=');

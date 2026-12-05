@@ -12,7 +12,7 @@
    "record": {
     "$type": "app.bsky.feed.post",
     "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
-    "createdAt": "2026-11-29T21:35:35.000Z",
+    "createdAt": "2026-12-05T18:44:20.000Z",
     "facets": [
      {
       "index": {
@@ -40,7 +40,7 @@
      }
     ]
    },
-   "indexedAt": "2026-11-29T21:35:35.000Z",
+   "indexedAt": "2026-12-05T18:44:20.000Z",
    "replyCount": 2,
    "repostCount": 5,
    "likeCount": 33,
@@ -59,9 +59,9 @@
    "record": {
     "$type": "app.bsky.feed.post",
     "text": "Bin dabei! Testgerät liegt bereit.",
-    "createdAt": "2026-11-29T20:57:35.000Z"
+    "createdAt": "2026-12-05T18:06:20.000Z"
    },
-   "indexedAt": "2026-11-29T20:57:35.000Z",
+   "indexedAt": "2026-12-05T18:06:20.000Z",
    "replyCount": 1,
    "repostCount": 0,
    "likeCount": 8,
@@ -97,7 +97,7 @@
       "value": {
        "$type": "app.bsky.feed.post",
        "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
-       "createdAt": "2026-11-29T21:35:35.000Z",
+       "createdAt": "2026-12-05T18:44:20.000Z",
        "facets": [
         {
          "index": {
@@ -125,7 +125,7 @@
         }
        ]
       },
-      "indexedAt": "2026-11-29T21:35:35.000Z",
+      "indexedAt": "2026-12-05T18:44:20.000Z",
       "embeds": []
      }
     }

@@ -80,7 +80,7 @@ uint16_t EmojiFont::u16(size_t o) const {
 bool EmojiFont::load(const std::string& path) {
     if (!readFile(path, data_)) return false;
     uint16_t numTables = u16(4);
-    size_t cmap = 0;
+    size_t cmap = 0, gsub = 0;
     for (uint16_t t = 0; t < numTables; ++t) {
         size_t rec = 12 + t * 16;
         std::string tag(reinterpret_cast<const char*>(&data_[rec]), 4);
@@ -88,6 +88,7 @@ bool EmojiFont::load(const std::string& path) {
         if (tag == "cmap") cmap = off;
         else if (tag == "CBLC") cblc_ = off;
         else if (tag == "CBDT") cbdt_ = off;
+        else if (tag == "GSUB") gsub = off;
     }
     if (!cmap || !cblc_ || !cbdt_) {
         data_.clear();
@@ -117,7 +118,77 @@ bool EmojiFont::load(const std::string& path) {
         data_.clear();
         return false;
     }
+    if (gsub) loadGsub(gsub);
     return true;
+}
+
+void EmojiFont::loadGsub(size_t gsub) {
+    size_t lookupList = gsub + u16(gsub + 8);
+    uint16_t lookups = u16(lookupList);
+    auto coverageIndex = [&](size_t cov, std::vector<std::pair<uint16_t, uint16_t>>& out) {
+        // (glyph, coverage index) pairs
+        uint16_t fmt = u16(cov);
+        if (fmt == 1) {
+            uint16_t n = u16(cov + 2);
+            for (uint16_t k = 0; k < n; ++k) out.push_back({u16(cov + 4 + k * 2), k});
+        } else if (fmt == 2) {
+            uint16_t n = u16(cov + 2);
+            for (uint16_t k = 0; k < n; ++k) {
+                size_t r = cov + 4 + k * 6;
+                uint16_t start = u16(r), end = u16(r + 2), idx = u16(r + 4);
+                for (uint32_t g = start; g <= end; ++g) out.push_back({static_cast<uint16_t>(g), static_cast<uint16_t>(idx + g - start)});
+            }
+        }
+    };
+    auto ligSubst = [&](size_t st) {
+        if (u16(st) != 1) return;
+        std::vector<std::pair<uint16_t, uint16_t>> cov;
+        coverageIndex(st + u16(st + 2), cov);
+        uint16_t sets = u16(st + 4);
+        for (const auto& [first, idx] : cov) {
+            if (idx >= sets) continue;
+            size_t set = st + u16(st + 6 + idx * 2);
+            uint16_t n = u16(set);
+            for (uint16_t k = 0; k < n; ++k) {
+                size_t lig = set + u16(set + 2 + k * 2);
+                Lig l;
+                l.glyph = u16(lig);
+                uint16_t comps = u16(lig + 2);
+                for (uint16_t c = 1; c < comps; ++c) l.rest.push_back(u16(lig + 4 + (c - 1) * 2));
+                ligs_[first].push_back(std::move(l));
+                ++ligCount_;
+            }
+        }
+    };
+    for (uint16_t i = 0; i < lookups; ++i) {
+        size_t lk = lookupList + u16(lookupList + 2 + i * 2);
+        uint16_t type = u16(lk), subs = u16(lk + 4);
+        for (uint16_t k = 0; k < subs; ++k) {
+            size_t st = lk + u16(lk + 6 + k * 2);
+            if (type == 4) ligSubst(st);
+            else if (type == 7 && u16(st) == 1 && u16(st + 2) == 4) ligSubst(st + u32(st + 4));
+        }
+    }
+    for (auto& kv : ligs_)
+        std::stable_sort(kv.second.begin(), kv.second.end(),
+                         [](const Lig& a, const Lig& b) { return a.rest.size() > b.rest.size(); });
+}
+
+int EmojiFont::ligature(const std::vector<uint16_t>& glyphs, size_t& used) const {
+    used = 0;
+    if (glyphs.size() < 2) return 0;
+    auto it = ligs_.find(glyphs[0]);
+    if (it == ligs_.end()) return 0;
+    for (const Lig& l : it->second) {
+        if (l.rest.size() + 1 > glyphs.size()) continue;
+        bool match = true;
+        for (size_t k = 0; k < l.rest.size() && match; ++k) match = glyphs[k + 1] == l.rest[k];
+        if (match) {
+            used = l.rest.size() + 1;
+            return l.glyph;
+        }
+    }
+    return 0;
 }
 
 int EmojiFont::glyphIndex(uint32_t cp) const {
@@ -295,43 +366,88 @@ bool isEmojiRange(uint32_t cp) {
            (cp >= 0x2300 && cp <= 0x23FF) || (cp >= 0x2B05 && cp <= 0x2B07) || cp == 0x2122;
 }
 
-// Walks the text and calls fn(cp, preferEmoji) per visible code point.
-// Simplifications instead of real shaping: ZWJ sequences show their first
-// emoji, skin tone modifiers and variation selectors are dropped, flag pairs
-// become two letters.
+constexpr uint32_t kLigBase = 0x110000; // pseudo code points: emoji glyph ids
+
+bool isModifier(uint32_t cp) { return cp >= 0x1F3FB && cp <= 0x1F3FF; }
+bool isTag(uint32_t cp) { return cp >= 0xE0020 && cp <= 0xE007F; }
+bool isRegional(uint32_t cp) { return cp >= 0x1F1E6 && cp <= 0x1F1FF; }
+
+// Walks the text and calls fn(cp, preferEmoji) per visible item. Emoji
+// sequences (ZWJ, skin tones, flags, keycaps, tag flags) become one ligature
+// glyph of the emoji font, passed as kLigBase + glyph id. Without a matching
+// ligature the first emoji is shown and the rest of the sequence dropped;
+// flags without a ligature become two letters.
 template <typename F>
-void clusters(const std::string& s, F fn) {
+void clusters(const std::string& s, const EmojiFont& emoji, F fn) {
+    // Fast path: no code point >= U+2000 (lead byte < 0xE2) -> no emoji sequences.
+    bool plain = true;
+    for (unsigned char c : s)
+        if (c >= 0xE2) {
+            plain = false;
+            break;
+        }
     size_t i = 0;
-    bool skipNext = false;
-    while (i < s.size()) {
-        uint32_t cp = nextCodepoint(s, i);
-        if (skipNext) {
-            skipNext = false;
-            if (cp >= 0x1F3FB && cp <= 0x1F3FF) continue;
-            if (cp != 0x200D) {
-                // swallow following modifiers of the skipped emoji
+    if (plain) {
+        while (i < s.size()) fn(nextCodepoint(s, i), false);
+        return;
+    }
+    std::vector<uint32_t> cps;
+    while (i < s.size()) cps.push_back(nextCodepoint(s, i));
+    size_t k = 0;
+    while (k < cps.size()) {
+        uint32_t cp = cps[k];
+        if (cp == 0xFE0F || cp == 0xFE0E || cp == 0x200D || isModifier(cp) || cp == 0x20E3 || isTag(cp)) {
+            ++k; // stray joiners / selectors
+            continue;
+        }
+        // Collect the sequence starting here (without FE0F, not in the font's cmap).
+        std::vector<uint32_t> seq{cp};
+        bool emojiPres = false;
+        size_t j = k + 1;
+        while (j < cps.size()) {
+            uint32_t n = cps[j];
+            if (n == 0xFE0F) {
+                emojiPres = true;
+                ++j;
+            } else if (n == 0xFE0E) {
+                ++j;
+            } else if (isModifier(n) || n == 0x20E3 || isTag(n)) {
+                seq.push_back(n);
+                ++j;
+            } else if (n == 0x200D && j + 1 < cps.size()) {
+                seq.push_back(n);
+                seq.push_back(cps[j + 1]);
+                j += 2;
+            } else if (isRegional(cp) && seq.size() == 1 && isRegional(n)) {
+                seq.push_back(n);
+                ++j;
+            } else {
+                break;
+            }
+        }
+        if (seq.size() > 1 && emoji.valid()) {
+            std::vector<uint16_t> glyphs;
+            bool all = true;
+            for (uint32_t c : seq) {
+                int g = emoji.glyphIndex(c);
+                if (!g) all = false;
+                glyphs.push_back(static_cast<uint16_t>(g));
+            }
+            size_t used = 0;
+            int lig = all ? emoji.ligature(glyphs, used) : 0;
+            if (lig && used == seq.size()) {
+                fn(kLigBase + static_cast<uint32_t>(lig), true);
+                k = j;
                 continue;
             }
         }
-        if (cp == 0xFE0F || cp == 0xFE0E || (cp >= 0x1F3FB && cp <= 0x1F3FF) || cp == 0x20E3 ||
-            (cp >= 0xE0020 && cp <= 0xE007F)) {
-            continue;
+        if (isRegional(cp)) {
+            for (uint32_t c : seq)
+                if (isRegional(c)) fn(static_cast<uint32_t>('A' + (c - 0x1F1E6)), false);
+        } else {
+            fn(cp, emojiPres);
         }
-        if (cp == 0x200D) {
-            skipNext = true;
-            continue;
-        }
-        if (cp >= 0x1F1E6 && cp <= 0x1F1FF) {
-            fn(static_cast<uint32_t>('A' + (cp - 0x1F1E6)), false);
-            continue;
-        }
-        bool emoji = false;
-        if (i < s.size()) {
-            size_t j = i;
-            uint32_t n = nextCodepoint(s, j);
-            if (n == 0xFE0F) emoji = true;
-        }
-        fn(cp, emoji);
+        k = j;
     }
 }
 } // namespace
@@ -348,7 +464,7 @@ const Glyph& TextRenderer::glyph(uint32_t cp, int size, FontStyle style) {
     auto& chain = chains_[static_cast<int>(style)];
 
     auto tryEmoji = [&]() -> bool {
-        int gi = emoji_.glyphIndex(cp);
+        int gi = cp >= kLigBase ? static_cast<int>(cp - kLigBase) : emoji_.glyphIndex(cp);
         const unsigned char* png = nullptr;
         size_t len = 0;
         if (!gi || !emoji_.glyphPng(gi, png, len)) return false;
@@ -426,7 +542,7 @@ float TextRenderer::advance(uint32_t cp, int size, FontStyle style) { return gly
 
 float TextRenderer::measure(const std::string& text, int size, FontStyle style) {
     float w = 0;
-    clusters(text, [&](uint32_t cp, bool emoji) {
+    clusters(text, emoji_, [&](uint32_t cp, bool emoji) {
         w += glyph(cp, size, emoji ? static_cast<FontStyle>(kEmojiStyle) : style).advance;
     });
     return w;
@@ -435,7 +551,7 @@ float TextRenderer::measure(const std::string& text, int size, FontStyle style) 
 float TextRenderer::draw(const std::string& text, float x, float y, int size, FontStyle style, SDL_Color color) {
     float pen = x;
     int base = static_cast<int>(std::lround(y)) + ascent(size) + (lineHeight(size) - size) / 2;
-    clusters(text, [&](uint32_t cp, bool emoji) {
+    clusters(text, emoji_, [&](uint32_t cp, bool emoji) {
         const Glyph& g = glyph(cp, size, emoji ? static_cast<FontStyle>(kEmojiStyle) : style);
         if (g.page >= 0) {
             SDL_Texture* t = pages_[g.page];

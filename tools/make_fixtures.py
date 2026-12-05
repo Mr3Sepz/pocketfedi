@@ -250,7 +250,8 @@ def make_mastodon():
                                      "description": "Mandelbrot-Animation",
                                      "meta": {"original": {"width": 480, "height": 480}}}],
                  favourites_count=7),
-        m_status(1008, 160, dev, '<p>日本語のテスト：こんにちは、フェディバース！ Ελληνικά, Кириллица, emoji 👩‍💻🇩🇪 ❤️</p>',
+        m_status(1008, 160, dev, '<p>日本語のテスト：こんにちは、フェディバース！ Ελληνικά, Кириллица, emoji 👩‍💻🇩🇪 ❤️</p>'
+                 '<p>Flaggen 🇩🇪🇯🇵🇺🇦🏳️‍🌈🏴󠁧󠁢󠁳󠁣󠁴󠁿 · ZWJ 👨‍👩‍👧 ❤️‍🔥 🧑‍🚀 · Hautfarben 👍🏽 👋🏿 · Keycaps 1️⃣ #️⃣ · Text ☺ ✓ → ©</p>',
                  favourites_count=9),
     ]
     # a boost
@@ -293,6 +294,21 @@ def make_mastodon():
         "hashtags": [{"name": "handheld", "url": "https://demo.social/tags/handheld",
                       "history": [{"day": "1", "uses": "12", "accounts": "5"}, {"day": "2", "uses": "7", "accounts": "3"}]}],
         "statuses": [s for s in statuses if s["id"] in ("1001", "1004")]})
+
+
+def make_mastodon2():
+    """Second Mastodon account (tests several accounts per platform)."""
+    eve = m_account(6, "eve", "Eve (Zweitkonto)", "social.example")
+    statuses = [
+        m_status(3001, 2, eve, "<p>Hallo aus dem <strong>zweiten</strong> Mastodon-Konto 👋</p>", favourites_count=4),
+        m_status(3002, 64, eve, "<p>Noch ein Beitrag, nur in diesem Konto sichtbar.</p>",
+                 media_attachments=[m_media("photo2.jpg", 1200, 800, "Hügel")]),
+    ]
+    write("mastodon2/api/v1/timelines/home.json", statuses)
+    for st in statuses:
+        write(f"mastodon2/api/v1/statuses/{st['id']}.json", st)
+        write(f"mastodon2/api/v1/statuses/{st['id']}/context.json", {"ancestors": [], "descendants": []})
+    write("mastodon2/api/v2/search.json", {"accounts": [], "hashtags": [], "statuses": []})
 
 
 def make_pixelfed():
@@ -512,6 +528,7 @@ def make_ini():
         f.write("; Demo-Konfiguration: alle Daten kommen aus fixtures/ (offline)\n"
                 "[general]\n\n"
                 "[mastodon]\ninstance = demo://mastodon\ntoken = demo\n\n"
+                "[mastodon 2]\nname = Zweitkonto\ninstance = demo://mastodon2\ntoken = demo\n\n"
                 "[pixelfed]\ninstance = demo://pixelfed\ntoken = demo\n\n"
                 "[bluesky]\nservice = demo://bluesky\nhandle = eva.bsky.social\napp_password = demo\n\n"
                 "[lemmy]\ninstance = demo://lemmy\nusername = demo\npassword = demo\n")
@@ -521,6 +538,7 @@ if __name__ == "__main__":
     make_images()
     make_videos()
     make_mastodon()
+    make_mastodon2()
     make_pixelfed()
     make_bluesky()
     make_lemmy()

@@ -1,14 +1,18 @@
 // Self-tests for the text parsers and the JSON mapping (no SDL needed).
 // Run: pocketfedi --test
 #include "Http.h"
+#include "Images.h"
 #include "ImageUtil.h"
 #include "Model.h"
 #include "RichTextParse.h"
 #include "Sources.h"
+#include "Config.h"
 
 #include <nlohmann/json.hpp>
 
 #include <cstdio>
+#include <cstdlib>
+#include <utime.h>
 #include <fstream>
 #include <sstream>
 
@@ -174,6 +178,43 @@ int runTests(const std::string& fixtures) {
         src.px.assign(64, 255);
         Rgba d = resize(src, 2, 2);
         check(d.w == 2 && d.px[0] == 255 && d.px[3] == 255, "resize box");
+    }
+
+    // --- image disk cache
+    {
+        std::string dir = "/tmp/pocketfedi-cachetest";
+        std::string cmd = "rm -rf " + dir + " && mkdir -p " + dir;
+        if (std::system(cmd.c_str()) == 0) {
+            std::string a = diskcache::pathFor(dir, "https://x/a.png"), b = diskcache::pathFor(dir, "https://x/b.png");
+            check(a != b && a == diskcache::pathFor(dir, "https://x/a.png"), "cache path stable");
+            diskcache::write(a, std::string(3000, 'a'));
+            diskcache::write(b, std::string(3000, 'b'));
+            // make a older than b
+            struct utimbuf old {1577836800, 1577836800}; // 2020-01-01
+            check(utime(a.c_str(), &old) == 0, "cache touch");
+            std::string got;
+            check(diskcache::read(b, got) && got.size() == 3000 && got[0] == 'b', "cache read");
+            size_t total = 0;
+            int files = 0;
+            diskcache::trim(dir, 4000, &total, &files);
+            std::string tmp;
+            check(files == 2 && total == 3000, "cache trim keeps newest", std::to_string(total));
+            check(!diskcache::read(a, tmp) && diskcache::read(b, tmp), "cache trim removed oldest");
+            std::system(("rm -rf " + dir).c_str());
+        }
+    }
+    // --- several accounts per platform
+    {
+        Config c;
+        std::string err;
+        std::ofstream("/tmp/pocketfedi-multi.ini") << "[mastodon]\ninstance=https://a.social\ntoken=x\n"
+                                                      "[Mastodon 2]\nname=Zweit\ninstance=https://b.social\n"
+                                                      "[mastodonfoo]\ninstance=https://c\n[lemmy:alt]\nenabled=false\n";
+        c.load("/tmp/pocketfedi-multi.ini", err);
+        std::vector<std::string> warn;
+        auto srcs = createSources(c, warn);
+        check(srcs.size() == 2, "multi accounts: two mastodon sources", std::to_string(srcs.size()));
+        if (srcs.size() == 2) check(srcs[1]->name == "Zweit" && srcs[1]->section == "mastodon 2", "multi account name");
     }
 
     std::printf("%d ok, %d failed\n", g_ok, g_fail);

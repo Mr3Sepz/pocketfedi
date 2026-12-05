@@ -5,6 +5,15 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <vector>
+
+#include <dirent.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include <utime.h>
 
 namespace {
 struct ClassSpec {
@@ -24,6 +33,89 @@ const char* suffix(ImageClass c) { return c == ImageClass::Avatar ? "#a" : c == 
 // Frames the entry may go unwanted before its queued download is skipped.
 constexpr uint64_t kStaleFrames = 90;
 } // namespace
+
+namespace diskcache {
+
+std::string pathFor(const std::string& dir, const std::string& url) {
+    uint64_t h = 1469598103934665603ULL; // FNV-1a
+    for (unsigned char c : url) {
+        h ^= c;
+        h *= 1099511628211ULL;
+    }
+    char b[24];
+    std::snprintf(b, sizeof b, "%016llx", static_cast<unsigned long long>(h));
+    return dir + "/" + b;
+}
+
+bool read(const std::string& path, std::string& bytes) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return false;
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    bytes = ss.str();
+    if (bytes.empty()) return false;
+    utime(path.c_str(), nullptr); // now = recently used
+    return true;
+}
+
+void write(const std::string& path, const std::string& bytes) {
+    std::string tmp = path + ".tmp";
+    {
+        std::ofstream f(tmp, std::ios::binary);
+        if (!f) return;
+        f.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        if (!f) {
+            std::remove(tmp.c_str());
+            return;
+        }
+    }
+    std::rename(tmp.c_str(), path.c_str());
+}
+
+void trim(const std::string& dir, size_t keepBytes, size_t* totalOut, int* filesOut) {
+    struct Entry {
+        std::string path;
+        time_t mtime;
+        size_t size;
+    };
+    std::vector<Entry> files;
+    size_t total = 0;
+    if (DIR* d = opendir(dir.c_str())) {
+        while (dirent* e = readdir(d)) {
+            if (e->d_name[0] == '.') continue;
+            std::string p = dir + "/" + e->d_name;
+            struct stat st;
+            if (stat(p.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) continue;
+            files.push_back({p, st.st_mtime, static_cast<size_t>(st.st_size)});
+            total += static_cast<size_t>(st.st_size);
+        }
+        closedir(d);
+    }
+    std::sort(files.begin(), files.end(), [](const Entry& a, const Entry& b) { return a.mtime < b.mtime; });
+    for (const Entry& e : files) {
+        if (total <= keepBytes) break;
+        if (std::remove(e.path.c_str()) == 0) total -= e.size;
+    }
+    if (totalOut) *totalOut = total;
+    if (filesOut) *filesOut = static_cast<int>(files.size());
+}
+
+} // namespace diskcache
+
+void ImageCache::setDiskCache(const std::string& dir, size_t maxBytes) {
+    diskMax_ = maxBytes;
+    if (maxBytes == 0) return;
+    mkdir(dir.c_str(), 0755);
+    diskDir_ = dir;
+    // Clean up in the background (the folder can hold thousands of files).
+    jobs_.image([dir, maxBytes]() {
+        size_t total = 0;
+        int files = 0;
+        diskcache::trim(dir, maxBytes, &total, &files);
+        std::fprintf(stderr, "Bild-Cache: %d Dateien, %.1f MB (Limit %.0f MB)\n", files, total / 1048576.0,
+                     maxBytes / 1048576.0);
+    });
+}
 
 ImageCache::ImageCache(SDL_Renderer* r, Jobs& jobs, size_t budgetBytes)
     : renderer_(r), jobs_(jobs), budget_(budgetBytes), alive_(std::make_shared<std::atomic<bool>>(true)),
@@ -71,16 +163,35 @@ ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
             });
             return;
         }
-        HttpRequest req;
-        req.url = url;
-        req.timeoutSec = 40;
-        req.maxBytes = 40u << 20;
-        HttpResponse resp = http::perform(req);
         auto img = std::make_shared<DecodedImage>();
-        if (!resp.ok()) {
-            img->error = resp.status ? "HTTP " + std::to_string(resp.status) : resp.error;
-        } else {
-            *img = decodeImage(resp.body, sp.maxW, sp.maxH, sp.animBytes);
+        // Disk cache first (not for demo:// files, they are local anyway).
+        bool cacheable = !diskDir_.empty() && url.compare(0, 7, "demo://") != 0;
+        std::string cachePath = cacheable ? diskcache::pathFor(diskDir_, url) : "";
+        std::string bytes;
+        if (cacheable && diskcache::read(cachePath, bytes)) {
+            *img = decodeImage(bytes, sp.maxW, sp.maxH, sp.animBytes);
+            if (!img->ok()) std::remove(cachePath.c_str()); // broken file: load again next time
+        }
+        if (!img->ok()) {
+            HttpRequest req;
+            req.url = url;
+            req.timeoutSec = 40;
+            req.maxBytes = 40u << 20;
+            HttpResponse resp = http::perform(req);
+            if (!resp.ok()) {
+                img->error = resp.status ? "HTTP " + std::to_string(resp.status) : resp.error;
+            } else {
+                *img = decodeImage(resp.body, sp.maxW, sp.maxH, sp.animBytes);
+                if (img->ok() && cacheable) {
+                    diskcache::write(cachePath, resp.body);
+                    // Over the limit by a fifth? Trim again (cheap enough every ~40 MB).
+                    long long w = (*diskWritten_ += static_cast<long long>(resp.body.size()));
+                    if (static_cast<size_t>(w) > diskMax_ / 5) {
+                        *diskWritten_ = 0;
+                        diskcache::trim(diskDir_, diskMax_);
+                    }
+                }
+            }
         }
         jobs_.runOnMain([this, key, url, img, alive]() {
             if (!*alive) return;

@@ -28,6 +28,7 @@ struct AppOptions {
     std::string shotDir = "."; // screenshots from the script
     int frames = 0;           // quit after N frames (0 = run)
     int fontSize = 0;         // overrides config/settings (tests)
+    bool withState = false;   // scripted runs: still use state.ini
     bool headless = false;
     bool fullscreen = false;
 };
@@ -218,8 +219,30 @@ private:
     std::vector<std::string> warnings_;
     std::vector<PostPtr> all_;
     CardList feed_;
-    int filter_ = -1; // -1 = all, else Platform
+    struct FilterOption {
+        std::string label;
+        int platform = -1; // -1 = all
+        int source = -1;   // one account (if a platform has several)
+    };
+    std::vector<FilterOption> filters_;
+    int filter_ = 0; // index into filters_ (0 = all)
+    void buildFilters();
+    bool filterMatches(const Post& p) const;
+    bool filterMatchesSource(int source) const;
+    void cycleFilter(int d);
+    std::string filterName() const;
     bool limitToastShown_ = false;
+    // Reading position: restored after the first load, saved in state.ini.
+    std::time_t seenTime_ = 0;   // newest post the user has selected
+    std::string savedKey_;
+    bool restorePending_ = false, userMoved_ = false;
+    bool initialPhase_ = true; // until every source answered once
+    std::string lastSavedKey_;
+    uint32_t lastStateSave_ = 0;
+    void loadState();
+    void saveState();
+    void tryRestore();
+    int newCount() const;
     uint32_t lastRefreshMs_ = 0;
     bool showSensitive_ = false;
     std::unordered_set<std::string> revealed_;

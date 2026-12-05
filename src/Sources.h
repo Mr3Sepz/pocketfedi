@@ -34,6 +34,9 @@ enum class Action { Like, Boost, Upvote, Downvote };
 class Source {
 public:
     virtual ~Source() = default;
+    std::string section; // config section, e.g. "mastodon" or "mastodon 2"
+    std::string name;    // optional display name (name = ... in the section)
+    std::string displayName() const { return name.empty() ? label() : name; }
     virtual Platform platform() const = 0;
     virtual std::string label() const = 0; // account / instance, for the status line
     // newer=false: first page (reset) / next older page.

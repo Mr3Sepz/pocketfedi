@@ -13,7 +13,7 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
-     "createdAt": "2026-11-29T21:35:35.000Z",
+     "createdAt": "2026-12-05T18:44:20.000Z",
      "facets": [
       {
        "index": {
@@ -41,7 +41,7 @@
       }
      ]
     },
-    "indexedAt": "2026-11-29T21:35:35.000Z",
+    "indexedAt": "2026-12-05T18:44:20.000Z",
     "replyCount": 2,
     "repostCount": 5,
     "likeCount": 33,
@@ -62,9 +62,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Physik-Simulation in 24 Frames 😄",
-     "createdAt": "2026-11-29T21:23:35.000Z"
+     "createdAt": "2026-12-05T18:32:20.000Z"
     },
-    "indexedAt": "2026-11-29T21:23:35.000Z",
+    "indexedAt": "2026-12-05T18:32:20.000Z",
     "replyCount": 0,
     "repostCount": 3,
     "likeCount": 21,
@@ -99,9 +99,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Studie: Menschen mit Handhelds sind 37 % glücklicher* \n\n*Quelle: ich",
-     "createdAt": "2026-11-29T21:08:35.000Z"
+     "createdAt": "2026-12-05T18:17:20.000Z"
     },
-    "indexedAt": "2026-11-29T21:08:35.000Z",
+    "indexedAt": "2026-12-05T18:17:20.000Z",
     "replyCount": 9,
     "repostCount": 14,
     "likeCount": 77,
@@ -131,9 +131,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "HLS-Video vom Handheld-Treffen 📹",
-     "createdAt": "2026-11-29T21:15:35.000Z"
+     "createdAt": "2026-12-05T18:24:20.000Z"
     },
-    "indexedAt": "2026-11-29T21:15:35.000Z",
+    "indexedAt": "2026-12-05T18:24:20.000Z",
     "replyCount": 0,
     "repostCount": 2,
     "likeCount": 19,
@@ -165,9 +165,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Bin dabei! Testgerät liegt bereit.",
-     "createdAt": "2026-11-29T20:57:35.000Z"
+     "createdAt": "2026-12-05T18:06:20.000Z"
     },
-    "indexedAt": "2026-11-29T20:57:35.000Z",
+    "indexedAt": "2026-12-05T18:06:20.000Z",
     "replyCount": 1,
     "repostCount": 0,
     "likeCount": 8,
@@ -203,7 +203,7 @@
        "value": {
         "$type": "app.bsky.feed.post",
         "text": "Neues Handheld-Projekt: ein Fediverse-Reader für das RG35XX SP 🎮 #retrohandheld mit @tom.example.com",
-        "createdAt": "2026-11-29T21:35:35.000Z",
+        "createdAt": "2026-12-05T18:44:20.000Z",
         "facets": [
          {
           "index": {
@@ -231,7 +231,7 @@
          }
         ]
        },
-       "indexedAt": "2026-11-29T21:35:35.000Z",
+       "indexedAt": "2026-12-05T18:44:20.000Z",
        "embeds": []
       }
      }
@@ -251,9 +251,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Alter Beitrag, von Eva geteilt",
-     "createdAt": "2026-11-29T16:41:35.000Z"
+     "createdAt": "2026-12-05T13:50:20.000Z"
     },
-    "indexedAt": "2026-11-29T16:41:35.000Z",
+    "indexedAt": "2026-12-05T13:50:20.000Z",
     "replyCount": 0,
     "repostCount": 1,
     "likeCount": 2,
@@ -268,7 +268,7 @@
      "displayName": "Eva 🦋",
      "avatar": "demo://img/avatar5.png"
     },
-    "indexedAt": "2026-11-29T21:13:35.000Z"
+    "indexedAt": "2026-12-05T18:22:20.000Z"
    }
   },
   {
@@ -284,9 +284,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Webp-Meme aus dem Lemmy-Rabbithole mitgebracht",
-     "createdAt": "2026-11-29T20:31:35.000Z"
+     "createdAt": "2026-12-05T17:40:20.000Z"
     },
-    "indexedAt": "2026-11-29T20:31:35.000Z",
+    "indexedAt": "2026-12-05T17:40:20.000Z",
     "replyCount": 3,
     "repostCount": 22,
     "likeCount": 150,
@@ -321,9 +321,9 @@
     "record": {
      "$type": "app.bsky.feed.post",
      "text": "Sensibler Inhalt (Testbild)",
-     "createdAt": "2026-11-29T20:01:35.000Z"
+     "createdAt": "2026-12-05T17:10:20.000Z"
     },
-    "indexedAt": "2026-11-29T20:01:35.000Z",
+    "indexedAt": "2026-12-05T17:10:20.000Z",
     "replyCount": 0,
     "repostCount": 0,
     "likeCount": 0,

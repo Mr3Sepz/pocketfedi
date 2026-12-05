@@ -42,6 +42,9 @@ public:
     bool knownSize(const std::string& url, int& w, int& h) const;
 
     void frame(uint64_t frameNo); // call once per frame: eviction
+    // Keeps downloaded image files in `dir` (up to maxBytes, oldest removed
+    // first). Call once before images are requested; maxBytes 0 = off.
+    void setDiskCache(const std::string& dir, size_t maxBytes);
     int pending() const { return pending_; }
     size_t usedBytes() const { return used_; }
     // Bump when a size became known (layouts depending on it are stale).
@@ -60,4 +63,15 @@ private:
     std::unordered_map<std::string, std::pair<int, int>> sizes_;
     std::shared_ptr<std::atomic<bool>> alive_;
     std::shared_ptr<std::atomic<uint64_t>> currentFrame_;
+    std::string diskDir_;
+    size_t diskMax_ = 0;
+    std::shared_ptr<std::atomic<long long>> diskWritten_ = std::make_shared<std::atomic<long long>>(0);
 };
+
+namespace diskcache {
+std::string pathFor(const std::string& dir, const std::string& url);
+bool read(const std::string& path, std::string& bytes);   // also refreshes the file time (LRU)
+void write(const std::string& path, const std::string& bytes);
+// Deletes the oldest files until the folder is below `keepBytes`.
+void trim(const std::string& dir, size_t keepBytes, size_t* total = nullptr, int* files = nullptr);
+} // namespace diskcache

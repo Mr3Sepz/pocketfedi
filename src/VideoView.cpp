@@ -168,6 +168,8 @@ void App::drawVideo(const Media& m) {
     std::string info = std::to_string(v.index + 1) + "/" + std::to_string(p.media.size()) + "  ";
     if (gif) info += "GIF";
     else if (vp) info += clock(vp->position()) + " / " + clock(vp->duration());
+    if (vp && vp->videoH() > 0) info += "  \xC2\xB7  " + std::to_string(vp->videoH()) + "p";
+    if (vp && vp->droppedFrames() > 0) info += "  \xC2\xB7  " + std::to_string(vp->droppedFrames()) + " verworfen";
     if (vp && vp->audioFailed() && !gif) info += "  \xC2\xB7  kein Ton";
     float iw = text_->draw(info, 8, H - BOT + 2, 13, FontStyle::Bold, kText);
     std::string hints = gif ? "A Pause  \xE2\x97\x80\xE2\x96\xB6 Medium  B Zur\xC3\xBC" "ck"

@@ -204,6 +204,7 @@ private:
     TextTheme theme_;
     int fs_ = 17;
     int volume_ = 80; // video volume, saved in settings.ini
+    int savedFs_ = 19; // font size to save (a --font-size test override is not saved)
 
     struct SourceState {
         std::unique_ptr<Source> src;

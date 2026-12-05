@@ -18,6 +18,10 @@ public:
     // Loads libmpv once. False if it is not available (reason in loadError).
     static bool available();
     static const std::string& loadError();
+    // fast: cheaper H.264 decoding (no loop filter, frame dropping) - much
+    // smoother on the H700, slightly blockier. cpuBoost: switch the CPU
+    // governor to "performance" while a video plays (restored afterwards).
+    static void configure(bool fast, bool cpuBoost);
 
     explicit VideoPlayer(SDL_Renderer* r);
     ~VideoPlayer();
@@ -41,6 +45,7 @@ public:
     int volume() const { return volume_; }
     int videoW() const { return vw_; }
     int videoH() const { return vh_; }
+    long long droppedFrames() const { return dropped_; }
 
     void togglePause();
     void restart();               // from the beginning, playing
@@ -66,5 +71,7 @@ private:
     bool paused_ = false, buffering_ = false, ended_ = false, audioFailed_ = false;
     int vw_ = 0, vh_ = 0;
     int volume_ = 80;
+    long long dropped_ = 0;
     std::string error_;
+    std::vector<std::pair<std::string, std::string>> savedGovernors_;
 };

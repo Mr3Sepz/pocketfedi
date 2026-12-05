@@ -309,6 +309,7 @@ def make_mastodon2():
         write(f"mastodon2/api/v1/statuses/{st['id']}.json", st)
         write(f"mastodon2/api/v1/statuses/{st['id']}/context.json", {"ancestors": [], "descendants": []})
     write("mastodon2/api/v2/search.json", {"accounts": [], "hashtags": [], "statuses": []})
+    write("mastodon2/api/v1/timelines/tag/handheld.json", [])
 
 
 def make_pixelfed():

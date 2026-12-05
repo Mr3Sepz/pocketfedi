@@ -74,6 +74,9 @@ Controller-Mapping, deshalb ersetzt der geskriptete Lauf diesen Test nicht.
    Lautstärke mit hoch/runter, Spulen mit links/rechts, Pause mit A. Danach ein echtes
    Video aus dem Feed (Mastodon/Bluesky). Steht unten „kein Ton“, kam mpv nicht an das
    Audiogerät.
+7b. Ruckeln: Steht unten im Video „… verworfen“, wurden Bilder ausgelassen. Notieren,
+   bei welcher Auflösung (unten z. B. „720p“). Zum Vergleich in config.ini unter [video]
+   `fast = false` setzen und dasselbe Video noch einmal ansehen.
 8. Letzte Position: im echten Feed ein paar Beiträge nach unten gehen, pocketfedi über
    START → Beenden schließen, neu starten. Der Feed sollte beim gleichen Beitrag stehen,
    oben „▲ N neu“, wenn inzwischen Neues kam. Einmal auch mit SELECT+START beenden.

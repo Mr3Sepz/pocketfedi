@@ -35,6 +35,40 @@ namespace {
 MpvApi g_api;
 bool g_tried = false, g_ok = false;
 std::string g_error;
+bool g_fast = true, g_boost = true;
+
+std::string readLine(const std::string& path) {
+    FILE* f = std::fopen(path.c_str(), "r");
+    if (!f) return "";
+    char b[256] = {0};
+    if (!std::fgets(b, sizeof b, f)) b[0] = 0;
+    std::fclose(f);
+    std::string s = b;
+    while (!s.empty() && (s.back() == '\n' || s.back() == ' ')) s.pop_back();
+    return s;
+}
+
+bool writeLine(const std::string& path, const std::string& v) {
+    FILE* f = std::fopen(path.c_str(), "w");
+    if (!f) return false;
+    bool ok = std::fputs(v.c_str(), f) >= 0;
+    ok = (std::fclose(f) == 0) && ok;
+    return ok;
+}
+
+// cpufreq governors of all CPU policies (H700: one policy for 4 cores).
+std::vector<std::string> governorFiles() {
+    std::vector<std::string> out;
+    for (int i = 0; i < 8; ++i) {
+        std::string p = "/sys/devices/system/cpu/cpufreq/policy" + std::to_string(i) + "/scaling_governor";
+        if (!readLine(p).empty()) out.push_back(p);
+    }
+    if (out.empty()) {
+        std::string p = "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor";
+        if (!readLine(p).empty()) out.push_back(p);
+    }
+    return out;
+}
 
 bool load() {
     if (g_tried) return g_ok;
@@ -88,6 +122,10 @@ void onUpdate(void* ctx) {
 } // namespace
 
 bool VideoPlayer::available() { return load(); }
+void VideoPlayer::configure(bool fast, bool cpuBoost) {
+    g_fast = fast;
+    g_boost = cpuBoost;
+}
 const std::string& VideoPlayer::loadError() {
     load();
     return g_error;
@@ -96,6 +134,9 @@ const std::string& VideoPlayer::loadError() {
 VideoPlayer::VideoPlayer(SDL_Renderer* r) : renderer_(r), needRender_(std::make_shared<std::atomic<bool>>(false)) {}
 
 VideoPlayer::~VideoPlayer() {
+    if (mpv_ && frameCount_ > 0)
+        std::fprintf(stderr, "video: %dx%d, %lld Bilder verworfen\n", vw_, vh_, dropped_);
+    for (const auto& g : savedGovernors_) writeLine(g.first, g.second); // CPU back to normal
     if (render_) g_api.render_free(R(render_)); // must happen before the core goes
     if (mpv_) g_api.terminate_destroy(H(mpv_));
     if (texture_) SDL_DestroyTexture(texture_);
@@ -130,10 +171,13 @@ bool VideoPlayer::open(const std::string& url, bool loop, bool mute, int volume)
     opt("loop-file", loop ? "inf" : "no");
     opt("mute", mute ? "yes" : "no");
     opt("volume", std::to_string(volume_));
-    opt("ytdl", "no");
+    if (g_fast) {
+        opt("vd-lavc-skiploopfilter", "all"); // biggest H.264 speed-up
+        opt("vd-lavc-fast", "yes");
+        opt("framedrop", "vo");
+    }
     opt("input-default-bindings", "no");
     opt("input-vo-keyboard", "no");
-    opt("osc", "no");
     opt("terminal", "no");
     opt("audio-display", "no");
     opt("user-agent", "pocketfedi/0.3 (handheld fediverse viewer)");
@@ -142,6 +186,17 @@ bool VideoPlayer::open(const std::string& url, bool loop, bool mute, int volume)
     if (rc < 0) {
         error_ = std::string("mpv: ") + g_api.error_string(rc);
         return false;
+    }
+    if (g_boost) {
+        for (const std::string& f : governorFiles()) {
+            std::string cur = readLine(f);
+            std::string avail = readLine(f.substr(0, f.rfind('/')) + "/scaling_available_governors");
+            if (cur == "performance" || avail.find("performance") == std::string::npos) continue;
+            if (writeLine(f, "performance")) {
+                savedGovernors_.push_back({f, cur});
+                std::fprintf(stderr, "video: CPU %s -> performance\n", cur.c_str());
+            }
+        }
     }
     g_api.request_log_messages(m, "warn");
 
@@ -227,6 +282,7 @@ void VideoPlayer::pollProperties() {
     // Display aspect (anamorphic videos)
     if (g_api.get_property(m, "dwidth", MPV_FORMAT_INT64, &v) >= 0 && v > 0) vw_ = static_cast<int>(v);
     if (g_api.get_property(m, "dheight", MPV_FORMAT_INT64, &v) >= 0 && v > 0) vh_ = static_cast<int>(v);
+    if (g_api.get_property(m, "frame-drop-count", MPV_FORMAT_INT64, &v) >= 0) dropped_ = v;
 }
 
 void VideoPlayer::update() {

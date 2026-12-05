@@ -93,7 +93,9 @@ void App::startSources() {
         showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
         volume_ = std::clamp(saved.getInt("display", "volume", volume_), 0, 130);
     }
+    savedFs_ = fs_;
     if (opt_.fontSize > 0) fs_ = std::clamp(opt_.fontSize, 12, 26);
+    VideoPlayer::configure(display.getBool("video", "fast", true), display.getBool("video", "cpu_boost", true));
     auto list = createSources(cfg_, warnings_);
     for (auto& s : list) {
         SourceState st;
@@ -761,6 +763,7 @@ void App::setFontSize(int size) {
     size = std::clamp(size, 12, 26);
     if (size == fs_) return;
     fs_ = size;
+    savedFs_ = size; // chosen in the menu: this one is saved
     theme_.size = fs_;
     cardCache_.clear();
     saveSettings();
@@ -774,7 +777,7 @@ void App::saveSettings() {
         return;
     }
     std::fprintf(f, "; written by pocketfedi (menu). Delete to use config.ini values again.\n[display]\n");
-    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\n", fs_, showSensitive_ ? "true" : "false",
+    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\n", savedFs_, showSensitive_ ? "true" : "false",
                  volume_);
     std::fclose(f);
 }

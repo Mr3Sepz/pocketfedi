@@ -12,13 +12,15 @@
 - Profile, Hashtag-Timelines (plattformübergreifend), Lemmy-Communities
 - Suche mit Bildschirmtastatur über alle Konten
 
-## Stufe 3 – Video (fertig, wartet auf den Gerätetest)
+## Stufe 3 – Video (fertig, getestet; Ton aus dem Ports-Menü funktioniert)
+- 4b: schnelles H.264-Dekodieren (`[video] fast`), CPU-Boost während Videos, Anzeige der
+  Auflösung und verworfener Bilder
 - libmpv der Firmware per dlopen, Software-Rendering in eine SDL-Textur, Ton über mpv
 - MP4 (Mastodon, Pixelfed, Lemmy), HLS (Bluesky, kleinste Auflösung), GIF-Videos in Schleife
 - Gerätetest 2c: kein nutzbarer Hardware-Decoder, Software reicht bis 720p; Ton beim
   Start aus dem Ports-Menü noch zu prüfen
 
-## Stufe 4 – Komfort (fertig, wartet auf den Gerätetest)
+## Stufe 4 – Komfort (fertig, auf dem Gerät getestet am 05.12.2026)
 - mehrere Konten pro Plattform, Filter pro Konto
 - Flaggen und kombinierte Emojis über die GSUB-Ligaturen der Emoji-Schrift
 - Bild-Cache auf der SD-Karte

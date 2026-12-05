@@ -26,8 +26,15 @@
 - Bild-Cache auf der SD-Karte
 - Feed startet an der letzten Position, „▲ N neu“
 
+## Stufe 5 – Schreiben und soziales Netz (fertig, wartet auf den Gerätetest)
+- Antworten, eigene Beiträge (Mastodon, Bluesky, Lemmy in Communities), Bestätigung vor dem Senden
+- Folgen/Entfolgen, Follower-/Folgt-Listen, Lemmy-Communities abonnieren
+- Mein Profil, Benachrichtigungen
+
 ## Danach
 - Eigene Emojis bei Mastodon (:shortcode:) als Bilder
+- Bilder an eigene Beiträge anhängen (z. B. Screenshots vom Gerät)
+- Release auf GitHub / PortMaster
 
 ## Stufe 3 – Einfache Aktionen
 - Liken/Favorisieren, Boosten/Reposten, Up-/Downvoten

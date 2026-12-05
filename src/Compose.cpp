@@ -1,0 +1,473 @@
+// Writing posts and replies, following, own profile, notifications.
+#include "App.h"
+
+#include "Http.h"
+#include "UiConst.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <ctime>
+
+using namespace ui;
+
+namespace {
+
+const char* kVisibilities[] = {"public", "unlisted", "private"};
+const char* kVisibilityNames[] = {"\xC3\xB6" "ffentlich", "nicht gelistet", "nur Follower"};
+
+const std::vector<std::vector<std::string>> kComposeKeys = {
+    {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-"},
+    {"q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "\xC3\xBC"},
+    {"a", "s", "d", "f", "g", "h", "j", "k", "l", "\xC3\xB6", "\xC3\xA4"},
+    {"y", "x", "c", "v", "b", "n", "m", "\xC3\x9F", ".", ",", "@"},
+    {"#", "!", "?", ":", "/", "'", "\"", "(", ")", "&", "\xE2\x99\xA5"},
+    {"SHIFT", "SPACE", "ENTER", "DEL", "SEND"},
+};
+
+std::string upperKey(const std::string& k) {
+    if (k == "\xC3\xBC") return "\xC3\x9C";
+    if (k == "\xC3\xB6") return "\xC3\x96";
+    if (k == "\xC3\xA4") return "\xC3\x84";
+    if (k == "-") return "_";
+    if (k == ".") return ";";
+    if (k == ",") return "*";
+    if (k.size() == 1 && k[0] >= 'a' && k[0] <= 'z') return std::string(1, static_cast<char>(k[0] - 32));
+    return k;
+}
+
+size_t prevCp(const std::string& s, size_t i) {
+    if (i == 0) return 0;
+    --i;
+    while (i > 0 && (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80) --i;
+    return i;
+}
+size_t nextCp(const std::string& s, size_t i) {
+    if (i >= s.size()) return s.size();
+    ++i;
+    while (i < s.size() && (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80) ++i;
+    return i;
+}
+int countCps(const std::string& s) {
+    int n = 0;
+    for (unsigned char c : s)
+        if ((c & 0xC0) != 0x80) ++n;
+    return n;
+}
+
+} // namespace
+
+// ============================================================ compose
+
+void App::openCompose(int source, const PostPtr& replyTo, const PostPtr& community, const std::string& prefill) {
+    if (source < 0 || source >= static_cast<int>(sources_.size())) return;
+    Source& src = *sources_[source].src;
+    ComposeCaps caps = src.composeCaps();
+    if ((replyTo && !caps.reply) || (!replyTo && !caps.post)) {
+        toast(replyTo ? "Antworten braucht ein Login/Token mit Schreibrecht"
+                      : "Neue Beitr\xC3\xA4ge sind mit diesem Konto nicht m\xC3\xB6glich");
+        return;
+    }
+    auto c = std::make_unique<ComposeView>();
+    c->source = source;
+    c->caps = caps;
+    c->req.replyTo = replyTo;
+    c->req.community = community;
+    c->needsTitle = community != nullptr;
+    c->editingTitle = c->needsTitle;
+    std::string account = src.displayName();
+    if (replyTo) c->header = "\xE2\x86\xA9 Antwort an " + replyTo->author.displayName + "  \xC2\xB7  " + account;
+    else if (community) c->header = "\xE2\x9C\x8F Neuer Beitrag in !" + community->tagName;
+    else c->header = "\xE2\x9C\x8F Neuer Beitrag  \xC2\xB7  " + std::string(platformName(src.platform())) + " " + account;
+    c->draftKey = std::to_string(source) + "|" + (replyTo ? replyTo->key() : community ? community->key() : "new");
+    auto d = drafts_.find(c->draftKey);
+    c->text = d != drafts_.end() ? d->second : prefill;
+    c->cursor = c->text.size();
+    // Replies to followers-only posts stay followers-only.
+    c->visibility = 0;
+    compose_ = std::move(c);
+}
+
+void App::openNewPostPicker() {
+    auto m = std::make_unique<ActionMenu>();
+    m->title = "Neuer Beitrag mit \xE2\x80\xA6";
+    for (size_t i = 0; i < sources_.size(); ++i) {
+        Source& s = *sources_[i].src;
+        if (s.platform() == Platform::Lemmy) continue; // Lemmy: in a community (Y on a community)
+        ComposeCaps caps = s.composeCaps();
+        int si = static_cast<int>(i);
+        std::string label = std::string(platformName(s.platform())) + "  " + s.displayName();
+        if (s.platform() == Platform::Pixelfed) label += "  (nur mit Foto m\xC3\xB6glich)";
+        m->items.push_back({label, [this, si] { openCompose(si, nullptr, nullptr, ""); }, caps.post});
+    }
+    if (m->items.empty()) {
+        toast("Kein Konto zum Posten eingerichtet");
+        return;
+    }
+    if (m->items.size() == 1 && m->items[0].enabled) {
+        m->items[0].run();
+        return;
+    }
+    actions_ = std::move(m);
+}
+
+void App::updateCompose() {
+    ComposeView& c = *compose_;
+    if (c.sending) return;
+    if (c.confirm) {
+        if (pressed(Btn::A)) sendCompose();
+        else if (pressed(Btn::B)) c.confirm = false;
+        return;
+    }
+    std::string& field = c.editingTitle ? c.title : c.text;
+    int rows = static_cast<int>(kComposeKeys.size());
+    auto rowLen = [&](int r) { return static_cast<int>(kComposeKeys[r].size()); };
+    if (repeat(Btn::Right)) c.col = (c.col + 1) % rowLen(c.row);
+    if (repeat(Btn::Left)) c.col = (c.col + rowLen(c.row) - 1) % rowLen(c.row);
+    auto moveRow = [&](int d) {
+        int from = c.row;
+        c.row = (c.row + d + rows) % rows;
+        if (rowLen(c.row) != rowLen(from)) {
+            double rel = (c.col + 0.5) / rowLen(from);
+            c.col = std::clamp(static_cast<int>(rel * rowLen(c.row)), 0, rowLen(c.row) - 1);
+        }
+    };
+    if (repeat(Btn::Down)) moveRow(1);
+    if (repeat(Btn::Up)) moveRow(-1);
+    if (repeat(Btn::L1)) c.cursor = prevCp(field, c.cursor);
+    if (repeat(Btn::R1)) c.cursor = nextCp(field, c.cursor);
+    bool mastodonLike = sources_[c.source].src->platform() == Platform::Mastodon ||
+                        sources_[c.source].src->platform() == Platform::Pixelfed;
+    if (pressed(Btn::R2) && mastodonLike) c.visibility = (c.visibility + 1) % 3;
+    if (pressed(Btn::Y)) c.shift = !c.shift;
+    auto insert = [&](const std::string& t) {
+        field.insert(c.cursor, t);
+        c.cursor += t.size();
+    };
+    auto backspace = [&]() {
+        if (c.cursor == 0) return;
+        size_t p = prevCp(field, c.cursor);
+        field.erase(p, c.cursor - p);
+        c.cursor = p;
+    };
+    auto next = [&]() {
+        if (c.editingTitle) {
+            if (c.title.empty()) {
+                toast("Bitte zuerst einen Titel eingeben");
+                return;
+            }
+            c.editingTitle = false;
+            c.cursor = c.text.size();
+            return;
+        }
+        if (c.text.empty() && !c.needsTitle) {
+            toast("Noch kein Text");
+            return;
+        }
+        if (countCps(c.text) > c.caps.maxChars) {
+            toast("Zu lang: h\xC3\xB6" "chstens " + std::to_string(c.caps.maxChars) + " Zeichen");
+            return;
+        }
+        c.confirm = true;
+    };
+    if (repeat(Btn::X)) insert(" ");
+    if (repeat(Btn::B)) backspace();
+    if (pressed(Btn::Start)) {
+        next();
+        return;
+    }
+    if (pressed(Btn::Select)) {
+        // Keep the draft; it comes back when the same reply is opened again.
+        if (!c.text.empty()) drafts_[c.draftKey] = c.text;
+        else drafts_.erase(c.draftKey);
+        compose_.reset();
+        toast("Entwurf behalten", 1500);
+        return;
+    }
+    if (repeat(Btn::A)) {
+        const std::string& key = kComposeKeys[c.row][c.col];
+        if (key == "SHIFT") c.shift = !c.shift;
+        else if (key == "SPACE") insert(" ");
+        else if (key == "ENTER") {
+            if (c.editingTitle) next();
+            else insert("\n");
+        } else if (key == "DEL") backspace();
+        else if (key == "SEND") next();
+        else {
+            insert(c.shift ? upperKey(key) : key);
+            c.shift = false;
+        }
+    }
+}
+
+void App::sendCompose() {
+    ComposeView& c = *compose_;
+    c.sending = true;
+    Compose req = c.req;
+    req.text = c.text;
+    req.title = c.title;
+    req.visibility = kVisibilities[c.visibility];
+    // One key per draft: a retry after a timeout does not post twice (Mastodon).
+    static unsigned counter = 0;
+    req.idempotency = "pocketfedi-" + std::to_string(std::time(nullptr)) + "-" + std::to_string(++counter);
+    int si = c.source;
+    Source* src = sources_[si].src.get();
+    std::string draftKey = c.draftKey;
+    jobs_->api([this, src, req, si, draftKey]() {
+        auto created = std::make_shared<PostPtr>();
+        std::string err = src->publish(req, *created);
+        jobs_->runOnMain([this, err, created, req, si, draftKey]() {
+            if (!compose_) return;
+            if (!err.empty()) {
+                compose_->sending = false;
+                compose_->confirm = false;
+                toast("Nicht gesendet: " + err, 6000);
+                return;
+            }
+            drafts_.erase(draftKey);
+            compose_.reset();
+            toast("\xE2\x9C\x93 Gesendet", 2500);
+            if (*created) insertCreated(*created, req.replyTo, req.community, si);
+        });
+    });
+}
+
+void App::insertCreated(const PostPtr& created, const PostPtr& replyTo, const PostPtr& community, int source) {
+    stamp(created, source);
+    if (replyTo) {
+        replyTo->replies += 1;
+        // Show the reply below its target in an open thread.
+        for (auto& v : views_) {
+            if (v->kind != ViewKind::Thread) continue;
+            CardList& l = v->list;
+            for (size_t i = 0; i < l.items.size(); ++i) {
+                if (l.items[i] != replyTo && l.items[i]->key() != replyTo->key()) continue;
+                created->depth = (v->post == l.items[i]) ? 1 : l.items[i]->depth + 1;
+                l.items.insert(l.items.begin() + static_cast<long>(i) + 1, created);
+                l.modes.insert(l.modes.begin() + static_cast<long>(i) + 1, CardMode::Detail);
+                break;
+            }
+        }
+    } else if (community) {
+        for (auto& v : views_)
+            if (v->kind == ViewKind::Community) {
+                v->all.push_back(created);
+                rebuildView(v.get());
+            }
+    } else {
+        created->sortTime = std::time(nullptr) + 1;
+        all_.insert(all_.begin(), created);
+        rebuildVisible();
+        if (views_.empty()) {
+            feed_.sel = 0;
+            feed_.y = feed_.target = LIST_TOP;
+        }
+    }
+    cardCache_.clear();
+}
+
+void App::drawCompose() {
+    ComposeView& c = *compose_;
+    fillRect({0, 0, W, H}, {12, 12, 16, 252});
+    text_->drawClipped(c.header, 12, 6, W - 24, 15, FontStyle::Bold, kText);
+    int y = 28;
+    if (c.req.replyTo) {
+        std::string excerpt = c.req.replyTo->title.empty() ? c.req.replyTo->body.plain() : c.req.replyTo->title;
+        Layout el = layoutPlain(*text_, excerpt, W - 36, 13, FontStyle::Italic, kDim);
+        fillRect({12, y, 3, std::min(el.height, 2 * text_->lineHeight(13))}, {80, 80, 100, 255});
+        drawLayout(renderer_, *text_, el, 22, y, 2);
+        y += std::min(el.height, 2 * text_->lineHeight(13)) + 6;
+    }
+    bool mastodonLike = sources_[c.source].src->platform() == Platform::Mastodon ||
+                        sources_[c.source].src->platform() == Platform::Pixelfed;
+    // Fields
+    auto field = [&](const std::string& label, const std::string& value, bool active, int fy, int fh, int size) {
+        SDL_Rect box{12, fy, W - 24, fh};
+        fillRect(box, {26, 26, 34, 255});
+        rectOutline(box, active ? SDL_Color{110, 140, 230, 255} : SDL_Color{60, 60, 74, 255});
+        std::string shown = value;
+        if (active) shown.insert(std::min(c.cursor, shown.size()), "\xE2\x96\x8F"); // ▏ caret
+        if (shown.empty()) shown = label;
+        Layout l = layoutPlain(*text_, shown, box.w - 16, size, FontStyle::Regular, value.empty() && !active ? kFaint : kText);
+        // keep the caret line visible: scroll to the bottom when too long
+        int off = std::max(0, l.height - (fh - 8));
+        SDL_Rect clip{box.x + 1, box.y + 1, box.w - 2, box.h - 2};
+        SDL_RenderSetClipRect(renderer_, &clip);
+        drawLayout(renderer_, *text_, l, box.x + 8, box.y + 4 - off, -1, box.y, box.y + box.h);
+        SDL_RenderSetClipRect(renderer_, nullptr);
+    };
+    int textTop = y;
+    if (c.needsTitle) {
+        field("Titel", c.title, c.editingTitle, y, 30, 15);
+        textTop = y + 34;
+    }
+    int textH = 196 - textTop;
+    field(c.needsTitle ? "Text (optional)" : "Text", c.text, !c.editingTitle, textTop, std::max(60, textH), 16);
+    int n = countCps(c.text);
+    std::string counter = std::to_string(n) + "/" + std::to_string(c.caps.maxChars);
+    float cw = text_->measure(counter, 12, FontStyle::Bold);
+    text_->draw(counter, W - 16 - cw, 198, 12, FontStyle::Bold, n > c.caps.maxChars ? kError : kDim);
+    if (mastodonLike)
+        text_->draw("Sichtbarkeit: " + std::string(kVisibilityNames[c.visibility]) + "  (R2)", 14, 198, 12,
+                    FontStyle::Regular, kDim);
+
+    // Keys
+    const int top = 216, keyH = 34, gap = 3;
+    for (size_t r = 0; r < kComposeKeys.size(); ++r) {
+        const auto& row = kComposeKeys[r];
+        bool special = r + 1 == kComposeKeys.size();
+        int keys = static_cast<int>(row.size());
+        int ky = top + static_cast<int>(r) * (keyH + gap);
+        int x = 12, totalW = W - 24;
+        for (int k = 0; k < keys; ++k) {
+            int kw = special ? (k == 1 ? totalW * 3 / 10 : totalW * 7 / 40) - gap : (totalW - gap * (keys - 1)) / keys;
+            SDL_Rect key{x, ky, kw, keyH};
+            bool sel = static_cast<int>(r) == c.row && k == c.col;
+            bool active = row[k] == "SHIFT" && c.shift;
+            fillRect(key, sel ? SDL_Color{80, 110, 200, 255} : active ? SDL_Color{60, 60, 90, 255} : SDL_Color{36, 36, 48, 255});
+            std::string label = row[k];
+            if (label == "SHIFT") label = "\xE2\x87\xA7";
+            else if (label == "SPACE") label = "Leer";
+            else if (label == "ENTER") label = c.editingTitle ? "Weiter" : "\xE2\x8F\x8E Zeile";
+            else if (label == "DEL") label = "\xE2\x8C\xAB";
+            else if (label == "SEND") label = c.editingTitle ? "Weiter" : "Senden";
+            else if (c.shift) label = upperKey(label);
+            int size = special ? 15 : 18;
+            float lw = text_->measure(label, size, FontStyle::Bold);
+            text_->draw(label, key.x + (kw - lw) / 2, ky + (keyH - text_->lineHeight(size)) / 2, size, FontStyle::Bold, kText);
+            x += kw + gap;
+        }
+    }
+    drawHints("A Taste  B L\xC3\xB6schen  X Leer  Y Gro\xC3\x9F  L1/R1 Cursor  START Senden  SELECT Abbrechen");
+
+    if (c.confirm || c.sending) {
+        fillRect({0, 0, W, H}, {0, 0, 0, 170});
+        SDL_Rect box{40, 90, W - 80, 290};
+        fillRect(box, {30, 30, 40, 255});
+        rectOutline(box, {90, 90, 120, 255});
+        Source& src = *sources_[c.source].src;
+        std::string q = c.sending ? "Sende \xE2\x80\xA6" : "Wirklich senden?";
+        text_->draw(q, box.x + 16, box.y + 12, 20, FontStyle::Bold, kText);
+        std::string who = std::string(platformName(src.platform())) + " \xC2\xB7 " + src.displayName();
+        if (mastodonLike) who += " \xC2\xB7 " + std::string(kVisibilityNames[c.visibility]);
+        text_->drawClipped(who, box.x + 16, box.y + 44, box.w - 32, 14, FontStyle::Regular, kDim);
+        std::string preview = c.needsTitle ? c.title + "\n\n" + c.text : c.text;
+        Layout pl = layoutPlain(*text_, preview, box.w - 32, 15, FontStyle::Regular, kText);
+        SDL_Rect clip{box.x + 1, box.y + 70, box.w - 2, 170};
+        SDL_RenderSetClipRect(renderer_, &clip);
+        drawLayout(renderer_, *text_, pl, box.x + 16, box.y + 72, -1, box.y + 70, box.y + 240);
+        SDL_RenderSetClipRect(renderer_, nullptr);
+        if (!c.sending)
+            text_->draw("A Senden    B Zur\xC3\xBC" "ck zum Text", box.x + 16, box.y + box.h - 30, 16, FontStyle::Bold, kAccent);
+    }
+}
+
+// ================================================== profile, follows, notifications
+
+void App::openOwnProfile() {
+    auto m = std::make_unique<ActionMenu>();
+    m->title = "Mein Profil";
+    for (size_t i = 0; i < sources_.size(); ++i) {
+        Source& s = *sources_[i].src;
+        int si = static_cast<int>(i);
+        m->items.push_back({std::string(platformName(s.platform())) + "  " + s.displayName(), [this, si] {
+                                auto v = std::make_unique<ListView>();
+                                v->kind = ViewKind::Profile;
+                                v->title = "\xF0\x9F\x91\xA4 Mein Profil";
+                                v->list.y = v->list.target = LIST_TOP;
+                                Pager pg;
+                                pg.source = si;
+                                pg.fetch = [](Source& src, PageCursor& c) {
+                                    std::string err;
+                                    std::string ref = src.selfRef(err);
+                                    if (ref.empty()) {
+                                        FetchResult r;
+                                        r.error = err;
+                                        r.end = true;
+                                        return r;
+                                    }
+                                    return src.profile(ref, c);
+                                };
+                                v->pagers.push_back(pg);
+                                ListView* raw = v.get();
+                                views_.push_back(std::move(v));
+                                loadView(raw, false);
+                            }});
+    }
+    if (m->items.empty()) return;
+    if (m->items.size() == 1) {
+        m->items[0].run();
+        return;
+    }
+    actions_ = std::move(m);
+}
+
+void App::openNotifications() {
+    auto v = std::make_unique<ListView>();
+    v->kind = ViewKind::Notifications;
+    v->title = "\xF0\x9F\x94\x94 Benachrichtigungen";
+    v->list.y = v->list.target = LIST_TOP;
+    for (size_t i = 0; i < sources_.size(); ++i) {
+        if (!sources_[i].src->canAct()) continue;
+        Pager pg;
+        pg.source = static_cast<int>(i);
+        pg.fetch = [](Source& s, PageCursor& c) { return s.notifications(c); };
+        v->pagers.push_back(pg);
+    }
+    if (v->pagers.empty()) {
+        toast("Benachrichtigungen brauchen ein Login/Token");
+        return;
+    }
+    ListView* raw = v.get();
+    views_.push_back(std::move(v));
+    loadView(raw, false);
+}
+
+void App::openFollows(int source, const std::string& ref, bool followers, const std::string& title) {
+    auto v = std::make_unique<ListView>();
+    v->kind = ViewKind::Follows;
+    v->title = (followers ? "Follower von " : "Folgt: ") + title;
+    v->list.y = v->list.target = LIST_TOP;
+    Pager pg;
+    pg.source = source;
+    pg.fetch = [ref, followers](Source& s, PageCursor& c) { return s.follows(ref, followers, c); };
+    v->pagers.push_back(pg);
+    ListView* raw = v.get();
+    views_.push_back(std::move(v));
+    loadView(raw, false);
+}
+
+void App::runFollow(const PostPtr& account, bool on) {
+    int si = sourceFor(*account);
+    if (si < 0) return;
+    Source* src = sources_[si].src.get();
+    if (!src->canAct()) {
+        toast("Folgen braucht ein Login/Token mit Schreibrecht");
+        return;
+    }
+    Post copy = *account;
+    jobs_->api([this, src, copy, account, on]() mutable {
+        std::string err = src->follow(copy, on);
+        auto result = std::make_shared<Post>(copy);
+        jobs_->runOnMain([this, err, result, account, on]() {
+            if (!err.empty()) {
+                toast(err, 5000);
+                return;
+            }
+            std::string key = account->key();
+            auto apply = [&](const PostPtr& x) {
+                if (!x || x->key() != key) return;
+                x->iFollow = result->iFollow;
+                x->followRef = result->followRef;
+                if (x->kind == ItemKind::Community && on != x->iFollow) return;
+            };
+            apply(account);
+            for (const auto& v : views_)
+                for (const PostPtr& x : v->list.items) apply(x);
+            cardCache_.clear();
+            bool community = account->kind == ItemKind::Community;
+            if (result->followRef == "requested") toast("Anfrage gesendet", 2000);
+            else if (community) toast(on ? "\xE2\x9C\x93 Abonniert" : "Abo beendet", 2000);
+            else toast(on ? "\xE2\x9C\x93 Du folgst jetzt" : "Entfolgt", 2000);
+        });
+    });
+}

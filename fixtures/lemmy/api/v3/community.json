@@ -13,6 +13,7 @@
   "counts": {
    "subscribers": 54321,
    "posts": 9876
-  }
+  },
+  "subscribed": "NotSubscribed"
  }
 }

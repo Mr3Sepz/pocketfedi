@@ -1,0 +1,22 @@
+[
+ {
+  "id": "101",
+  "username": "ben",
+  "acct": "ben@chaos.social",
+  "display_name": "Ben",
+  "avatar": "demo://img/avatar1.png",
+  "avatar_static": "demo://img/avatar1.png",
+  "url": "https://demo.social/@ben",
+  "note": "<p>Demo</p>"
+ },
+ {
+  "id": "103",
+  "username": "retrodev",
+  "acct": "retrodev@fosstodon.org",
+  "display_name": "Retro Dev",
+  "avatar": "demo://img/avatar3.png",
+  "avatar_static": "demo://img/avatar3.png",
+  "url": "https://demo.social/@retrodev",
+  "note": "<p>Demo</p>"
+ }
+]

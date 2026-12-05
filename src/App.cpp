@@ -550,6 +550,11 @@ void App::scriptStep() {
     }
     if (t.compare(0, 5, "type:") == 0) { // enter text into the open keyboard
         if (keyboard_) keyboard_->text = t.substr(5);
+        if (compose_) {
+            std::string& f = compose_->editingTitle ? compose_->title : compose_->text;
+            f += t.substr(5);
+            compose_->cursor = f.size();
+        }
         return;
     }
     if (t.compare(0, 5, "find:") == 0) { // select the first post containing the text
@@ -783,13 +788,13 @@ void App::saveSettings() {
 }
 
 void App::updateMenu() {
-    const int items = 7;
+    const int items = 10;
     if (repeat(Btn::Down)) menuSel_ = (menuSel_ + 1) % items;
     if (repeat(Btn::Up)) menuSel_ = (menuSel_ + items - 1) % items;
-    if (menuSel_ == 2 && pressed(Btn::Left)) cycleFilter(-1);
-    if (menuSel_ == 2 && pressed(Btn::Right)) cycleFilter(1);
-    if (menuSel_ == 3 && repeat(Btn::Left)) setFontSize(fs_ - 1);
-    if (menuSel_ == 3 && repeat(Btn::Right)) setFontSize(fs_ + 1);
+    if (menuSel_ == 5 && pressed(Btn::Left)) cycleFilter(-1);
+    if (menuSel_ == 5 && pressed(Btn::Right)) cycleFilter(1);
+    if (menuSel_ == 6 && repeat(Btn::Left)) setFontSize(fs_ - 1);
+    if (menuSel_ == 6 && repeat(Btn::Right)) setFontSize(fs_ + 1);
     if (pressed(Btn::A)) {
         switch (menuSel_) {
         case 0:
@@ -801,18 +806,30 @@ void App::updateMenu() {
             menuOpen_ = false;
             openKeyboard();
             break;
-        case 2: cycleFilter(1); break;
-        case 3: setFontSize(fs_ >= 26 ? 12 : fs_ + 1); break;
+        case 2:
+            menuOpen_ = false;
+            openNotifications();
+            break;
+        case 3:
+            menuOpen_ = false;
+            openNewPostPicker();
+            break;
         case 4:
+            menuOpen_ = false;
+            openOwnProfile();
+            break;
+        case 5: cycleFilter(1); break;
+        case 6: setFontSize(fs_ >= 26 ? 12 : fs_ + 1); break;
+        case 7:
             showSensitive_ = !showSensitive_;
             cardCache_.clear();
             saveSettings();
             break;
-        case 5:
+        case 8:
             infoOpen_ = true;
             menuOpen_ = false;
             break;
-        case 6: quit_ = true; break;
+        case 9: quit_ = true; break;
         }
     }
     if (pressed(Btn::B) || pressed(Btn::Start)) menuOpen_ = false;
@@ -829,6 +846,10 @@ void App::update() {
     }
     if (viewer_) {
         updateViewer();
+        return;
+    }
+    if (compose_) {
+        updateCompose();
         return;
     }
     if (keyboard_) {
@@ -1198,6 +1219,10 @@ int App::card(const Post& p, int x, int y, int w, CardMode mode, bool selected, 
     std::string meta;
     if (!p.boostedBy.empty()) meta = "\xE2\x86\xBB " + p.boostedBy + " hat geteilt";
     else if (!p.replyTo.empty() && !quote) meta = "\xE2\x86\xA9 Antwort an " + p.replyTo;
+    if (!p.notifLine.empty() && !quote) {
+        if (draw) text_->drawClipped(p.notifLine, ix, cy, iw, small + 1, FontStyle::Bold, kAccent);
+        cy += text_->lineHeight(small + 1) + 2;
+    }
     if (!meta.empty() && !quote) {
         if (draw) text_->drawClipped(meta, ix, cy, iw, small, FontStyle::Regular, kDim);
         cy += smallLh + 2;
@@ -1450,13 +1475,16 @@ void App::drawViewer() {
 void App::drawMenu() {
     fillRect({0, 0, W, H}, {0, 0, 0, 160});
     // Fixed sizes: the menu must stay usable at any font size.
-    SDL_Rect box{W / 2 - 180, 50, 360, 336};
+    SDL_Rect box{W / 2 - 180, 28, 360, 418};
     fillRect(box, {30, 30, 40, 255});
     rectOutline(box, {70, 70, 90, 255});
     text_->draw("Men\xC3\xBC", box.x + 16, box.y + 10, 20, FontStyle::Bold, kText);
     std::vector<std::string> items = {
         "Neu laden",
-        "Suchen \xE2\x80\xA6",
+        "\xF0\x9F\x94\x8D Suchen \xE2\x80\xA6",
+        "\xF0\x9F\x94\x94 Benachrichtigungen",
+        "\xE2\x9C\x8F Neuer Beitrag \xE2\x80\xA6",
+        "\xF0\x9F\x91\xA4 Mein Profil",
         "Filter: \xE2\x97\x80 " + filterName() + " \xE2\x96\xB6",
         "Schriftgr\xC3\xB6\xC3\x9F" "e: \xE2\x97\x80 " + std::to_string(fs_) + " \xE2\x96\xB6",
         std::string("Sensible Medien: ") + (showSensitive_ ? "anzeigen" : "verbergen"),
@@ -1464,7 +1492,7 @@ void App::drawMenu() {
         "Beenden",
     };
     for (size_t i = 0; i < items.size(); ++i) {
-        SDL_Rect r{box.x + 10, box.y + 48 + static_cast<int>(i) * 38, box.w - 20, 34};
+        SDL_Rect r{box.x + 10, box.y + 44 + static_cast<int>(i) * 37, box.w - 20, 34};
         if (static_cast<int>(i) == menuSel_) fillRect(r, {54, 54, 74, 255});
         text_->draw(items[i], r.x + 10, r.y + 6, 18, FontStyle::Regular, kText);
     }
@@ -1564,6 +1592,7 @@ void App::render() {
             drawHints("A \xC3\x96" "ffnen  X Bilder  Y Aktionen  B Zur\xC3\xBC" "ck  R2 Suche  START Men\xC3\xBC");
         if (actions_) drawActions();
         if (keyboard_) drawKeyboard();
+        if (compose_) drawCompose();
         if (menuOpen_) drawMenu();
         if (infoOpen_) drawInfo();
     }

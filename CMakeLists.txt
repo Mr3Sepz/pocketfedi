@@ -29,6 +29,7 @@ add_executable(pocketfedi
   src/Sources.cpp
   src/Text.cpp
   src/Views.cpp
+  src/Compose.cpp
   src/Video.cpp
   src/VideoView.cpp
   src/stb_write_impl.c

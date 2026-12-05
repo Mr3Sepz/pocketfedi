@@ -1,0 +1,164 @@
+[
+ {
+  "id": "n1",
+  "type": "mention",
+  "created_at": "2026-12-05T22:48:54.000Z",
+  "account": {
+   "id": "101",
+   "username": "ben",
+   "acct": "ben@chaos.social",
+   "display_name": "Ben",
+   "avatar": "demo://img/avatar1.png",
+   "avatar_static": "demo://img/avatar1.png",
+   "url": "https://demo.social/@ben"
+  },
+  "status": {
+   "id": "2101",
+   "created_at": "2026-12-05T22:48:54.000Z",
+   "url": "https://demo.social/@ben/2101",
+   "uri": "https://demo.social/users/ben/statuses/2101",
+   "account": {
+    "id": "101",
+    "username": "ben",
+    "acct": "ben@chaos.social",
+    "display_name": "Ben",
+    "avatar": "demo://img/avatar1.png",
+    "avatar_static": "demo://img/avatar1.png",
+    "url": "https://demo.social/@ben"
+   },
+   "content": "<p><span class=\"h-card\"><a href=\"https://demo.social/@anna\" class=\"u-url mention\">@<span>anna</span></a></span> Kommst du heute zum Retro-Treffen? 🎮</p>",
+   "spoiler_text": "",
+   "sensitive": false,
+   "media_attachments": [],
+   "mentions": [
+    {
+     "id": "100",
+     "acct": "anna"
+    }
+   ],
+   "tags": [],
+   "emojis": [],
+   "card": null,
+   "reblog": null,
+   "in_reply_to_id": null,
+   "in_reply_to_account_id": null,
+   "replies_count": 0,
+   "reblogs_count": 0,
+   "favourites_count": 0
+  }
+ },
+ {
+  "id": "n2",
+  "type": "favourite",
+  "created_at": "2026-12-05T22:45:54.000Z",
+  "account": {
+   "id": "102",
+   "username": "cleo",
+   "acct": "cleo@mastodon.art",
+   "display_name": "Cleo ✨",
+   "avatar": "demo://img/avatar2.png",
+   "avatar_static": "demo://img/avatar2.png",
+   "url": "https://demo.social/@cleo"
+  },
+  "status": {
+   "id": "1001",
+   "created_at": "2026-12-05T22:46:54.000Z",
+   "url": "https://demo.social/@anna/1001",
+   "uri": "https://demo.social/users/anna/statuses/1001",
+   "account": {
+    "id": "100",
+    "username": "anna",
+    "acct": "anna",
+    "display_name": "Anna Beispiel 🌻",
+    "avatar": "demo://img/avatar0.png",
+    "avatar_static": "demo://img/avatar0.png",
+    "url": "https://demo.social/@anna"
+   },
+   "content": "<p>Guten Morgen, Fediverse! ☕ Heute endlich den <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\" rel=\"tag\">#<span>handheld</span></a> eingerichtet.</p><p>Mehr dazu: <a href=\"https://example.org/blog/rg35xx-sp-erfahrungen\" rel=\"nofollow noopener\" target=\"_blank\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">example.org/blog/rg35xx-sp-erf</span><span class=\"invisible\">ahrungen</span></a></p>",
+   "spoiler_text": "",
+   "sensitive": false,
+   "media_attachments": [],
+   "mentions": [],
+   "tags": [],
+   "emojis": [],
+   "card": {
+    "url": "https://example.org/blog/rg35xx-sp-erfahrungen",
+    "title": "Erfahrungen mit dem RG35XX SP",
+    "description": "Ein Klapp-Handheld im Game-Boy-SP-Stil mit H700-Chip: was taugt er im Alltag?",
+    "image": "demo://img/card.jpg"
+   },
+   "reblog": null,
+   "in_reply_to_id": null,
+   "in_reply_to_account_id": null,
+   "replies_count": 4,
+   "reblogs_count": 2,
+   "favourites_count": 17
+  }
+ },
+ {
+  "id": "n3",
+  "type": "reblog",
+  "created_at": "2026-12-05T22:43:54.000Z",
+  "account": {
+   "id": "103",
+   "username": "retrodev",
+   "acct": "retrodev@fosstodon.org",
+   "display_name": "Retro Dev",
+   "avatar": "demo://img/avatar3.png",
+   "avatar_static": "demo://img/avatar3.png",
+   "url": "https://demo.social/@retrodev"
+  },
+  "status": {
+   "id": "1001",
+   "created_at": "2026-12-05T22:46:54.000Z",
+   "url": "https://demo.social/@anna/1001",
+   "uri": "https://demo.social/users/anna/statuses/1001",
+   "account": {
+    "id": "100",
+    "username": "anna",
+    "acct": "anna",
+    "display_name": "Anna Beispiel 🌻",
+    "avatar": "demo://img/avatar0.png",
+    "avatar_static": "demo://img/avatar0.png",
+    "url": "https://demo.social/@anna"
+   },
+   "content": "<p>Guten Morgen, Fediverse! ☕ Heute endlich den <a href=\"https://demo.social/tags/handheld\" class=\"mention hashtag\" rel=\"tag\">#<span>handheld</span></a> eingerichtet.</p><p>Mehr dazu: <a href=\"https://example.org/blog/rg35xx-sp-erfahrungen\" rel=\"nofollow noopener\" target=\"_blank\"><span class=\"invisible\">https://</span><span class=\"ellipsis\">example.org/blog/rg35xx-sp-erf</span><span class=\"invisible\">ahrungen</span></a></p>",
+   "spoiler_text": "",
+   "sensitive": false,
+   "media_attachments": [],
+   "mentions": [],
+   "tags": [],
+   "emojis": [],
+   "card": {
+    "url": "https://example.org/blog/rg35xx-sp-erfahrungen",
+    "title": "Erfahrungen mit dem RG35XX SP",
+    "description": "Ein Klapp-Handheld im Game-Boy-SP-Stil mit H700-Chip: was taugt er im Alltag?",
+    "image": "demo://img/card.jpg"
+   },
+   "reblog": null,
+   "in_reply_to_id": null,
+   "in_reply_to_account_id": null,
+   "replies_count": 4,
+   "reblogs_count": 2,
+   "favourites_count": 17
+  }
+ },
+ {
+  "id": "n4",
+  "type": "follow",
+  "created_at": "2026-12-05T22:19:54.000Z",
+  "account": {
+   "id": "103",
+   "username": "retrodev",
+   "acct": "retrodev@fosstodon.org",
+   "display_name": "Retro Dev",
+   "avatar": "demo://img/avatar3.png",
+   "avatar_static": "demo://img/avatar3.png",
+   "url": "https://demo.social/@retrodev",
+   "note": "<p>Retro-Entwickler</p>",
+   "followers_count": 900,
+   "following_count": 50,
+   "statuses_count": 1200
+  }
+ }
+]

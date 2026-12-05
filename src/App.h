@@ -57,7 +57,7 @@ struct Pager {
     uint32_t lastMs = 0;
 };
 
-enum class ViewKind { Thread, Profile, Tag, Community, Search };
+enum class ViewKind { Thread, Profile, Tag, Community, Search, Follows, Notifications };
 
 // A pushed screen above the feed.
 struct ListView {
@@ -82,6 +82,24 @@ struct ActionMenu {
     std::vector<ActionItem> items;
     int sel = 0;
     std::string title;
+};
+
+// Writing a post or reply (own keyboard with cursor, newline, counter).
+struct ComposeView {
+    int source = -1;
+    Compose req;
+    ComposeCaps caps;
+    std::string header;      // "Antwort an …" / "Neuer Beitrag …"
+    std::string text, title;
+    size_t cursor = 0;       // byte offset in the edited field
+    bool editingTitle = false;
+    bool needsTitle = false; // Lemmy: new post
+    int row = 1, col = 0;
+    bool shift = false;
+    int visibility = 0;      // index into kVisibilities (Mastodon/Pixelfed)
+    bool confirm = false;    // "Wirklich senden?"
+    bool sending = false;
+    std::string draftKey;
 };
 
 // On-screen keyboard for search.
@@ -130,6 +148,16 @@ private:
     void openCommunity(int source, const std::string& name);
     void openSearch(const std::string& query);
     void openKeyboard();
+    void openCompose(int source, const PostPtr& replyTo, const PostPtr& community, const std::string& prefill);
+    void openNewPostPicker();
+    void openOwnProfile();
+    void openNotifications();
+    void openFollows(int source, const std::string& ref, bool followers, const std::string& title);
+    void runFollow(const PostPtr& account, bool on);
+    void updateCompose();
+    void drawCompose();
+    void sendCompose();
+    void insertCreated(const PostPtr& created, const PostPtr& replyTo, const PostPtr& community, int source);
     void loadView(ListView* v, bool more);
     void rebuildView(ListView* v);
     bool viewAlive(const ListView* v) const;
@@ -252,6 +280,8 @@ private:
     std::vector<std::unique_ptr<ListView>> views_; // stack of screens above the feed
     std::unique_ptr<ActionMenu> actions_;
     std::unique_ptr<Keyboard> keyboard_;
+    std::unique_ptr<ComposeView> compose_;
+    std::unordered_map<std::string, std::string> drafts_; // unsent texts per target
     std::string lastQuery_;
     std::unique_ptr<Viewer> viewer_;
     bool menuOpen_ = false;

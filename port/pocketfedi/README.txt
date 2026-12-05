@@ -29,6 +29,10 @@ Tasten (Bildbetrachter)
   SELECT           Alt-Text (Bildbeschreibung) ein/aus
   B                zurück
 
+Schreiben (Y -> Antworten, START -> Neuer Beitrag)
+  A Taste, B löschen, L1/R1 Cursor, X Leerzeichen, Y Großbuchstabe,
+  R2 Sichtbarkeit, START senden (mit Bestätigung), SELECT abbrechen
+
 Tasten (Video)
   A                Pause / weiter
   links / rechts   5 Sekunden zurück / vor

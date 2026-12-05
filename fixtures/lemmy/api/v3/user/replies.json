@@ -1,0 +1,35 @@
+{
+ "replies": [
+  {
+   "comment": {
+    "id": 101,
+    "content": "Das Update kommt **immer** dann, wenn man es nicht braucht.",
+    "path": "0.101",
+    "published": "2026-12-05T22:46:54.000Z",
+    "deleted": false,
+    "removed": false,
+    "ap_id": "https://lemmy.demo/comment/101"
+   },
+   "creator": {
+    "id": 2,
+    "name": "handheld_hans",
+    "display_name": null,
+    "actor_id": "https://feddit.de/u/handheld_hans",
+    "avatar": "demo://img/avatar2.png",
+    "local": true
+   },
+   "counts": {
+    "score": 120,
+    "child_count": 2
+   },
+   "post": {
+    "id": 7,
+    "name": "Jedes. Einzelne. Mal."
+   },
+   "comment_reply": {
+    "id": 900,
+    "read": false
+   }
+  }
+ ]
+}

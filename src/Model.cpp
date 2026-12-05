@@ -32,7 +32,11 @@ std::string RichText::plain() const {
     return out;
 }
 
-std::string Post::key() const { return std::string(platformName(platform)) + ":" + id; }
+std::string Post::key() const {
+    std::string k = std::string(platformName(platform)) + ":" + id;
+    if (!notifId.empty()) k += "#n" + notifId;
+    return k;
+}
 
 namespace {
 // Howard Hinnant's days_from_civil: no timegm() needed (not portable).

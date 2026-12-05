@@ -63,7 +63,7 @@ down*3,wait:20,shot:04_comments,b,wait:10,x,idle,wait:30,shot:05_viewer,b,find:S
 find:Lange Meme,idle,wait:30,shot:07_comic,x,idle,wait:40,shot:08_comic_viewer,hold-down:60,wait:10,shot:09_pan,\
 a,wait:10,shot:10_fit,b,find:Handheld-Projekt,a,idle,wait:30,shot:11_bsky_thread,b,find:Testger,idle,wait:30,\
 shot:12_quote,find:Webp,idle,wait:30,shot:13_webp,find:Spoiler,idle,wait:30,shot:14_cw,find:日本語,\
-idle,wait:20,shot:15_unicode,l2,idle,wait:20,shot:16_filter,l2*6,wait:5,start,wait:10,shot:17_menu,down*5,a,wait:10,\
+idle,wait:20,shot:15_unicode,l2,idle,wait:20,shot:16_filter,l2*6,wait:5,start,wait:10,shot:17_menu,down*8,a,wait:10,\
 shot:18_status,b,wait:5,find:Guten Morgen,y,wait:10,shot:19_actions,a,idle,wait:20,shot:20_liked,\
 y,act:Anna,idle,wait:40,shot:21_profile,b,y,act:# handheld,idle,wait:40,shot:22_hashtag,b,\
 r2,wait:10,type:handheld,wait:5,shot:23_keyboard,start,idle,wait:40,shot:24_search,b,\
@@ -73,14 +73,27 @@ find:Kurzes Testvideo,idle,wait:20,shot:28_video_feed,x,wait:150,shot:29_video_p
 a,wait:20,shot:31_video_pause,up,wait:5,shot:32_video_volume,b,find:Endlosschleife,x,wait:120,shot:33_gifv,b,\
 find:HLS-Video,x,wait:200,shot:34_bsky_hls,b,find:Video ohne,x,wait:150,shot:35_lemmy_video,b,\
 find:Flaggen,idle,wait:20,shot:36_emoji,l2*3,idle,wait:20,shot:37_account_filter,l2*4,wait:5,\
-start,down*5,a,wait:10,shot:38_status_accounts,b,wait:5"
+start,down*8,a,wait:10,shot:38_status_accounts,b,\
+find:Guten Morgen,a,idle,wait:20,y,wait:5,shot:39_reply_action,act:Antworten,type:Danke! #handheld,wait:5,\
+shot:40_compose,start,wait:5,shot:41_confirm,a,idle,wait:20,shot:42_reply_in_thread,b,\
+start,down*2,a,idle,wait:30,shot:43_notifications,b,start,down*3,a,wait:5,shot:44_post_picker,\
+act:Mastodon  mastodon,type:Hallo vom RG35XX SP 🎮,start,a,idle,wait:20,shot:45_new_post,\
+start,down*4,a,wait:5,act:Mastodon  mastodon,idle,wait:30,shot:46_my_profile,a,wait:5,shot:47_profile_actions,\
+act:Follower,idle,wait:30,shot:48_followers,b,b,find:Montag,y,act:Ben,idle,wait:30,a,wait:5,shot:49_follow_action,\
+act:Entfolgen,idle,wait:10,shot:50_unfollowed,b,find:Jedes,y,act:!memes,idle,wait:30,a,act:Abonnieren,idle,wait:10,\
+a,act:Neuer Beitrag,type:Mein Meme-Titel,start,type:Hier ist der Text.,wait:5,shot:51_lemmy_compose,start,a,idle,\
+wait:20,shot:52_lemmy_new_post,b,wait:5"
 
-# Read-only walk with real accounts: feed, a thread, a profile, a hashtag
-# from the first post that has one, a search. No likes or boosts.
+# Read-only walk with real accounts: feed, a thread, a profile, a search,
+# a hashtag, notifications, own profile and who it follows. Nothing is
+# liked, boosted, followed or posted (writing is tested by hand).
 LIVE_SCRIPT="idle,wait:120,idle,shot:01_live,down,idle,wait:60,shot:02_live,a,idle,wait:90,shot:03_thread,b,\
 y,wait:10,shot:04_actions,act:👤,idle,wait:90,shot:05_profile,down*2,idle,wait:40,shot:06_profile_posts,b,\
 r2,type:fediverse,start,idle,wait:120,shot:07_search,down*4,wait:20,shot:08_search_more,b,\
-r2,type:#retrogaming,start,idle,wait:120,shot:09_hashtag,b,start,down*5,a,wait:10,shot:10_status,b"
+r2,type:#retrogaming,start,idle,wait:120,shot:09_hashtag,b,\
+start,down*2,a,idle,wait:120,shot:10_notifications,down*3,idle,wait:40,shot:11_notifications_more,b,\
+start,down*4,a,wait:5,act:Mastodon,idle,wait:90,shot:12_my_profile,a,wait:5,shot:13_profile_actions,\
+act:Folgt,idle,wait:90,shot:14_following,b,b,start,down*8,a,wait:10,shot:15_status,b"
 
 run_remote() { # name, args...
   name=$1

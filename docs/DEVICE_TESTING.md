@@ -28,12 +28,12 @@ sh scripts/device.sh <ip> all 2>&1 | tee device-run.txt
 | `probe` | Firmware, Ordner, SDL, Speicher, **Uhrzeit (UTC)**, Netzwerk |
 | `selftest` | `pocketfedi --test`: Text-Parser, JSON-Umwandlung, Bild-Decoder inkl. WebP und GIF |
 | `net` | HTTPS mit dem eingebauten TLS-Stack zu mastodon.social, Bluesky und lemmy.world (ohne Login) |
-| `demo` | geskripteter Durchlauf durch die Demo-Daten, 35 Screenshots (ab 19: Aktionen, Like, Profil, Hashtag, Tastatur, Suche, Lemmy-Vote, Community, Lemmy-Profil; ab 28: Video-Vorschau, Wiedergabe, Spulen, Pause, Lautstärke, GIF-Video, Bluesky-HLS, Lemmy-Video; 36-38: Emoji-Kombinationen, Filter auf ein einzelnes Konto, Statusseite mit zwei Mastodon-Konten) |
+| `demo` | geskripteter Durchlauf durch die Demo-Daten, 35 Screenshots (ab 19: Aktionen, Like, Profil, Hashtag, Tastatur, Suche, Lemmy-Vote, Community, Lemmy-Profil; ab 28: Video-Vorschau, Wiedergabe, Spulen, Pause, Lautstärke, GIF-Video, Bluesky-HLS, Lemmy-Video; 36-38: Emoji-Kombinationen, Filter auf ein einzelnes Konto, Statusseite mit zwei Mastodon-Konten; 39-52: Antworten, Schreiben, Bestätigung, Benachrichtigungen, neuer Beitrag, eigenes Profil, Follower, Entfolgen, Lemmy-Abo und neuer Lemmy-Beitrag – alles nur mit Demo-Daten) |
 
 Weitere Befehle:
 
 ```sh
-sh scripts/device.sh <ip> live    # mit der config.ini auf dem Gerät (echte Konten), 10 Screenshots, nur lesend
+sh scripts/device.sh <ip> live    # mit der config.ini auf dem Gerät (echte Konten), 15 Screenshots, nur lesend
 sh scripts/device.sh <ip> log     # log.txt vom letzten Start aus dem Ports-Menü
 ```
 
@@ -49,7 +49,7 @@ Hintergrund weiter und liest die Tasten mit. Hängt es danach, hilft
 `ssh root@<ip> touch /tmp/safe_quit`.
 
 `live` liest nur: Feed, Thread, Profil, Suche nach „fediverse“, Hashtag
-#retrogaming, Statusseite. Es liked, teilt und votet **nichts**. Das echte Liken
+#retrogaming, Benachrichtigungen, eigenes Profil, „Folgt“-Liste, Statusseite. Es liked, teilt und votet **nichts**. Das echte Liken
 prüfst du von Hand (siehe unten), damit kein Skript in deinem Namen handelt.
 
 ## Was ein Mensch prüfen sollte
@@ -82,6 +82,12 @@ Controller-Mapping, deshalb ersetzt der geskriptete Lauf diesen Test nicht.
    oben „▲ N neu“, wenn inzwischen Neues kam. Einmal auch mit SELECT+START beenden.
 9. Bild-Cache: beim zweiten Start sollten Bilder sofort da sein (in log.txt steht beim
    Start „Bild-Cache: N Dateien, X MB“).
+11. Schreiben (nur von Hand, mit echten Konten): einen eigenen Testbeitrag posten
+    (START → Neuer Beitrag), auf ihn antworten (Y → Antworten), ihn danach im Browser
+    löschen. Jeweils vor dem Senden erscheint „Wirklich senden?“. Lemmy: in einer
+    Test-Community oder als Kommentar. Mastodon-Token braucht `write:statuses`,
+    Folgen braucht `write:follows`.
+12. Folgen: auf einem Profil A → „Folgen“/„Entfolgen“ einmal hin und zurück.
 10. Optional mehrere Konten: zweiten Abschnitt z. B. `[mastodon 2]` mit `name = …`
     eintragen; L2 zeigt dann „Mastodon: <name>“.
 

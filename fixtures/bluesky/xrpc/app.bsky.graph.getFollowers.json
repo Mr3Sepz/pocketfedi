@@ -1,0 +1,18 @@
+{
+ "followers": [
+  {
+   "did": "did:plc:demo6",
+   "handle": "tom.example.com",
+   "displayName": "Tom",
+   "avatar": "demo://img/avatar6.png",
+   "description": "Testet alles"
+  },
+  {
+   "did": "did:plc:demo7",
+   "handle": "nachrichten.bsky.social",
+   "displayName": "Nachrichten-Bot",
+   "avatar": "demo://img/avatar7.png",
+   "description": "Bot"
+  }
+ ]
+}

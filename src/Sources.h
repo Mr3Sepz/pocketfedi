@@ -31,6 +31,22 @@ struct PageCursor {
 
 enum class Action { Like, Boost, Upvote, Downvote };
 
+// A new post or a reply.
+struct Compose {
+    std::string text;
+    std::string title;      // Lemmy: post title (new post in a community)
+    PostPtr replyTo;        // reply target (post or Lemmy comment)
+    PostPtr community;      // Lemmy: new post in this community (numericId)
+    std::string visibility = "public"; // Mastodon/Pixelfed: public, unlisted, private
+    std::string idempotency; // Mastodon: protects against double posting
+};
+
+struct ComposeCaps {
+    bool post = false;      // new top-level posts
+    bool reply = false;
+    int maxChars = 500;
+};
+
 class Source {
 public:
     virtual ~Source() = default;
@@ -66,6 +82,34 @@ public:
     // in `p` (a copy, applied by the caller). Returns an error text or "".
     virtual std::string act(Post& p, Action a, bool on) = 0;
     virtual bool canAct() const = 0; // logged in with write access
+
+    // --- Stage 5: writing and social graph (all on the API thread)
+    virtual ComposeCaps composeCaps() const { return {}; }
+    // Sends the post; `created` is the new post (built locally if the
+    // server's answer can't be parsed). Returns an error text or "".
+    virtual std::string publish(const Compose& c, PostPtr& created) {
+        return "nicht unterst\xC3\xBCtzt";
+    }
+    // Own profile reference (for profile()); "" + error if not logged in.
+    virtual std::string selfRef(std::string& error) {
+        error = "nicht angemeldet";
+        return "";
+    }
+    // Accounts the profile follows (followers=false) or its followers.
+    virtual FetchResult follows(const std::string& ref, bool followers, PageCursor& c) {
+        FetchResult r;
+        r.error = "nicht unterst\xC3\xBCtzt";
+        r.end = true;
+        return r;
+    }
+    // Follow/unfollow an account, subscribe to a Lemmy community.
+    virtual std::string follow(Post& account, bool on) { return "nicht unterst\xC3\xBCtzt"; }
+    virtual bool supportsFollowLists() const { return false; }
+    virtual FetchResult notifications(PageCursor& c) {
+        FetchResult r;
+        r.end = true;
+        return r;
+    }
 };
 
 // Creates all sources enabled and configured in config.ini.

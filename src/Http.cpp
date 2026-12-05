@@ -40,11 +40,15 @@ size_t onData(char* ptr, size_t size, size_t n, void* user) {
 
 size_t onHeader(char* ptr, size_t size, size_t n, void* user) {
     size_t len = size * n;
+    HttpResponse* r = static_cast<HttpResponse*>(user);
     if (len > 5 && strncasecmp(ptr, "date:", 5) == 0) {
         std::string v(ptr + 5, len - 5);
         while (!v.empty() && (v.back() == '\r' || v.back() == '\n')) v.pop_back();
         time_t t = curl_getdate(v.c_str(), nullptr);
-        if (t > 0) *static_cast<std::time_t*>(user) = t;
+        if (t > 0) r->serverDate = t;
+    } else if (len > 5 && strncasecmp(ptr, "link:", 5) == 0) {
+        r->link.assign(ptr + 5, len - 5);
+        while (!r->link.empty() && (r->link.back() == '\r' || r->link.back() == '\n')) r->link.pop_back();
     }
     return len;
 }
@@ -153,7 +157,7 @@ HttpResponse perform(const HttpRequest& req) {
     curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, onData);
     curl_easy_setopt(c, CURLOPT_WRITEDATA, &sink);
     curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, onHeader);
-    curl_easy_setopt(c, CURLOPT_HEADERDATA, &r.serverDate);
+    curl_easy_setopt(c, CURLOPT_HEADERDATA, &r);
     curl_easy_setopt(c, CURLOPT_ACCEPT_ENCODING, ""); // whatever this curl supports
     if (!g_ca.empty()) curl_easy_setopt(c, CURLOPT_CAINFO, g_ca.c_str());
     if (hdrs) curl_easy_setopt(c, CURLOPT_HTTPHEADER, hdrs);

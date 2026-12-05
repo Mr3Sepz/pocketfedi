@@ -113,8 +113,20 @@ struct Post {
     int myVote = 0;              // Lemmy: -1, 0, 1
     std::string likeRef, boostRef; // Bluesky: record URIs needed to undo
 
+    // Notifications: "♥ X hat favorisiert" etc.; notifId keeps keys unique
+    std::string notifLine;
+    std::string notifId;
+
+    // Bluesky replies need the thread root
+    std::string rootUri, rootCid;
+
     // ItemKind::Account / Tag / Community
     std::string bannerUrl;
+    bool iFollow = false;       // I follow this account / subscribed to the community
+    bool followedBy = false;    // the account follows me
+    bool isSelf = false;        // own profile
+    std::string followRef;      // Bluesky follow record URI; Mastodon: "requested"
+    std::string numericId;      // Lemmy community id (subscribe, new posts)
     int followers = 0, following = 0, postsCount = 0;
     std::string tagName;         // Tag: without '#'; Community: name@host
 

@@ -71,7 +71,8 @@ void App::rebuildView(ListView* v) {
         }
         v->list.items.push_back(p);
         // The profile/community header of its own view is shown large.
-        bool own = !v->grouped && p->kind != ItemKind::Post && v->list.items.size() == 1;
+        bool own = (v->kind == ViewKind::Profile || v->kind == ViewKind::Community) && p->kind != ItemKind::Post &&
+                   v->list.items.size() == 1;
         v->list.modes.push_back(own ? CardMode::Detail : CardMode::Feed);
     }
     v->list.sel = 0;
@@ -232,16 +233,20 @@ void App::activate(const PostPtr& p) {
     case ItemKind::Account: {
         // Already the header of this profile? Nothing to open.
         if (!views_.empty() && views_.back()->kind == ViewKind::Profile && !views_.back()->list.items.empty() &&
-            views_.back()->list.items[0] == p)
+            views_.back()->list.items[0] == p) {
+            openActions(p); // follow, lists
             return;
+        }
         openProfile(sourceFor(*p), p->author.id, p->author.displayName);
         break;
     }
     case ItemKind::Tag: openTag(p->tagName); break;
     case ItemKind::Community:
         if (!views_.empty() && views_.back()->kind == ViewKind::Community && !views_.back()->list.items.empty() &&
-            views_.back()->list.items[0] == p)
+            views_.back()->list.items[0] == p) {
+            openActions(p);
             return;
+        }
         openCommunity(sourceFor(*p), p->tagName);
         break;
     default: break;
@@ -341,6 +346,12 @@ void App::openActions(const PostPtr& p) {
                 [this, p] { runAction(p, Action::Downvote, p->myVote >= 0); }, canAct);
             break;
         }
+        if (si >= 0 && sources_[si].src->composeCaps().reply) {
+            std::string prefill;
+            if ((p->platform == Platform::Mastodon || p->platform == Platform::Pixelfed) && !p->author.handle.empty())
+                prefill = p->author.handle + " ";
+            add("\xE2\x86\xA9 Antworten", [this, p, si, prefill] { openCompose(si, p, nullptr, prefill); });
+        }
         bool inOwnThread = !views_.empty() && views_.back()->kind == ViewKind::Thread && views_.back()->post == p;
         if (!inOwnThread)
             add("\xF0\x9F\x92\xAC Thread \xC3\xB6" "ffnen", [this, p] { openThread(p); });
@@ -390,7 +401,29 @@ void App::openActions(const PostPtr& p) {
         }
     } else if (p->kind == ItemKind::Account) {
         m->title = p->author.displayName;
-        add("\xF0\x9F\x91\xA4 Profil \xC3\xB6" "ffnen", [this, p] { activate(p); });
+        bool isHeader = !views_.empty() && views_.back()->kind == ViewKind::Profile && !views_.back()->list.items.empty() &&
+                        views_.back()->list.items[0] == p;
+        if (!isHeader) add("\xF0\x9F\x91\xA4 Profil \xC3\xB6" "ffnen", [this, p] { activate(p); });
+        Source* src = si >= 0 ? sources_[si].src.get() : nullptr;
+        if (src && !p->isSelf && p->platform != Platform::Lemmy) {
+            if (p->followRef == "requested")
+                add("\xE2\x9E\x96 Anfrage zur\xC3\xBC" "ckziehen", [this, p] { runFollow(p, false); }, canAct);
+            else if (p->iFollow)
+                add("\xE2\x9E\x96 Entfolgen", [this, p] { runFollow(p, false); }, canAct);
+            else
+                add("\xE2\x9E\x95 Folgen", [this, p] { runFollow(p, true); }, canAct);
+        }
+        if (src && src->supportsFollowLists()) {
+            std::string ref = p->author.id, name = p->author.displayName;
+            add("\xF0\x9F\x91\xA5 Folgt (" + std::to_string(p->following) + ")",
+                [this, si, ref, name] { openFollows(si, ref, false, name); });
+            add("\xF0\x9F\x91\xA5 Follower (" + std::to_string(p->followers) + ")",
+                [this, si, ref, name] { openFollows(si, ref, true, name); });
+        }
+        if (src && src->composeCaps().post && !p->isSelf && p->platform != Platform::Lemmy) {
+            std::string prefill = p->author.handle + " ";
+            add("\xE2\x9C\x8F Erw\xC3\xA4hnen", [this, si, prefill] { openCompose(si, nullptr, nullptr, prefill); });
+        }
         PostPtr copy = p;
         auto scanBio = [&]() {
             for (const Block& b : copy->body.blocks)
@@ -403,7 +436,14 @@ void App::openActions(const PostPtr& p) {
         scanBio();
     } else if (p->kind == ItemKind::Tag || p->kind == ItemKind::Community) {
         m->title = p->kind == ItemKind::Tag ? "#" + p->tagName : "!" + p->tagName;
-        add("\xC3\x96" "ffnen", [this, p] { activate(p); });
+        bool isHeader = !views_.empty() && !views_.back()->list.items.empty() && views_.back()->list.items[0] == p;
+        if (!isHeader) add("\xC3\x96" "ffnen", [this, p] { activate(p); });
+        if (p->kind == ItemKind::Community && si >= 0) {
+            add(p->iFollow ? "\xE2\x9E\x96 Abo beenden" : "\xE2\x9E\x95 Abonnieren",
+                [this, p] { runFollow(p, !p->iFollow); }, canAct);
+            if (sources_[si].src->composeCaps().post)
+                add("\xE2\x9C\x8F Neuer Beitrag in !" + p->tagName, [this, p, si] { openCompose(si, nullptr, p, ""); });
+        }
     } else {
         return;
     }
@@ -444,7 +484,8 @@ void App::drawActions() {
         SDL_Rect r{box.x + 8, box.y + 42 + i * rowH, box.w - 16, rowH - 2};
         if (idx == m.sel) fillRect(r, {54, 54, 74, 255});
         const ActionItem& it = m.items[idx];
-        text_->drawClipped(it.label + (it.enabled ? "" : "  (Login n\xC3\xB6tig)"), r.x + 10, r.y + 5, r.w - 20, 17,
+        bool explained = it.label.find('(') != std::string::npos;
+        text_->drawClipped(it.label + (it.enabled || explained ? "" : "  (Login n\xC3\xB6tig)"), r.x + 10, r.y + 5, r.w - 20, 17,
                            FontStyle::Regular, it.enabled ? kText : kFaint);
     }
     if (n > visible) {
@@ -671,6 +712,10 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
     }
 
     // Account / Community
+    if (!p.notifLine.empty()) {
+        if (draw) text_->drawClipped(p.notifLine, ix, cy, iw, small + 1, FontStyle::Bold, kAccent);
+        cy += text_->lineHeight(small + 1) + 4;
+    }
     if (big && !p.bannerUrl.empty()) {
         int bh = 110;
         if (draw) drawImage(images_->get(p.bannerUrl, ImageClass::Preview), {x + stripe, y, w - stripe, bh}, true, false);
@@ -710,6 +755,18 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
     } else {
         counts = fmtCount(p.postsCount) + " Beitr\xC3\xA4ge  \xC2\xB7  folgt " + fmtCount(p.following) + "  \xC2\xB7  " +
                  fmtCount(p.followers) + " Follower";
+    }
+    // Relationship badges
+    std::string rel;
+    if (p.isSelf) rel = "Das bist du";
+    else if (p.kind == ItemKind::Community && p.iFollow) rel = "\xE2\x9C\x93 abonniert";
+    else if (p.followRef == "requested") rel = "Anfrage gesendet";
+    else if (p.iFollow && p.followedBy) rel = "\xE2\x9C\x93 ihr folgt euch";
+    else if (p.iFollow) rel = "\xE2\x9C\x93 du folgst";
+    else if (p.followedBy) rel = "folgt dir";
+    if (!rel.empty()) {
+        if (draw) text_->draw(rel, ix, cy, small, FontStyle::Bold, kAccent);
+        cy += smallLh + 2;
     }
     if (draw) {
         text_->drawClipped(counts, ix, cy, iw * 0.8f, small, FontStyle::Regular, kDim);

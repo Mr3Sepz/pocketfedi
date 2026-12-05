@@ -1,0 +1,33 @@
+{
+ "notifications": [
+  {
+   "uri": "at://did:plc:demo6/app.bsky.feed.like/l1",
+   "cid": "c1",
+   "author": {
+    "did": "did:plc:demo6",
+    "handle": "tom.example.com",
+    "displayName": "Tom",
+    "avatar": "demo://img/avatar6.png"
+   },
+   "reason": "like",
+   "reasonSubject": "at://did:plc:demo5/app.bsky.feed.post/3k1",
+   "record": {},
+   "indexedAt": "2026-12-05T22:47:54.000Z",
+   "isRead": false
+  },
+  {
+   "uri": "at://did:plc:demo6/app.bsky.graph.follow/f1",
+   "cid": "c2",
+   "author": {
+    "did": "did:plc:demo7",
+    "handle": "nachrichten.bsky.social",
+    "displayName": "Nachrichten-Bot",
+    "avatar": "demo://img/avatar7.png"
+   },
+   "reason": "follow",
+   "record": {},
+   "indexedAt": "2026-12-05T22:37:54.000Z",
+   "isRead": true
+  }
+ ]
+}

@@ -5,8 +5,9 @@ Anbernic RG35XX SP mit muOS). **Mastodon, Pixelfed, Bluesky und Lemmy** erschein
 in einem gemeinsamen, nach Zeit sortierten Feed. Der Schwerpunkt liegt auf dem
 Lesen und Ansehen, besonders von Bildern und Memes.
 
-Stand: **Stufe 4**. Lesen, Threads, Bilder, Videos, Liken/Teilen/Voten, Profile,
-Hashtags, Communities und Suche funktionieren. Antworten gibt es noch nicht.
+Stand: **Stufe 5**. Lesen, Threads, Bilder, Videos, Liken/Teilen/Voten, Profile,
+Hashtags, Communities, Suche, Antworten, eigene Beiträge, Folgen und
+Benachrichtigungen.
 
 ## Was es kann
 
@@ -38,6 +39,15 @@ Hashtags, Communities und Suche funktionieren. Antworten gibt es noch nicht.
   **Lemmy-Communities** mit Beschreibung und Beiträgen.
 - **Suche (R2)** über die Bildschirmtastatur auf allen Konten: Profile, Hashtags,
   Communities und Beiträge. `#tag` öffnet direkt den Hashtag, `!name@instanz` die Community.
+- **Schreiben:** Antworten (Y → Antworten) auf allen Plattformen, neue Beiträge
+  (START → Neuer Beitrag) bei Mastodon und Bluesky, bei Lemmy in einer Community
+  (Community öffnen, A → Neuer Beitrag). Eigene Tastatur mit Cursor (L1/R1),
+  Zeilenumbruch und Zeichenzähler; vor dem Senden immer „Wirklich senden?“.
+  Bluesky-Links, #Tags und @Erwähnungen werden als Facets mitgeschickt.
+- **Folgen:** auf einem Profil A → Folgen/Entfolgen, „Folgt“- und „Follower“-Listen
+  (Mastodon, Pixelfed, Bluesky); Lemmy-Communities abonnieren.
+- **Mein Profil** und **Benachrichtigungen** (Erwähnungen, Antworten, Likes, Boosts,
+  neue Follower) im Menü (START).
 - **Mehrere Konten pro Plattform** (`[mastodon 2]`, `[bluesky arbeit]` …, optional
   `name = …`); der Filter (L2) schaltet auch zwischen einzelnen Konten um.
 - **Letzte Position:** beim Start springt der Feed an die zuletzt gelesene Stelle,
@@ -61,8 +71,8 @@ Hashtags, Communities und Suche funktionieren. Antworten gibt es noch nicht.
 2. Beim ersten Start entsteht `config.ini` mit `demo = true`.
 3. Trag in `config.ini` die Zugangsdaten ein und setze `demo = false`:
    - **Mastodon:** Einstellungen → Entwicklung → Neue Anwendung → „Dein Zugriffstoken“.
-     Berechtigungen: `read`, zum Liken zusätzlich `write:favourites`, zum Boosten
-     `write:statuses`
+     Berechtigungen: `read`, zum Liken `write:favourites`, zum Boosten, Antworten und
+     Posten `write:statuses`, zum Folgen `write:follows`
    - **Pixelfed:** Einstellungen → Anwendungen → Persönliches Zugriffs-Token
    - **Bluesky:** Handle und ein **App-Passwort** (Einstellungen → Datenschutz und
      Sicherheit), nicht das normale Passwort
@@ -95,6 +105,16 @@ Die Datei enthält Zugangsdaten. Gib sie nicht weiter und lade sie nicht ins Rep
 | L1 / R1 | vorheriges / nächstes Medium |
 | SELECT | Alt-Text |
 | B | zurück |
+
+| Schreiben | |
+|---|---|
+| Steuerkreuz + A | Taste wählen und tippen (⏎ = neue Zeile) |
+| B | Zeichen vor dem Cursor löschen |
+| L1 / R1 | Cursor nach links / rechts |
+| X / Y | Leerzeichen / Großbuchstabe |
+| R2 | Sichtbarkeit (Mastodon: öffentlich, nicht gelistet, nur Follower) |
+| START | senden (danach Bestätigung mit A) |
+| SELECT | abbrechen, Entwurf bleibt erhalten |
 
 | Bildschirmtastatur | |
 |---|---|

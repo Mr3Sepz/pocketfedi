@@ -286,6 +286,29 @@ def make_mastodon():
         write(f"mastodon/api/v1/accounts/{aid}.json", full)
         own = [x for x in statuses if (x["reblog"] or x)["account"]["id"] == aid and not x["reblog"]]
         write(f"mastodon/api/v1/accounts/{aid}/statuses.json", own)
+    me = dict(anna, note="<p>Das ist dein eigenes Demo-Profil.</p>", header_static=img("photo3.jpg"),
+              followers_count=3, following_count=2, statuses_count=42)
+    write("mastodon/api/v1/accounts/verify_credentials.json", me)
+    write("mastodon/api/v1/accounts/relationships.json", [{"id": "101", "following": True, "followed_by": True,
+                                                            "requested": False}])
+    for aid in accounts:
+        write(f"mastodon/api/v1/accounts/{aid}/following.json",
+              [dict(a, note="<p>Demo</p>") for a in (ben, cleo) if a["id"] != aid])
+        write(f"mastodon/api/v1/accounts/{aid}/followers.json",
+              [dict(a, note="<p>Demo</p>") for a in (ben, cleo, dev) if a["id"] != aid])
+    by_id = {x["id"]: x for x in statuses}
+    write("mastodon/api/v1/notifications.json", [
+        {"id": "n1", "type": "mention", "created_at": ts(1), "account": ben,
+         "status": m_status(2101, 1, ben, '<p><span class="h-card"><a href="https://demo.social/@anna" class="u-url mention">@<span>anna</span></a></span> Kommst du heute zum Retro-Treffen? 🎮</p>',
+                            mentions=[{"id": "100", "acct": "anna"}])},
+        {"id": "n2", "type": "favourite", "created_at": ts(4), "account": cleo, "status": by_id["1001"]},
+        {"id": "n3", "type": "reblog", "created_at": ts(6), "account": dev, "status": by_id["1001"]},
+        {"id": "n4", "type": "follow", "created_at": ts(30), "account": dict(dev, note="<p>Retro-Entwickler</p>",
+                                                                              followers_count=900, following_count=50,
+                                                                              statuses_count=1200)},
+    ])
+    write("mastodon/api/v1/statuses/2101.json", m_status(2101, 1, ben, "<p>Kommst du heute zum Retro-Treffen? 🎮</p>"))
+    write("mastodon/api/v1/statuses/2101/context.json", {"ancestors": [], "descendants": []})
     tagged = [x for x in statuses if "handheld" in (x["reblog"] or x)["content"] or "Handheld" in (x["reblog"] or x)["content"]]
     write("mastodon/api/v1/timelines/tag/handheld.json", tagged)
     write("mastodon/api/v2/search.json", {
@@ -310,6 +333,13 @@ def make_mastodon2():
         write(f"mastodon2/api/v1/statuses/{st['id']}/context.json", {"ancestors": [], "descendants": []})
     write("mastodon2/api/v2/search.json", {"accounts": [], "hashtags": [], "statuses": []})
     write("mastodon2/api/v1/timelines/tag/handheld.json", [])
+    write("mastodon2/api/v1/notifications.json", [])
+    write("mastodon2/api/v1/accounts/verify_credentials.json", dict(eve, note="<p>Zweitkonto</p>", followers_count=1,
+                                                                     following_count=1, statuses_count=2))
+    write("mastodon2/api/v1/accounts/106.json", dict(eve, note="<p>Zweitkonto</p>", followers_count=1,
+                                                      following_count=1, statuses_count=2))
+    write("mastodon2/api/v1/accounts/106/statuses.json", statuses)
+    write("mastodon2/api/v1/accounts/relationships.json", [])
 
 
 def make_pixelfed():
@@ -325,6 +355,9 @@ def make_pixelfed():
     ]
     write("pixelfed/api/v1/timelines/home.json", statuses)
     write("pixelfed/api/v1/timelines/tag/handheld.json", [])
+    write("pixelfed/api/v1/notifications.json", [])
+    write("pixelfed/api/v1/accounts/verify_credentials.json", dict(acc, note="<p>Pixelfed-Demo</p>"))
+    write("pixelfed/api/v1/accounts/relationships.json", [])
     write("pixelfed/api/v1/timelines/tag/berge.json", statuses[:1])
     write("pixelfed/api/v2/search.json", {"accounts": [dict(acc, note="<p>Fotos aus den Bergen</p>")], "hashtags": [],
                                           "statuses": []})
@@ -431,6 +464,16 @@ def make_bluesky():
     write("bluesky/xrpc/app.bsky.feed.searchPosts.json", {"posts": [p1, p4], "cursor": "next"})
     write("bluesky/xrpc/app.bsky.actor.searchActors.json", {"actors": [dict(eva, description="Handheld-Bastlerin"),
                                                                        dict(tom, description="Testet alles")]})
+    write("bluesky/xrpc/app.bsky.graph.getFollows.json", {"follows": [dict(tom, description="Testet alles")]})
+    write("bluesky/xrpc/app.bsky.graph.getFollowers.json", {"followers": [dict(tom, description="Testet alles"),
+                                                                         dict(news, description="Bot")]})
+    write("bluesky/xrpc/app.bsky.notification.listNotifications.json", {"notifications": [
+        {"uri": "at://did:plc:demo6/app.bsky.feed.like/l1", "cid": "c1", "author": tom, "reason": "like",
+         "reasonSubject": p1["uri"], "record": {}, "indexedAt": ts(2), "isRead": False},
+        {"uri": "at://did:plc:demo6/app.bsky.graph.follow/f1", "cid": "c2", "author": news, "reason": "follow",
+         "record": {}, "indexedAt": ts(12), "isRead": True},
+    ]})
+    write("bluesky/xrpc/app.bsky.feed.getPosts.json", {"posts": [p1]})
     write("bluesky/xrpc/com.atproto.repo.createRecord.json", {"uri": "at://did:plc:demo5/app.bsky.feed.like/3demo",
                                                               "cid": "bafydemo"})
     write("bluesky/xrpc/app.bsky.feed.getPostThread_3k1.json", {"thread": {
@@ -515,7 +558,12 @@ def make_lemmy():
     write("lemmy/api/v3/community.json", {"community_view": {
         "community": dict(memes, description="Die besten Memes im Fediverse. Regel 1: sei nett.", icon=img("avatar3.png"),
                           banner=img("photo4.jpg")),
-        "counts": {"subscribers": 54321, "posts": 9876}}})
+        "counts": {"subscribers": 54321, "posts": 9876}, "subscribed": "NotSubscribed"}})
+    reply = dict(comments[0])
+    reply["post"] = {"id": 7, "name": "Jedes. Einzelne. Mal."}
+    reply["comment_reply"] = {"id": 900, "read": False}
+    write("lemmy/api/v3/user/replies.json", {"replies": [reply]})
+    write("lemmy/api/v3/user/mention.json", {"mentions": []})
     write("lemmy/api/v3/search.json", {
         "users": [{"person": a, "counts": {"post_count": 321, "comment_count": 1234}}],
         "communities": [{"community": dict(memes, description="Memes!"), "counts": {"subscribers": 54321, "posts": 9876}},

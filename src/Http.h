@@ -12,6 +12,7 @@ struct HttpResponse {
     std::string body;
     std::string error; // curl error text
     std::time_t serverDate = 0; // "Date:" header, for clock skew
+    std::string link;           // "Link:" header (Mastodon paging)
     bool ok() const { return status >= 200 && status < 300; }
 };
 

@@ -88,7 +88,10 @@ def tap(name, t=15, fx=0.5, fy=0.5):
             if find(name, 2):
                 break
             back()
-    r = find(name, t)
+    r = find(name, 2)
+    if not r and "MainActivity" not in top():
+        start()  # an extra "back" left the app
+    r = r or find(name, t)
     if not r:
         check(False, "tippen: " + name, [h[4] for h in hits()[2]][:14])
         return False
@@ -145,7 +148,9 @@ def ui():
 def node(text, t=20, cls=None):
     end = time.time() + t
     while True:
-        for n in ui().iter("node"):
+        # exact label first ("Anmelden" also occurs in the headline)
+        nodes = sorted(ui().iter("node"), key=lambda n: n.get("text") != text)
+        for n in nodes:
             s = " | ".join((n.get("text", ""), n.get("content-desc", ""), n.get("hint", ""), n.get("resource-id", "")))
             if text.lower() in s.lower() and (not cls or cls in n.get("class", "")):
                 b = list(map(int, re.findall(r"-?\d+", n.get("bounds", ""))))
@@ -244,18 +249,22 @@ sh("input tap %d %d & sleep 0.12; input tap %d %d; wait" % (W / 2, H / 2, W / 2,
 time.sleep(0.6)
 shot("bild_doppeltipp")
 back()
-if find("viewer", 1):
+time.sleep(1.5)
+if find("viewer|close", 1):
     back()
 check(find("nav|feed"), "zurück aus dem Bild")
 r = reveal("media0|Kurzes Testvideo", 40)
 if check(r, "Video im Feed gefunden"):
     tap("media0|Kurzes Testvideo")
     time.sleep(4)
+    tapui("Got it", 2, must=False)  # Android's hint about full screen
     check("PlayerActivity" in top(), "Video öffnet sich", top())
     shot("video")
     a = sh("dumpsys media.metrics 2>/dev/null | tail -3")
     check(node("abspielen", 2) is None, "Video ohne Fehlermeldung")
     back()
+    if "PlayerActivity" in top():
+        back()
 else:
     shot("kein_video")
 tap("nav|feed")
@@ -422,7 +431,7 @@ shot("mehr")
 tap("sheet|Link teilen")
 time.sleep(2)
 shot("teilen")
-check(node("Teilen", 6), "Teilen-Dialog", top())
+check(node("Teilen", 3) or node("Shar", 4) or "ChooserActivity" in top(), "Teilen-Dialog", top())
 back()
 find("nav|feed")
 

@@ -217,6 +217,42 @@ int runTests(const std::string& fixtures) {
         if (srcs.size() == 2) check(srcs[1]->name == "Zweit" && srcs[1]->section == "mastodon 2", "multi account name");
     }
 
+    // --- accounts
+    eq(cleanInstance(" https://Mastodon.Social/@me "), "https://mastodon.social", "instance from a profile link");
+    eq(cleanInstance("@me@feddit.org"), "https://feddit.org", "instance from a handle");
+    eq(cleanInstance("http://10.0.2.2:8123"), "http://10.0.2.2:8123", "instance with port");
+    eq(cleanInstance("quatsch"), "", "no instance");
+    {
+        std::string path = "/tmp/pocketfedi-test.ini", err;
+        Config c;
+        c.set("mastodon", "token", "a=b;c#d ");
+        c.set("lemmy", "password", "\"quoted\" pass");
+        c.set("lemmy", "name", "x\n[evil]\nk=v");
+        check(c.save(path, "; test", err), "config save", err);
+        Config d;
+        d.load(path, err);
+        eq(d.get("mastodon", "token"), "a=b;c#d ", "config keeps special characters and spaces");
+        eq(d.get("lemmy", "password"), "\"quoted\" pass", "config keeps quotes");
+        check(!d.hasSection("evil") && d.sections().size() == 2, "config: no injected sections");
+        std::remove(path.c_str());
+    }
+    {
+        PostPtr p = mastodonStatus("{\"id\":\"1\",\"content\":\"<p>Hi :cat: da <a href='https://x/@ben' class='u-url mention'>@ben</a></p>\",\"visibility\":\"private\","
+                                   "\"account\":{\"id\":\"9\",\"acct\":\"a\",\"display_name\":\"Anna :cat:\",\"emojis\":[{\"shortcode\":\"cat\",\"url\":\"https://x/c.png\"}]},"
+                                   "\"mentions\":[{\"id\":\"5\",\"acct\":\"ben\",\"url\":\"https://x/@ben\"}],\"emojis\":[{\"shortcode\":\"cat\",\"url\":\"https://x/c.png\"}],"
+                                   "\"poll\":{\"id\":\"3\",\"votes_count\":4,\"options\":[{\"title\":\"A\",\"votes_count\":1},{\"title\":\"B\",\"votes_count\":3}],\"own_votes\":[1],\"voted\":true}}",
+                                   Platform::Mastodon);
+        check(p && hasSpan(p->body, ":cat:", StyleEmoji), "custom emoji span");
+        eq(p->author.displayName, "Anna", "custom emoji removed from the name");
+        eq(p->visibility, "private", "visibility");
+        check(p->mentions.size() == 1 && p->mentions[0].first == "5", "mentions");
+        bool direct = false;
+        for (const Block& b : p->body.blocks)
+            for (const Span& sp : b.spans) direct |= sp.href == "id:5";
+        check(direct, "mention opens the profile directly");
+        check(p->poll && p->poll->options.size() == 2 && p->poll->options[1].mine && p->poll->voted, "poll");
+    }
+
     std::printf("%d ok, %d failed\n", g_ok, g_fail);
     return g_fail ? 1 : 0;
 }

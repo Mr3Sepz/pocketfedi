@@ -40,14 +40,19 @@ import java.util.Locale;
 public class MainActivity extends SDLActivity {
     private static final String TAG = "pocketfedi";
 
+    /** False while the program itself is gone (process restarted behind an input screen). */
+    static volatile boolean running;
+
     static native void toNative(byte[] json);
 
     /** Sends an event to the C++ side (see src/Platform.h). */
-    static void send(JSONObject o) {
+    static boolean send(JSONObject o) {
         try {
             toNative(o.toString().getBytes(StandardCharsets.UTF_8));
-        } catch (UnsatisfiedLinkError e) {
+            return true;
+        } catch (UnsatisfiedLinkError e) { // Android had ended the app behind an input screen
             Log.w(TAG, "native code not loaded", e);
+            return false;
         }
     }
 
@@ -85,12 +90,18 @@ public class MainActivity extends SDLActivity {
     protected void onCreate(Bundle state) {
         extractAssets();
         super.onCreate(state);
+        running = true;
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         getWindow().getDecorView().setOnApplyWindowInsetsListener((v, in) -> {
             sendInsets(in);
             return v.onApplyWindowInsets(in);
         });
         handle(getIntent());
+    }
+
+    /** The system decides about rotation. SDL's request at start-up made Android 8 restart the activity. */
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
     }
 
     private void sendInsets(WindowInsets in) {
@@ -112,6 +123,12 @@ public class MainActivity extends SDLActivity {
         View d = getWindow().getDecorView();
         if (d.getRootWindowInsets() != null) sendInsets(d.getRootWindowInsets());
         send(obj("ev", "resume"));
+    }
+
+    @Override
+    protected void onDestroy() {
+        running = false;
+        super.onDestroy();
     }
 
     @Override

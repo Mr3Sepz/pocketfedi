@@ -445,7 +445,8 @@ public class ComposeActivity extends Activity {
         } catch (JSONException ignored) {
         }
         save(); // stays until the server has accepted the post
-        MainActivity.send(MainActivity.obj("ev", "compose", "key", key, "values", v, "media", media));
+        boolean ok = MainActivity.running && MainActivity.send(MainActivity.obj("ev", "compose", "key", key, "values", v, "media", media));
+        if (!ok) Toast.makeText(this, "Entwurf gespeichert. Bitte in der App noch einmal \u00F6ffnen und senden.", Toast.LENGTH_LONG).show();
         finish();
     }
 }

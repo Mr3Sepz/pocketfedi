@@ -17,6 +17,7 @@ std::atomic<int> apiRequests{0};
 
 namespace {
 std::string g_ca, g_fixtures, g_agent;
+std::atomic<bool> g_abort{false};
 std::mutex g_clockMutex;
 std::vector<long> g_offsets;
 
@@ -124,12 +125,12 @@ HttpResponse demo(const HttpRequest& req) {
 
 void init(const std::string& caFile, const std::string& fixturesDir, const std::string& userAgent) {
     curl_global_init(CURL_GLOBAL_DEFAULT);
+    g_abort = false; // Android can start the program twice in one process
     g_ca = caFile;
     g_fixtures = fixturesDir;
     g_agent = userAgent;
 }
 
-static std::atomic<bool> g_abort{false};
 void abortAll() { g_abort = true; }
 
 void cleanup() { curl_global_cleanup(); }

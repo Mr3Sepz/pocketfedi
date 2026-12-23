@@ -219,6 +219,7 @@ bool parseJson(const HttpResponse& r, json& out, std::string& error) {
                     {"couldnt_find_community", "Community nicht gefunden"},
                     {"couldnt_find_person", "Person nicht gefunden"},
                     {"not_logged_in", "nicht angemeldet"},
+                    {"This method requires an authenticated user", "Dieser Server zeigt das nur angemeldeten Konten"},
                 };
                 auto k = known.find(m);
                 if (k != known.end()) error = k->second;
@@ -2053,7 +2054,7 @@ public:
         FetchResult r;
         if (!user_.empty() && !login(r.error)) return r;
         json j;
-        if (!lget(base_ + "/api/v3/community/list?type_=" + listing + "&sort=" + (listing == "Subscribed" ? "TopAll" : "Active") + "&limit=50&page=" + std::to_string(c.page), j, r.error)) return r;
+        if (!lget(base_ + "/api/v3/community/list?type_=" + listing + "&sort=TopAll&limit=50&page=" + std::to_string(c.page), j, r.error)) return r;
         c.started = true;
         int n = 0;
         for (const auto& cv : obj(j, "communities"))

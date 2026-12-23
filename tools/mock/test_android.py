@@ -93,6 +93,7 @@ def tap(name, t=15, fx=0.5, fy=0.5):
             if find(name, 2):
                 break
             back()
+    undialog()
     r = find(name, 2)
     if not r and "MainActivity" not in top():
         start()  # an extra "back" left the app
@@ -216,6 +217,17 @@ def top():
     return sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
 
 
+def undialog():
+    """Freshly booted emulators show "Pixel Launcher isn't responding" on top of the app."""
+    for _ in range(4):
+        if "Application Not Responding" not in sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedWindow'"):
+            return
+        print("     fremde Systemmeldung geschlossen", flush=True)
+        if not tapui("Wait", 5, must=False):
+            back()
+        time.sleep(2)
+
+
 def config(text):
     sh("am force-stop " + PKG)
     adb("shell", "run-as %s sh -c 'cat > files/data/config.ini'" % PKG, data=text.encode())
@@ -249,6 +261,8 @@ if not check(find("welcome|add", 60), "Start: Willkommen"):
     print("Abbruch: App startet nicht")
     srv.kill()
     sys.exit(1)
+time.sleep(15)
+undialog()
 shot("willkommen")
 
 # ---------------------------------------------------------------- demo

@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Runs the phone interface headless against the mock server and checks what
+really arrived there. Usage: test_touch.py BINARY BASEDIR [SHOTDIR]"""
+import json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+
+BIN, BASE = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+SHOTS = sys.argv[3] if len(sys.argv) > 3 else tempfile.mkdtemp()
+os.makedirs(SHOTS, exist_ok=True)
+PORT = 8123
+HOST = "http://127.0.0.1:%d" % PORT
+here = os.path.dirname(os.path.abspath(__file__))
+work = tempfile.mkdtemp()
+for n in ("fonts", "cacert.pem", "fixtures"):
+    os.symlink(os.path.join(BASE, n), os.path.join(work, n))
+from_pic = os.path.join(work, "bild.jpg")
+shutil.copy(next(os.path.join(r, f) for r, _, fs in os.walk(os.path.join(BASE, "fixtures")) for f in fs if f.endswith(".jpg")), from_pic)
+ok = bad = 0
+FIND = {"Ben": "Hallo", "Tom": "Bluesky-Test", "@testerin": "siehst du das", "Achtung": "Mein <Test"}
+
+
+def check(cond, name, info=""):
+    global ok, bad
+    if cond:
+        ok += 1
+    else:
+        bad += 1
+        print("FAIL", name, info)
+
+
+def mock(**kw):
+    req = urllib.request.Request(HOST + "/_mock", data=json.dumps(kw).encode() if kw else None, headers={"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(req))
+
+
+def run(name, steps, quiet=False):
+    # posts outside the screen have no tappable area: bring them into view first
+    steps = re.sub(r"((?:expect|tap):(?:post|link|like|save|boost|reply|more|up|author|reveal|vote|poll\d)\|)([^,]+)",
+                   lambda m: ("find:" + FIND.get(m[2], m[2]) + ",wait:2," if FIND.get(m[2], m[2]) else "") + m[0], steps)
+    p = subprocess.run([BIN, "--base", work, "--touch", "--headless", "--fake-system", "--size", "1080x2340@2.8", "--shots", SHOTS, "--script", steps],
+                       capture_output=True, text=True, timeout=240)
+    check(p.returncode == 0, name, "exit %d\n%s" % (p.returncode, "\n".join(p.stderr.splitlines()[-22:])))
+    return p.stderr
+
+
+srv = subprocess.Popen([sys.executable, os.path.join(here, "server.py"), str(PORT)], stdout=subprocess.DEVNULL)
+time.sleep(0.8)
+try:
+    # ---- logins
+    run("welcome + mastodon oauth start", "idle,expect:welcome|add,shot:m01_welcome,tap:welcome|add,shot:m02_network,tap:sheet|Mastodon,called:instance,form:instance=" + HOST +
+        ",idle,wait:20,called:oauth/authorize,quit")
+    o = open(os.path.join(work, "oauth.ini")).read()
+    state = o.split("state = ")[1].split("\n")[0]
+    cid = o.split("id = ")[1].split("\n")[0]
+    # the browser part
+    html = urllib.request.urlopen("%s/oauth/authorize?client_id=%s&state=%s&redirect_uri=pocketfedi%%3A%%2F%%2Foauth" % (HOST, cid, state)).read().decode()
+    back = html.split("href='")[1].split("'")[0]
+    run("oauth wrong state is refused", "idle,oauth:pocketfedi://oauth?code=x&state=falsch,idle,toast:passt nicht,expect:welcome|add")
+    run("oauth return after the app was closed", "idle,oauth:" + back + ",idle,wait:30,idle,expect:chip|Mastodon,expect:post|Nur für Follower,shot:m03_feed")
+    cfg = open(os.path.join(work, "config.ini")).read()
+    check("name = @testerin@127.0.0.1:8123" in cfg and "token = tok" in cfg, "mastodon account saved", cfg)
+    check(oct(os.stat(os.path.join(work, "config.ini")).st_mode)[-3:] == "600", "config.ini readable only by the owner")
+    run("bluesky: wrong password, then right", "idle,tap:nav|menu,tap:row|Konten verwalten,tap:row|Konto hinzu,tap:sheet|Bluesky,called:app-passwords,form:handle=ich.mock;app_password=falsch;service=" + HOST +
+        ",idle,wait:20,toast:App-Passwort falsch,tap:row|Konto hinzu,tap:sheet|Bluesky,form:handle=@ich.mock;app_password=app-pass;service=" + HOST + ",idle,wait:30,idle,expect:chip|Bluesky,expect:post|Bluesky-Testbeitrag")
+    run("lemmy: missing data, wrong, right", "idle,tap:nav|menu,tap:row|Konten verwalten,tap:row|Konto hinzu,tap:sheet|Lemmy,form:instance=" + HOST + ";username=lemmytest,toast:Bitte Server,"
+        "tap:row|Konto hinzu,tap:sheet|Lemmy,form:instance=" + HOST + ";username=lemmytest;password=x,idle,wait:20,toast:Passwort falsch,"
+        "tap:row|Konto hinzu,tap:sheet|Lemmy,form:instance=" + HOST + ";username=lemmytest;password=pass wort,idle,wait:30,idle,expect:chip|Lemmy,expect:post|Lemmy-Testbeitrag,"
+        "tap:nav|menu,shot:m04_menu,tap:row|Konten verwalten,shot:m05_accounts,tap:row|lemmytest,shot:m06_account")
+
+    # ---- sessions survive a restart, expired ones are renewed
+    before = mock()["logins"].copy()
+    run("restart", "idle,expect:post|Bluesky-Testbeitrag,expect:post|Lemmy-Testbeitrag,gone:error")
+    after = mock()["logins"]
+    check(before == after, "no new login on restart", (before, after))
+    mock(expire_bsky=True, expire_lemmy=True)
+    run("expired sessions at start", "idle,expect:post|Bluesky-Testbeitrag,expect:post|Lemmy-Testbeitrag,gone:error")
+    l = mock()["logins"]
+    check(l["refresh"] == after["refresh"] + 1 and l["bsky"] == after["bsky"] and l["lemmy"] == after["lemmy"] + 1, "renewed: bluesky by refresh, lemmy by login", l)
+    mock(expire_bsky_all=True)
+    run("bluesky refresh token gone too", "idle,expect:post|Bluesky-Testbeitrag,gone:error")
+    check(mock()["logins"]["bsky"] == l["bsky"] + 1, "bluesky logged in again")
+    # expiry while running
+    s = subprocess.Popen([BIN, "--base", work, "--touch", "--headless", "--fake-system", "--size", "1080x2340@2.8", "--shots", SHOTS, "--script",
+                          "idle,wait:900,tap:chip|Lemmy,tap:up|Lemmy-Test,idle,wait:30,tap:chip|Bluesky,tap:like|Bluesky-Test,idle,wait:30,gone:Nicht"], stderr=subprocess.PIPE, text=True)
+    time.sleep(1.0)
+    mock(expire_bsky=True, expire_lemmy=True)
+    s.communicate(timeout=120)
+    m = mock()
+    check(s.returncode == 0 and len(m["bsky_likes"]) == 1, "vote and like with a session that expired meanwhile", m["bsky_likes"])
+
+    # ---- actions
+    run("mastodon actions", "idle,tap:chip|Mastodon,tap:like|Nur für,tap:save|Nur für,tap:boost|Nur für,toast:nicht öffentlich,tap:boost|Hallo,idle,wait:20,shot:m07_actions,"
+        "scroll:400,expect:poll0|Umfrage,tap:poll1|Umfrage,shot:m08_poll,tap:vote|Umfrage,idle,wait:20,gone:vote|,shot:m09_voted")
+    m = mock()
+    check(len(m["bookmarks"]) == 1, "bookmark arrived")
+    check("POST /api/v1/polls/77/votes" in m["log"], "vote arrived")
+    run("bookmarks view", "idle,tap:nav|menu,tap:row|Gespeicherte Bei,idle,expect:post|Nur für Follower,gone:post|Lemmy-Test")
+    run("bluesky + lemmy bookmarks", "idle,tap:chip|Bluesky,tap:save|Bluesky-Test,tap:chip|Lemmy,tap:save|Lemmy-Test,idle,wait:20,tap:nav|menu,tap:row|Gespeicherte Bei,idle,expect:post|Lemmy-Test,expect:post|Bluesky-Test,shot:m10_saved")
+
+    # ---- writing
+    run("mastodon post with picture", "idle,tap:nav|write,shot:m11_write,tap:sheet|Mastodon,called:visibilities,compose:text=Mein <Test> & mehr #handheld;visibility=unlisted;cw=Achtung;image=" + from_pic +
+        ";alt=Ein Testbild,idle,wait:60,idle,toast:Gesendet,expect:reveal|Achtung,shot:m12_posted")
+    m = mock()
+    p = m["mine"][-1]
+    check(p["visibility"] == "unlisted" and p["spoiler_text"] == "Achtung" and p["sensitive"] and p["media_attachments"][0]["description"] == "Ein Testbild", "mastodon post content", p)
+    run("reply keeps followers-only and mentions", "idle,tap:chip|Mastodon,tap:reply|Nur für,called:\"visibility\":\"private\",called:@ben@anderswo.example,compose:text=@ben@anderswo.example Antwort;visibility=private,idle,wait:60,toast:Gesendet")
+    p = mock()["mine"][-1]
+    check(p["visibility"] == "private" and p["in_reply_to_id"], "reply is private", p)
+    # answer lost after the server took the post: retry must not double it
+    mock(fail={"/api/v1/statuses": {"method": "POST", "times": 1, "after": True, "code": 0}})
+    run("lost answer, retry", "idle,tap:nav|write,tap:sheet|Mastodon,compose:text=Nur einmal bitte;visibility=public,idle,wait:60,expect:sheet|Entwurf,tap:sheet|Entwurf,compose:text=Nur einmal bitte;visibility=public,idle,wait:60,toast:Gesendet")
+    check(sum("Nur einmal" in x["content"] for x in mock()["mine"]) == 1, "mastodon: no double post")
+    mock(fail={"/xrpc/com.atproto.repo.createRecord": {"method": "POST", "times": 1, "after": True, "code": 0}})
+    run("bluesky lost answer", "idle,tap:nav|write,tap:sheet|Bluesky,compose:text=Hallo @tom.mock https://example.org/x #test;image=" + from_pic + ";alt=Bild,idle,wait:60,toast:Gesendet,shot:m13_bsky")
+    b = mock()["bsky"]
+    check(len(b) == 1, "bluesky: no double post", len(b))
+    kinds = [f["features"][0]["$type"].split("#")[1] for f in b[0]["record"]["facets"]]
+    check(kinds == ["mention", "link", "tag"] and b[0]["embed"]["images"][0]["alt"] == "Bild", "bluesky facets and picture", b[0])
+    run("bluesky reply in thread", "idle,tap:chip|Bluesky,tap:post|Bluesky-Testbeitrag,idle,tap:reply|Bluesky-Test,compose:text=Antwort im Thread,idle,wait:60,toast:Gesendet,expect:post|Antwort im Thread,shot:m14_thread")
+    check(mock()["bsky"][-1]["record"].get("reply", {}).get("root", {}).get("uri", "").endswith(tuple("0123456789")), "bluesky reply refs")
+    run("lemmy post in community", "idle,tap:nav|write,tap:sheet|Lemmy,idle,tap:account|Test-Community,idle,shot:m15_community,tap:button|Neuer Beitrag,called:titleField,compose:title=Titel aus dem Test;text=Mit **Text**;sensitive=1;image=" + from_pic +
+        ",idle,wait:60,toast:Gesendet,expect:Titel aus dem Test")
+    m = mock()["lemmy"][-1]["post"]
+    check(m["name"] == "Titel aus dem Test" and m["nsfw"] and "/pictrs/image/" in m["url"], "lemmy post", m)
+    run("lemmy comment", "idle,tap:chip|Lemmy,tap:reply|Lemmy-Test,compose:text=Ein Kommentar,idle,wait:60,toast:Gesendet,tap:post|Lemmy-Test,idle,expect:post|Ein Kommentar,shot:m16_comment,"
+        "tap:reply|Ein Kommentar,compose:text=Antwort auf den Kommentar,idle,wait:60,expect:post|Antwort auf den")
+    c = mock()["comments"]
+    check(len(c) == 2 and c[1]["comment"]["path"].count(".") == 2, "lemmy nested comment", c)
+
+    # ---- profile, follow, delete, notifications, search, links in the text
+    run("profile and follow", "idle,tap:chip|Mastodon,tap:author|Ben,idle,expect:button|Entfolgen,shot:m17_profile,tap:button|Entfolgen,idle,wait:20,expect:button|Folgen,tap:button|Folgen,idle,wait:20,"
+        "expect:button|Entfolgen,tap:count|Follower,idle,expect:account|Ben Mock,back,back,expect:nav|feed")
+    run("bluesky follow", "idle,tap:chip|Bluesky,tap:author|Tom,idle,tap:button|Folgen,idle,wait:20,expect:button|Entfolgen")
+    check(len(mock()["bsky_follow"]) == 1, "bluesky follow arrived")
+    run("mention in text opens profile", "idle,tap:chip|Mastodon,tap:link|@testerin,idle,expect:button|Gespeicherte Bei")
+    run("notifications", "idle,tap:nav|bell,idle,expect:post|Hallo,expect:account|Tom Mock,shot:m18_notifications")
+    run("search", "idle,tap:nav|search,called:\"search\",form:q=test,idle,expect:account|Test-Community,shot:m19_search,back,tap:nav|search,called:\"recent\":[\"test\"],form:q=#handheld,idle,expect:back")
+    n = len(mock()["mine"])
+    run("delete own post", "idle,tap:chip|Mastodon,tap:more|Nur einmal,shot:m20_sheet,tap:sheet|Löschen,expect:sheet|Abbrechen,tap:sheet|Löschen,idle,wait:20,toast:Gelöscht,gone:post|Nur einmal")
+    check(len(mock()["mine"]) == n - 1, "post deleted on the server")
+
+    # ---- trouble
+    mock(fail={"/api/v1/timelines/home": {"times": 1, "code": 429}})
+    run("429 pauses this account only", "idle,expect:error,expect:post|Lemmy-Test,shot:m21_error,tap:error,expect:row|Mastodon,shot:m22_status")
+    mock(clear_log=True)
+    run("long scrolling stays polite", "idle," + "scroll:3000,wait:5," * 60 + "idle")
+    calls = [x for x in mock()["log"] if x.startswith("GET /api/v1/timelines")]
+    check(1 < len(calls) <= 6, "few timeline requests", len(calls))
+    mock(revoke_mastodon=True)
+    run("revoked token: clear message, others work", "idle,expect:error,expect:post|Bluesky-Test")
+    err = run("remove account", "idle,tap:nav|menu,tap:row|Konten verwalten,tap:row|@testerin,tap:row|Konto entfernen,tap:sheet|Entfernen,idle,gone:chip|Mastodon,gone:error")
+    check("testerin" not in open(os.path.join(work, "config.ini")).read(), "account removed from config")
+    se = open(os.path.join(work, "sessions.ini")).read()
+    check("[mastodon" not in se, "session removed", se.count("["))
+    run("change lemmy feed", "idle,tap:nav|menu,tap:row|Konten verwalten,tap:row|lemmytest,tap:row|Feed,tap:Alle,idle,expect:row|Feed,back,back,back,expect:nav|feed")
+    check("listing = All" in open(os.path.join(work, "config.ini")).read(), "listing saved")
+finally:
+    srv.kill()
+print("%d ok, %d failed" % (ok, bad))
+shutil.rmtree(work)
+sys.exit(bad > 0)

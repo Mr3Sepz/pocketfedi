@@ -1,0 +1,520 @@
+#!/usr/bin/env python3
+"""Tests the installed app in an emulator with real touches (adb), against the
+mock server and - read only, without an account - public servers.
+
+test_android.py TEST_APK RELEASE_APK OUTDIR full|short"""
+import json, os, re, subprocess, sys, time, urllib.request
+import xml.etree.ElementTree as ET
+
+DEBUG, RELEASE, OUT, MODE = sys.argv[1:5]
+PKG = "io.github.mr3sepz.pocketfedi.test"
+ACT = PKG + "/io.github.mr3sepz.pocketfedi.MainActivity"
+HOST = "http://10.0.2.2:8123"
+os.makedirs(OUT, exist_ok=True)
+ok = bad = shots = 0
+here = os.path.dirname(os.path.abspath(__file__))
+
+
+def adb(*a, data=None, binary=False, timeout=90):
+    try:
+        p = subprocess.run(["adb", *a], input=data, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return b"" if binary else ""
+    return p.stdout if binary else p.stdout.decode(errors="replace")
+
+
+def sh(cmd, **k):
+    return adb("shell", cmd, **k)
+
+
+def check(c, name, info=""):
+    global ok, bad
+    print(("ok   " if c else "FAIL ") + name + ("" if c else "  " + str(info)[:900]), flush=True)
+    ok, bad = ok + bool(c), bad + (not c)
+    if not c:
+        shot("FAIL_" + re.sub(r"\W+", "_", name)[:40])
+    return c
+
+
+def shot(name):
+    global shots
+    shots += 1
+    png = adb("exec-out", "screencap", "-p", binary=True)
+    with open("%s/%02d_%s.png" % (OUT, shots, name), "wb") as f:
+        f.write(png)
+
+
+def hits():
+    t = sh("run-as %s cat files/hits.txt" % PKG)
+    idle, toast, l = False, "", []
+    for line in t.splitlines():
+        if line.startswith("#"):
+            idle = line == "#idle"
+        elif line.startswith("!"):
+            toast = line[1:]
+        else:
+            p = line.split("\t", 4)
+            if len(p) == 5:
+                l.append((*map(int, p[:4]), p[4]))
+    return idle, toast, l
+
+
+def idle(t=40):
+    end = time.time() + t
+    n = 0
+    while time.time() < end:
+        n = n + 1 if hits()[0] else 0
+        if n >= 2:
+            return True
+        time.sleep(0.4)
+    return False
+
+
+def find(name, t=15):
+    end = time.time() + t
+    while True:
+        for x, y, w, h, i in reversed(hits()[2]):
+            if name in i and w > 0 and h > 0:
+                return x, y, w, h
+        if time.time() > end:
+            return None
+        time.sleep(0.4)
+
+
+def tap(name, t=15, fx=0.5, fy=0.5):
+    r = find(name, t)
+    if not r:
+        check(False, "tippen: " + name, [h[4] for h in hits()[2]][:40])
+        return False
+    sh("input tap %d %d" % (r[0] + r[2] * fx, r[1] + r[3] * fy))
+    time.sleep(0.7)
+    return True
+
+
+def reveal(name, n=14):
+    """scroll down until the area is comfortably visible"""
+    for _ in range(n):
+        r = find(name, 1)
+        if r and r[1] > H * 0.10 and r[1] + min(r[3], 200) < H * 0.86:
+            return r
+        swipe(0.68, 0.40, 350)
+        time.sleep(0.6)
+    return find(name, 1)
+
+
+def toast(text, t=25):
+    end = time.time() + t
+    seen = set()
+    while time.time() < end:
+        x = hits()[1]
+        seen.add(x)
+        if text in x:
+            return True
+        time.sleep(0.25)
+    print("   Meldungen:", seen)
+    return False
+
+
+def swipe(a, b, ms=300, x=0.5):
+    sh("input swipe %d %d %d %d %d" % (W * x, H * a, W * x, H * b, ms))
+
+
+def ui():
+    for _ in range(4):
+        sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
+        t = adb("exec-out", "cat", "/sdcard/ui.xml", binary=True)
+        try:
+            return ET.fromstring(t)
+        except ET.ParseError:
+            time.sleep(1)
+    return ET.Element("x")
+
+
+def node(text, t=20, cls=None):
+    end = time.time() + t
+    while True:
+        for n in ui().iter("node"):
+            s = " | ".join((n.get("text", ""), n.get("content-desc", ""), n.get("hint", ""), n.get("resource-id", "")))
+            if text.lower() in s.lower() and (not cls or cls in n.get("class", "")):
+                b = list(map(int, re.findall(r"-?\d+", n.get("bounds", ""))))
+                if len(b) == 4 and b[2] > b[0] and b[3] > b[1]:
+                    return n, (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+        if time.time() > end:
+            return None
+        time.sleep(0.7)
+
+
+def tapui(text, t=20, cls=None, must=True):
+    n = node(text, t, cls)
+    if not n:
+        if must:
+            check(False, "Systemansicht: " + text, [x.get("text") or x.get("content-desc") for x in ui().iter("node") if x.get("text") or x.get("content-desc")][:30])
+        return False
+    sh("input tap %d %d" % n[1:])
+    time.sleep(0.7)
+    return True
+
+
+def typ(s):
+    sh("input text '%s'" % s.replace(" ", "%s").replace("'", ""))
+    time.sleep(0.4)
+
+
+def fill(label, value):
+    if tapui(label, cls="EditText"):
+        sh("input keyevent KEYCODE_MOVE_END")
+        for _ in range(2):
+            sh("input keyevent " + " ".join(["67"] * 30))
+        typ(value)
+
+
+def back():
+    sh("input keyevent 4")
+    time.sleep(0.8)
+
+
+def mock(**kw):
+    r = urllib.request.Request("http://127.0.0.1:8123/_mock", data=json.dumps(kw).encode() if kw else None, headers={"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(r))
+
+
+def start():
+    sh("am start -W -n %s --es hits 1" % ACT)
+    time.sleep(1.5)
+
+
+def alive(p=PKG):
+    return sh("pidof " + p).strip() != ""
+
+
+def top():
+    return sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
+
+
+def config(text):
+    sh("am force-stop " + PKG)
+    adb("shell", "run-as %s sh -c 'cat > files/data/config.ini'" % PKG, data=text.encode())
+    sh("run-as %s rm -f files/data/state.ini files/data/sessions.ini files/hits.txt" % PKG)
+
+
+# ---------------------------------------------------------------- set-up
+api = int(sh("getprop ro.build.version.sdk"))
+sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
+sh("settings put system screen_off_timeout 1800000; settings put secure show_ime_with_hard_keyboard 0; settings put global hide_error_dialogs 1")
+sh("settings put system accelerometer_rotation 0; settings put system user_rotation 0")
+W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+print("Android API", api, "Bildschirm", W, H, "Dichte", sh("wm density").strip())
+srv = subprocess.Popen([sys.executable, os.path.join(here, "server.py"), "8123"])
+adb("logcat", "-c")
+print(adb("install", "-r", DEBUG, timeout=240).strip())
+start()
+check(find("welcome|add", 60), "Start: Willkommen", adb("logcat", "-d", "-t", "60"))
+shot("willkommen")
+
+# ---------------------------------------------------------------- demo
+tap("welcome|demo")
+idle()
+check(find("post|"), "Beispiele: Feed")
+shot("demo_feed")
+reveal("media0|Jedes")
+shot("demo_meme")
+tap("media0|Jedes")
+idle()
+shot("bild")
+sh("input tap %d %d & sleep 0.12; input tap %d %d; wait" % (W / 2, H / 2, W / 2, H / 2))
+time.sleep(0.6)
+shot("bild_doppeltipp")
+back()
+if find("viewer", 1):
+    back()
+check(find("nav|feed"), "zurück aus dem Bild")
+r = reveal("media0|Kurzes Testvideo", 40)
+if check(r, "Video im Feed gefunden"):
+    tap("media0|Kurzes Testvideo")
+    time.sleep(4)
+    check("PlayerActivity" in top(), "Video öffnet sich", top())
+    shot("video")
+    a = sh("dumpsys media.metrics 2>/dev/null | tail -3")
+    check(node("abspielen", 2) is None, "Video ohne Fehlermeldung")
+    back()
+check(find("nav|menu"), "zurück aus dem Video")
+if MODE == "full":
+    # fast scrolling through everything
+    for _ in range(12):
+        swipe(0.75, 0.25, 120)
+    time.sleep(1)
+    shot("demo_unten")
+    tap("nav|feed")
+    tap("chip|Lemmy")
+    time.sleep(1)
+    shot("demo_lemmy")
+    reveal("post|Jedes")
+    tap("community|memes")
+    idle()
+    check(find("button|"), "Community-Seite")
+    shot("demo_community")
+    back()
+    # rotation
+    sh("settings put system user_rotation 1")
+    time.sleep(3)
+    shot("quer")
+    x = hits()[2]
+    check(x and max(h[0] + h[2] for h in x) > W, "Querformat nutzt die Breite", x[:3])
+    sh("settings put system user_rotation 0")
+    time.sleep(3)
+    check(find("nav|menu"), "wieder hochkant")
+tap("nav|menu")
+shot("menue")
+tap("row|Beispiele beenden")
+check(find("welcome|add"), "Beispiele beendet")
+
+# -------------------------------------------------------------- logins
+# Chrome's first-run screens would be in the way
+sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --disable-features=TranslateUI' > /data/local/tmp/chrome-command-line; "
+   "am set-debug-app --persistent com.android.chrome; pm grant com.android.chrome android.permission.POST_NOTIFICATIONS")
+tap("welcome|add")
+time.sleep(0.5)
+shot("netzwerk")
+tap("sheet|Mastodon")
+check(node("Mit Mastodon anmelden"), "Anmeldeformular")
+fill("Server", HOST)
+shot("mastodon_formular")
+tapui("Weiter zur Anmeldung")
+time.sleep(6)
+shot("browser")
+for t in ("Accept & continue", "Use without an account", "No thanks", "Got it"):
+    if node("AUTORISIEREN", 1):
+        break
+    tapui(t, 1, must=False)
+if tapui("AUTORISIEREN", 30):
+    time.sleep(2)
+    for t in ("pocketfedi Test", "Open", "Continue", "Just once"):
+        if "MainActivity" in top():
+            break
+        tapui(t, 2, must=False)
+check(find("chip|Mastodon", 40), "Mastodon-Anmeldung über den Browser", top())
+idle()
+check(find("post|Nur für Follower"), "Mastodon-Feed geladen", [h[4] for h in hits()[2]][:20])
+shot("mastodon_feed")
+
+
+def add(kind, values, button="Anmelden"):
+    tap("nav|menu")
+    tap("row|Konten verwalten")
+    tap("row|Konto hinzu")
+    tap("sheet|" + kind)
+    for k, v in values:
+        fill(k, v)
+    shot(kind.lower() + "_formular")
+    sh("input keyevent 111")  # hide the keyboard
+    tapui(button)
+
+
+add("Bluesky", [("Handle", "ich.mock"), ("App-Passwort", "app-pass"), ("Server (nur", HOST)])
+check(find("chip|Bluesky", 40), "Bluesky-Anmeldung", hits()[1])
+add("Lemmy", [("Server", HOST), ("Benutzername", "lemmytest"), ("Passwort", "pass wort")])
+check(find("chip|Lemmy", 40), "Lemmy-Anmeldung", hits()[1])
+idle()
+check(find("post|Lemmy-Testbeitrag") or reveal("post|Lemmy-Testbeitrag", 3), "gemeinsamer Feed")
+shot("feed_alle")
+tap("nav|menu")
+shot("menue_konten")
+
+# ------------------------------------------------------------- writing
+tap("nav|feed")
+tap("nav|write")
+tap("sheet|Mastodon")
+check(node("Was möchtest du", cls="EditText"), "Schreib-Ansicht")
+typ("Hallo aus dem Emulator")
+shot("schreiben")
+sh("input keyevent 111")
+back()
+if "ComposeActivity" in top():
+    back()
+check(find("nav|write"), "Schreiben abgebrochen", top())
+tap("nav|write")
+tap("sheet|Mastodon")
+check(node("Hallo aus dem Emulator"), "Entwurf ist noch da")
+if MODE == "full":
+    # a photo with a GPS position goes through the system's picture picker
+    pic = "gps.jpg"
+    adb("push", pic, "/sdcard/Pictures/gps.jpg")
+    sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/gps.jpg; content call --method scan_volume --uri content://media --arg external_primary >/dev/null 2>&1")
+    time.sleep(3)
+    sh("input keyevent 111")
+    tapui("+ Bild")
+    time.sleep(4)
+    shot("bildauswahl")
+    tapui("Photo taken", 15, must=False) or tapui("Foto", 5, must=False) or tapui("gps", 5, must=False)
+    time.sleep(1)
+    for t in ("Add (1)", "Add", "Hinzufügen", "Done", "Select"):
+        if "ComposeActivity" in top():
+            break
+        tapui(t, 2, must=False)
+    time.sleep(3)
+    if check(node("Bildbeschreibung"), "Bild ausgewählt", top()):
+        tapui("Bildbeschreibung", cls="EditText")
+        typ("Ein Berg")
+        sh("input keyevent 111")
+        shot("schreiben_bild")
+tapui("Senden")
+check(toast("Gesendet", 40), "Beitrag gesendet")
+p = mock()["mine"]
+check(p and "Hallo aus dem Emulator" in p[-1]["content"], "Beitrag am Server angekommen", p)
+if MODE == "full" and p and p[-1]["media_attachments"]:
+    m = mock()["media"][p[-1]["media_attachments"][0]["id"]]
+    check(m["jpeg"] and not m["exif"] and m["size"] < 1000000 and m["alt"] == "Ein Berg", "Bild verkleinert, ohne Standort, mit Beschreibung", m)
+idle()
+tap("nav|feed")
+check(find("post|Hallo aus dem Emulator"), "eigener Beitrag im Feed")
+shot("gesendet")
+tap("chip|Lemmy")
+reveal("up|Lemmy-Test")
+tap("up|Lemmy-Test")
+tap("chip|Bluesky")
+tap("like|Bluesky-Test")
+idle()
+check(len(mock()["bsky_likes"]) == 1 and "POST /api/v3/post/like" in mock()["log"], "Like und Upvote angekommen")
+tap("reply|Bluesky-Test")
+if node("Antwort an Tom Mock"):
+    typ("Antwort vom Handy")
+    tapui("Senden")
+    check(toast("Gesendet", 40), "Antwort gesendet")
+    check(mock()["bsky"] and mock()["bsky"][-1]["record"].get("reply"), "Antwort hängt am Beitrag")
+tap("nav|search")
+if node("Suchbegriff"):
+    typ("test")
+    sh("input keyevent 66")
+idle()
+check(find("account|Test-Community"), "Suche", hits()[2][:8])
+shot("suche")
+back()
+tap("nav|bell")
+idle()
+check(find("account|Tom Mock"), "Mitteilungen")
+shot("mitteilungen")
+tap("nav|feed")
+tap("chip|Alle")
+tap("more|", 10)
+shot("mehr")
+tap("sheet|Link teilen")
+time.sleep(2)
+shot("teilen")
+check("MainActivity" not in top() or node("Teilen", 3), "Teilen-Dialog", top())
+back()
+find("nav|feed")
+
+# -------------------------------- app ends, sessions expire, comes back
+lg = mock()["logins"]
+sh("input keyevent 3")
+time.sleep(1.5)
+sh("am kill " + PKG)
+time.sleep(1)
+sh("am force-stop " + PKG)
+mock(expire_bsky=True, expire_lemmy=True)
+start()
+idle()
+check(find("chip|Lemmy", 40) and find("chip|Mastodon"), "Konten nach dem Neustart noch da")
+check(not find("error", 2), "abgelaufene Sitzungen wurden erneuert", hits()[2][:6])
+l2 = mock()["logins"]
+check(l2["refresh"] == lg["refresh"] + 1 and l2["bsky"] == lg["bsky"], "Bluesky ohne neues Passwort-Login erneuert", (lg, l2))
+# home and back
+sh("input keyevent 3")
+time.sleep(2)
+start()
+check(find("nav|feed") and alive(), "Home und zurück")
+back()
+time.sleep(1)
+check("MainActivity" not in top() and alive(), "Zurück-Taste schließt in den Hintergrund", top())
+start()
+
+# --------------------------------------------------- idle power, memory
+time.sleep(4)
+if MODE == "full":
+    mem = re.search(r"TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)", sh("dumpsys meminfo " + PKG))
+    if mem:
+        print("     Speicher (PSS): %d MB" % (int(mem.group(1) or mem.group(2)) // 1024))
+
+# ------------------------------------------- real public servers, read only
+if MODE == "full":
+    inst = None
+    for h in ("mastodon.online", "troet.cafe", "social.tchncs.de", "chaos.social", "norden.social", "mstdn.social", "fosstodon.org", "mas.to", "social.vivaldi.net"):
+        try:
+            with urllib.request.urlopen(urllib.request.Request("https://%s/api/v1/timelines/public?local=true&limit=2" % h, headers={"User-Agent": "pocketfedi-test"}), timeout=15) as r:
+                if r.status == 200 and len(json.load(r)):
+                    inst = h
+                    break
+        except Exception as e:
+            print("    ", h, e)
+    print("     offener Mastodon-Server:", inst)
+    c = "[bluesky]\nfeed = discover\n\n[lemmy]\ninstance = https://feddit.org\nlisting = All\nsort = Hot\n"
+    if inst:
+        c = "[mastodon]\ninstance = https://%s\ntimeline = local\n\n" % inst + c
+    config(c)
+    start()
+    idle(60)
+    errs = [h[4] for h in hits()[2] if h[4] == "error"]
+    check(not errs, "echte Server: keine Fehler")
+    shot("live_alle")
+    for n in ("Mastodon", "Bluesky", "Lemmy"):
+        if n == "Mastodon" and not inst:
+            continue
+        tap("chip|" + n)
+        idle(40)
+        check(find("post|", 5), "echte Beiträge: " + n)
+        shot("live_" + n.lower())
+        tap("post|", fy=0.12, fx=0.75)
+        idle(40)
+        shot("live_%s_thread" % n.lower())
+        check(find("back", 5), "Thread geöffnet: " + n)
+        back()
+        for _ in range(5):
+            swipe(0.75, 0.3, 200)
+            time.sleep(1.2)
+        idle(40)
+        shot("live_%s_weiter" % n.lower())
+    # a real video, if one comes along (Bluesky: HLS)
+    tap("chip|Bluesky")
+    tap("nav|feed")
+    seen = False
+    for _ in range(25):
+        r = find("video|", 0.5)
+        if r and H * 0.1 < r[1] < H * 0.8:
+            tap("video|")
+            time.sleep(8)
+            seen = True
+            shot("live_video")
+            check("PlayerActivity" in top() and node("abspielen", 2) is None, "echtes Video", top())
+            back()
+            break
+        swipe(0.75, 0.3, 200)
+        time.sleep(1)
+    print("     echtes Video gefunden:", seen)
+    tap("nav|menu")
+    tap("row|Verbindungsstatus")
+    shot("live_status")
+    log = sh("run-as %s ls -la files/data" % PKG)
+
+# --------------------------------------------------------- release build
+rel = PKG[:-5]
+print(adb("install", "-r", RELEASE, timeout=240).strip())
+sh("am start -W -n %s/io.github.mr3sepz.pocketfedi.MainActivity" % rel)
+time.sleep(7)
+shot("release")
+check(alive(rel), "Release-APK startet")
+cpu = [l for l in sh("top -b -n 3 -d 2 -p %s | grep pocketfedi" % (sh("pidof " + rel).strip() or "1")).splitlines()]
+try:
+    load = float(cpu[-1].split()[8])
+    check(load < 12, "Ruhe: kaum Prozessorlast", cpu)
+    print("     Prozessorlast in Ruhe: %.1f %%" % load)
+except (IndexError, ValueError):
+    print("     Prozessorlast nicht messbar", cpu)
+print(adb("install", "-r", RELEASE, timeout=240).strip())
+
+lc = adb("logcat", "-d", timeout=120)
+crash = [l for l in lc.splitlines() if re.search(r"FATAL EXCEPTION|Fatal signal|beginning of crash|ANR in io.github.mr3sepz|pocketfedi: action", l)]
+check(not crash, "keine Abstürze", "\n".join(crash[:8]))
+with open(OUT + "/logcat.txt", "w") as f:
+    f.write("\n".join(l for l in lc.splitlines() if re.search("pocketfedi|SDL|DEBUG|AndroidRuntime|libc  ", l))[-200000:])
+srv.kill()
+print("%d ok, %d failed" % (ok, bad))

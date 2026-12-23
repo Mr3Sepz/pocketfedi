@@ -44,7 +44,7 @@ void App::relayout() {
 
 bool App::navVisible() const {
     if (views_.empty()) return true;
-    return views_.size() == 1 && (views_[0]->kind == ViewKind::Notifications || views_[0]->kind == ViewKind::Page);
+    return views_.size() == 1 && (views_[0]->kind == ViewKind::Notifications || views_[0]->root);
 }
 
 void App::applyChrome() {
@@ -447,7 +447,7 @@ void App::drawTouchTop() {
     if (!views_.empty()) {
         ListView& v = *views_.back();
         int x = S(16);
-        if (!navVisible() || v.kind != ViewKind::Page) {
+        if (!v.root) {
             int is = S(24);
             shapes_->icon(Icon::Back, S(14), y + (h - is) / 2, is, kText);
             addHit({0, y, S(56), h}, "back", [this] { goBack(); });
@@ -508,7 +508,7 @@ void App::drawNav() {
     fillRect({0, top, W, 1}, kLine);
     addHit({0, top, W, BOT}, "navbar", nullptr);
     const bool notif = !views_.empty() && views_[0]->kind == ViewKind::Notifications;
-    const bool page = !views_.empty() && views_[0]->kind == ViewKind::Page;
+    const bool page = !views_.empty() && views_[0]->root;
     struct Item {
         Icon icon;
         const char* label;
@@ -567,13 +567,29 @@ void App::drawSheet() {
     SDL_Rect clip{box.x, y, box.w, view};
     SDL_RenderSetClipRect(renderer_, &clip);
     hitClip_ = clip;
+    bool anyIcon = false;
+    for (const ActionItem& it : m.items) anyIcon |= it.icon >= 0 || (!it.label.empty() && static_cast<unsigned char>(it.label[0]) >= 0xE2);
     for (int i = 0; i < n; ++i) {
         const ActionItem& it = m.items[static_cast<size_t>(i)];
         int ry = y + i * rowH - static_cast<int>(m.y);
         if (ry + rowH < clip.y || ry > clip.y + clip.h) continue;
         bool explained = it.label.find('(') != std::string::npos;
-        text_->drawClipped(it.label + (it.enabled || explained ? "" : "  (Anmeldung n\xC3\xB6tig)"), box.x + S(20),
-                           ry + (rowH - text_->lineHeight(ts)) / 2, box.w - S(40), ts, FontStyle::Regular, it.enabled ? kText : kFaint);
+        // The handheld labels start with a symbol; here an icon takes its place.
+        std::string label = it.label;
+        int icon = it.icon;
+        static const std::pair<const char*, Icon> kSymbols[] = {
+            {"\xE2\x86\xA9 ", Icon::Reply}, {"\xF0\x9F\x92\xAC ", Icon::Chat}, {"\xF0\x9F\x91\xA4 ", Icon::User}, {"\xF0\x9F\x91\xA5 ", Icon::Users},
+            {"\xF0\x9F\x96\xBC ", Icon::Search}, {"\xE2\x9E\x95 ", Icon::Plus}, {"\xE2\x9E\x96 ", Icon::Close}, {"\xE2\x9C\x8F ", Icon::Edit}, {"\xE2\x9C\x93 ", Icon::Check}};
+        for (const auto& sy : kSymbols)
+            if (label.compare(0, std::strlen(sy.first), sy.first) == 0) {
+                label.erase(0, std::strlen(sy.first));
+                icon = static_cast<int>(sy.second);
+            }
+        while (!label.empty() && label[0] == ' ') label.erase(0, 1);
+        int indent = anyIcon ? S(38) : 0;
+        if (icon >= 0) shapes_->icon(static_cast<Icon>(icon), box.x + S(20), ry + (rowH - S(21)) / 2, S(21), it.enabled ? kDim : kFaint);
+        text_->drawClipped(label + (it.enabled || explained ? "" : "  (Anmeldung n\xC3\xB6tig)"), box.x + S(20) + indent,
+                           ry + (rowH - text_->lineHeight(ts)) / 2, box.w - S(40) - indent, ts, FontStyle::Regular, it.enabled ? kText : kFaint);
         addHit({box.x, ry, box.w, rowH}, "sheet|" + it.label, [this, i] {
             ActionItem item = actions_->items[static_cast<size_t>(i)];
             if (!item.enabled) return;

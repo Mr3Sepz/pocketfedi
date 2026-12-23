@@ -193,7 +193,7 @@ int App::mediaBlock(const Post& p, int x, int y, int w, CardMode mode, bool draw
                            FontStyle::Bold, kWarn);
     };
     auto tap = [&](const SDL_Rect& r, int i) {
-        if (pp) addHit(r, "media" + std::to_string(i) + "|" + hitName(p), [this, pp, i] { openViewer(pp, i); },
+        if (pp) addHit(r, "media" + std::to_string(i) + "|" + hitName(p) + (p.media[static_cast<size_t>(i)].videoUrl.empty() ? "" : "#video|"), [this, pp, i] { openViewer(pp, i); },
                        [this, pp] { openActions(pp); });
     };
 
@@ -480,7 +480,8 @@ int App::card(const Post& p, int x, int y, int w, CardMode mode, bool selected, 
     std::string meta;
     const bool boosted = !p.boostedBy.empty();
     if (boosted) meta = (touch ? "" : "\xE2\x86\xBB ") + p.boostedBy + " hat geteilt";
-    else if (!p.replyTo.empty() && !quote) meta = (touch ? "Antwort an " : "\xE2\x86\xA9 Antwort an ") + p.replyTo;
+    else if (!p.replyTo.empty() && !quote)
+        meta = std::string(touch ? "" : "\xE2\x86\xA9 ") + (p.replyTo == "Antwort" ? "Antwort" : p.replyTo == "Thread" ? "Thread wird fortgesetzt" : "Antwort an " + p.replyTo);
     if (!p.notifLine.empty() && !quote) {
         if (draw) text_->drawClipped(p.notifLine, ix, cy, iw, small + S(1), FontStyle::Bold, kAccent);
         cy += text_->lineHeight(small + S(1)) + S(2);

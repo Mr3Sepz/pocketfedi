@@ -114,6 +114,7 @@ struct ListView {
     ViewKind kind = ViewKind::Thread;
     uint64_t serial = 0;   // tells views apart that reuse the same memory
     std::unique_ptr<Page> page;
+    bool root = false;     // main page of the bottom bar (no back arrow)
     std::string title;
     CardList list;
     PostPtr post;          // thread root (Thread)
@@ -128,6 +129,7 @@ struct ActionItem {
     std::string label;
     std::function<void()> run;
     bool enabled = true;
+    int icon = -1; // Icon (phone)
 };
 
 struct ActionMenu {

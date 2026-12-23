@@ -172,6 +172,7 @@ void App::openMenuPage() {
         rows.push_back(item(Icon::Info, "Verbindungsstatus", "", [this] { openStatusPage(); }));
         rows.push_back(item(Icon::Star, "\xC3\x9C" "ber pocketfedi", "Version " + opt_.version, [this] { openAboutPage(); }));
     });
+    views_.back()->root = views_.size() == 1;
 }
 
 void App::openSelf(int si) {

@@ -147,10 +147,12 @@ EmojiMap emojiMap(const json& list) {
     return m;
 }
 std::string stripEmojis(std::string name, const json& list) {
-    for (const auto& e : emojiMap(list)) {
-        size_t p;
-        while ((p = name.find(e.first)) != std::string::npos) name.erase(p, e.first.size());
-    }
+    if (list.is_array())
+        for (const auto& e : list) {
+            std::string code = ":" + str(e, "shortcode") + ":";
+            size_t p;
+            while (code.size() > 2 && (p = name.find(code)) != std::string::npos) name.erase(p, code.size());
+        }
     while (!name.empty() && name.back() == ' ') name.pop_back();
     while (!name.empty() && name.front() == ' ') name.erase(0, 1);
     return name;
@@ -195,7 +197,8 @@ PostPtr header(ItemKind kind, Platform p) {
 bool parseJson(const HttpResponse& r, json& out, std::string& error) {
     if (!r.ok()) {
         if (r.status == 0) error = r.error.empty() ? "keine Verbindung" : r.error;
-        else if (r.status == 429) error = "Zu viele Anfragen (HTTP 429) - pausiert, sp\xC3\xA4ter mit SELECT neu laden";
+        else if (r.status == 429) error = "Zu viele Anfragen (HTTP 429). Dieses Konto pausiert, bitte sp\xC3\xA4ter neu laden";
+        else if (r.status == 401 && r.body.find("incorrect_login") != std::string::npos) error = "Benutzername oder Passwort falsch";
         else if (r.status == 401 || r.status == 403) {
             error = "Zugang abgelehnt - bitte neu anmelden (HTTP " + std::to_string(r.status) + ")";
             if (r.body.find("scope") != std::string::npos || r.body.find("not allowed") != std::string::npos)
@@ -1578,6 +1581,7 @@ private:
             // No connection or server trouble: keep the session for later.
             if (resp.status == 0 || resp.status == 429 || resp.status >= 500) return false;
             access_.clear();
+            error.clear();
             return ensureSession(error); // log in again with the app password
         }
         access_ = str(j, "accessJwt");
@@ -2117,6 +2121,7 @@ private:
         if (user_.empty() || jwt_.empty()) return false;
         jwt_.clear();
         if (sessions) sessions->erase(section);
+        error.clear();
         return login(error);
     }
     bool lget(const std::string& url, json& j, std::string& error) {

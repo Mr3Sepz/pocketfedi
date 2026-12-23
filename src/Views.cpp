@@ -7,6 +7,7 @@
 #include "UiConst.h"
 
 #include <algorithm>
+#include <optional>
 #include <set>
 
 using namespace ui;
@@ -348,14 +349,15 @@ void App::openActions(const PostPtr& p) {
     int si = sourceFor(*p);
     bool canAct = si >= 0 && sources_[si].src->canAct();
     std::set<std::string> seen;
-    auto add = [&](const std::string& label, std::function<void()> fn, bool enabled = true) {
+    auto add = [&](const std::string& label, std::function<void()> fn, bool enabled = true, std::optional<Icon> icon = std::nullopt) {
         if (!seen.insert(label).second) return;
-        m->items.push_back({label, std::move(fn), enabled});
+        m->items.push_back({label, std::move(fn), enabled, icon ? static_cast<int>(*icon) : -1});
     };
 
     if (p->kind == ItemKind::Post) {
         m->title = p->author.displayName;
-        switch (p->platform) {
+        // On the phone these have their own buttons below the post.
+        if (!touch) switch (p->platform) {
         case Platform::Mastodon:
         case Platform::Pixelfed:
             add(p->liked ? "\xE2\x99\xA5 Favorit entfernen" : "\xE2\x99\xA5 Favorisieren",
@@ -376,30 +378,30 @@ void App::openActions(const PostPtr& p) {
                 [this, p] { runAction(p, Action::Downvote, p->myVote >= 0); }, canAct);
             break;
         }
-        if (si >= 0 && sources_[si].src->composeCaps().reply) {
+        if (!touch && si >= 0 && sources_[si].src->composeCaps().reply) {
             add("\xE2\x86\xA9 Antworten", [this, p] { replyTo(p); });
         }
-        add(p->bookmarked ? "\xE2\x98\x85 Nicht mehr speichern" : "\xE2\x98\x86 Speichern",
+        if (!touch) add(p->bookmarked ? "\xE2\x98\x85 Nicht mehr speichern" : "\xE2\x98\x86 Speichern",
             [this, p] { runAction(p, Action::Bookmark, !p->bookmarked); }, canAct);
         if (!touch && p->poll && !p->poll->voted && !p->poll->expired && !p->poll->multiple && canAct)
             for (size_t i = 0; i < p->poll->options.size(); ++i)
                 add("\xF0\x9F\x93\x8A Stimme: " + p->poll->options[i].title, [this, p, i] { runVote(p, {static_cast<int>(i)}); });
         if (touch && !p->url.empty()) {
             std::string url = p->url;
-            add("Link teilen", [url] { platform::share(url); });
-            add("Im Browser \xC3\xB6" "ffnen", [url] { platform::openUrl(url); });
+            add("Link teilen", [url] { platform::share(url); }, true, Icon::Share);
+            add("Im Browser \xC3\xB6" "ffnen", [url] { platform::openUrl(url); }, true, Icon::Globe);
         }
         if (touch && !p->body.empty())
             add("Text kopieren", [this, p] {
                 std::string t = p->title.empty() ? p->body.plain() : p->title + "\n\n" + p->body.plain();
                 SDL_SetClipboardText(t.c_str());
                 toast("Text kopiert", 1500);
-            });
+            }, true, Icon::Edit);
         if (p->isSelf && canAct)
             add("L\xC3\xB6schen \xE2\x80\xA6", [this, p] {
                 confirm("Diesen Beitrag wirklich l\xC3\xB6schen? Das l\xC3\xA4sst sich nicht r\xC3\xBC" "ckg\xC3\xA4ngig machen.", "L\xC3\xB6schen",
                         [this, p] { runDelete(p); });
-            });
+            }, true, Icon::Trash);
         bool inOwnThread = !views_.empty() && views_.back()->kind == ViewKind::Thread && views_.back()->post == p;
         if (!inOwnThread)
             add("\xF0\x9F\x92\xAC Thread \xC3\xB6" "ffnen", [this, p] { openThread(p); });

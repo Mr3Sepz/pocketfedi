@@ -51,18 +51,22 @@ void App::applyChrome() {
     int bot = navVisible() ? SAFE_BOTTOM + S(56) : SAFE_BOTTOM;
     BOT = bot;
     LIST_BOTTOM = H - BOT - S(8);
+    // The search has two more rows below its field.
+    TOP = SAFE_TOP + S(52) + (!views_.empty() && views_.back()->box ? S(82) : 0);
     int top = TOP + S(8);
     if (views_.empty()) {
         bool error = false;
         for (const SourceState& s : sources_) error |= !s.error.empty();
         if (error) top += S(40);
     }
-    if (top != LIST_TOP) {
-        CardList& l = views_.empty() ? feed_ : views_.back()->list;
-        l.y += top - LIST_TOP;
+    CardList& l = views_.empty() ? feed_ : views_.back()->list;
+    int from = l.top < 0 ? LIST_TOP : l.top; // each list remembers its own
+    LIST_TOP = top;
+    if (from != top) {
+        l.y += top - from;
         l.target = l.y;
-        LIST_TOP = top;
     }
+    l.top = top;
 }
 
 // ============================================================== gestures
@@ -155,6 +159,13 @@ void App::fingerMove(SDL_FingerID id, float x, float y) {
     if (!actions_ && !dragVertical_ && views_.empty() && downY_ > SAFE_TOP && downY_ < TOP) {
         chipsX_ = std::clamp(chipsX_ - dx, 0.0f, static_cast<float>(std::max(0, chipsW_ - W)));
         return;
+    }
+    if (ListView* v = !dragVertical_ && !actions_ ? searchView() : nullptr) {
+        int line = downY_ > SAFE_TOP + S(52) && downY_ < TOP ? (downY_ < SAFE_TOP + S(92) ? 0 : 1) : -1;
+        if (line >= 0) {
+            v->box->scroll[line] = std::clamp(v->box->scroll[line] - dx, 0.0f, static_cast<float>(std::max(0, v->box->width[line] - W)));
+            return;
+        }
     }
     if (dragVertical_) scrollBy(dy);
 }
@@ -252,7 +263,7 @@ void App::fingerUp(SDL_FingerID id, float x, float y, bool cancelled) {
         return;
     }
     if (dragVertical_) fling_ = std::clamp(vy, -static_cast<float>(S(6000)), static_cast<float>(S(6000)));
-    else if (!views_.empty() && !actions_ && dragging_ && x - downX_ > W * 0.3f && vx > S(300)) goBack(); // swipe right: back
+    else if (!views_.empty() && !actions_ && dragging_ && x - downX_ > W * 0.3f && vx > S(300) && !(views_.back()->box && downY_ < TOP)) goBack(); // swipe right: back
 }
 
 void App::scrollBy(float dy) {
@@ -456,6 +467,10 @@ void App::drawTouchTop() {
     const int y = SAFE_TOP, h = TOP - SAFE_TOP;
     if (!views_.empty()) {
         ListView& v = *views_.back();
+        if (v.box) {
+            drawSearchTop(v);
+            return;
+        }
         int x = S(16);
         if (!v.root) {
             int is = S(24);
@@ -531,7 +546,8 @@ void App::drawNav() {
     fillRect({0, top, W, 1}, kLine);
     addHit({0, top, W, BOT}, "navbar", nullptr);
     const bool notif = !views_.empty() && views_[0]->kind == ViewKind::Notifications;
-    const bool page = !views_.empty() && views_[0]->root;
+    const bool search = !views_.empty() && views_[0]->box != nullptr && views_[0]->root;
+    const bool page = !views_.empty() && views_[0]->root && !search;
     struct Item {
         Icon icon;
         const char* label;
@@ -541,7 +557,7 @@ void App::drawNav() {
     };
     const Item items[] = {
         {Icon::Home, "Feed", "nav|feed", views_.empty(), [this] { goFeed(); }},
-        {Icon::Search, "Suche", "nav|search", false, [this] { searchForm(); }},
+        {Icon::Search, "Suche", "nav|search", search, [this] { openSearchPage(); }},
         {Icon::Edit, "Schreiben", "nav|write", false, [this] { openNewPostPicker(); }},
         {Icon::Bell, "Mitteilungen", "nav|bell", notif, [this] {
              if (!views_.empty() && views_[0]->kind == ViewKind::Notifications) views_.clear();
@@ -867,7 +883,7 @@ void App::renderTouch() {
                 loading = views_.back()->loading;
                 error = views_.back()->error;
             }
-            std::string msg = loading ? "Lade \xE2\x80\xA6" : !error.empty() ? error : views_.empty() ? "Keine Beitr\xC3\xA4ge." : "Nichts gefunden.";
+            std::string msg = loading ? "Lade \xE2\x80\xA6" : !error.empty() ? error : views_.empty() ? "Keine Beitr\xC3\xA4ge." : views_.back()->box ? nothingFound(*views_.back()->box) : "Nichts gefunden.";
             Layout ml = layoutPlain(*text_, msg, W - S(64), S(16), FontStyle::Regular, error.empty() || loading ? kDim : kError);
             drawLayout(renderer_, *text_, ml, S(32), TOP + S(90));
             if (views_.empty() && !loading)

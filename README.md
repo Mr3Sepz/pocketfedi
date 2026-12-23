@@ -6,6 +6,9 @@ Touch auf dem Handy, Tasten auf dem Handheld. **Mastodon, Pixelfed, Bluesky und 
 in einem gemeinsamen, nach Zeit sortierten Feed. Der Schwerpunkt liegt auf dem
 Lesen und Ansehen, besonders von Bildern und Memes.
 
+Auf dem Handy wählst du in der Suche, **was** du suchst (Beiträge, Profile, Hashtags,
+Communities) und **wo** (alle Netzwerke oder eins).
+
 Stand: **Stufe 5**. Lesen, Threads, Bilder, Videos, Liken/Teilen/Voten, Profile,
 Hashtags, Communities, Suche, Antworten, eigene Beiträge, Folgen und
 Benachrichtigungen.

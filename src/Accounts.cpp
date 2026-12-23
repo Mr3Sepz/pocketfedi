@@ -389,30 +389,6 @@ void App::form(json spec, std::function<void(const std::map<std::string, std::st
     platform::call(spec);
 }
 
-void App::searchForm() {
-    if (!platform::native()) {
-        openKeyboard();
-        return;
-    }
-    json recent = json::array();
-    for (const std::string& r : recent_) recent.push_back(r);
-    form({{"title", "Suchen"},
-          {"note", "Profile, Beitr\xC3\xA4ge und Communities.\n#hashtag und !community@server \xC3\xB6" "ffnen sich direkt."},
-          {"button", "Suchen"},
-          {"recent", recent},
-          {"fields", {{{"key", "q"}, {"label", "Suchbegriff"}, {"type", "search"}, {"value", ""}}}}},
-         [this](const std::map<std::string, std::string>& v) {
-             auto it = v.find("q");
-             std::string q = it == v.end() ? "" : trimmed(it->second);
-             if (q.empty()) return;
-             recent_.erase(std::remove(recent_.begin(), recent_.end(), q), recent_.end());
-             recent_.insert(recent_.begin(), q);
-             if (recent_.size() > 12) recent_.resize(12);
-             saveSettings();
-             openSearch(q);
-         });
-}
-
 void App::openAddAccount() {
     auto m = std::make_unique<ActionMenu>();
     m->title = "Welches Netzwerk?";

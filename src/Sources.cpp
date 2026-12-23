@@ -562,6 +562,52 @@ public:
         return r;
     }
 
+    PostPtr tagRow(const json& t) {
+        PostPtr h = header(ItemKind::Tag, platform_);
+        h->tagName = str(t, "name");
+        h->id = "#" + h->tagName;
+        int uses = 0;
+        for (const auto& day : obj(t, "history")) uses += static_cast<int>(num(day, "uses"));
+        h->postsCount = uses;
+        return h;
+    }
+
+    FetchResult find(const std::string& q, Find what, PageCursor& c) override {
+        if (what == Find::All) return search(q);
+        FetchResult r;
+        c.started = true;
+        const int limit = 20;
+        std::string url = base_ + "/api/v2/search?type=" + (what == Find::Accounts ? "accounts" : what == Find::Tags ? "hashtags" : "statuses") +
+                          "&limit=" + std::to_string(limit) + "&q=" + http::urlEncode(q);
+        // Paging and looking on other servers need a login.
+        if (!token_.empty()) url += c.page > 1 ? "&offset=" + std::to_string((c.page - 1) * limit) : "&resolve=true";
+        json j;
+        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        for (const auto& a : obj(j, "accounts"))
+            if (PostPtr p = parseMastodonAccount(a, platform_, host_)) r.posts.push_back(p);
+        for (const auto& t : obj(j, "hashtags")) r.posts.push_back(tagRow(t));
+        for (const auto& st : obj(j, "statuses"))
+            if (PostPtr p = parseMastodon(st, platform_, host_)) r.posts.push_back(p);
+        ++c.page;
+        r.end = token_.empty() || static_cast<int>(r.posts.size()) < limit;
+        return r;
+    }
+
+    FetchResult trendingTags(PageCursor& c) override {
+        FetchResult r;
+        r.end = true;
+        json j;
+        if (!parseJson(http::get(base_ + "/api/v1/trends/tags?limit=20", auth()), j, r.error)) return r;
+        int n = 0;
+        if (j.is_array())
+            for (const auto& t : j) {
+                PostPtr h = tagRow(t);
+                h->sortTime -= n++;
+                r.posts.push_back(h);
+            }
+        return r;
+    }
+
     ComposeCaps composeCaps() const override {
         ComposeCaps c;
         c.reply = !token_.empty();
@@ -1160,6 +1206,33 @@ public:
         } else if (r.error.empty()) {
             r.error = err2;
         }
+        return r;
+    }
+
+    std::string server() const override { return "bsky.app"; }
+
+    FetchResult find(const std::string& q, Find what, PageCursor& c) override {
+        if (what == Find::All) return search(q);
+        FetchResult r;
+        if (what == Find::Tags || (c.started && c.value.empty())) { // Bluesky has no list of hashtags, only their posts
+            r.end = true;
+            return r;
+        }
+        c.started = true;
+        std::string base;
+        if (!api(base, r.error)) return r;
+        const bool people = what == Find::Accounts;
+        std::string url = base + (people ? "/xrpc/app.bsky.actor.searchActors?limit=25&q=" : "/xrpc/app.bsky.feed.searchPosts?limit=25&sort=latest&q=") +
+                          http::urlEncode(people && !q.empty() && q[0] == '@' ? q.substr(1) : q);
+        if (!c.value.empty()) url += "&cursor=" + http::urlEncode(c.value);
+        json j;
+        if (!call(url, j, r.error)) return r;
+        c.value = str(j, "cursor");
+        for (const auto& a : obj(j, "actors"))
+            if (PostPtr h = parseBskyActor(a)) r.posts.push_back(h);
+        for (const auto& pv : obj(j, "posts"))
+            if (PostPtr p = parseBskyPost(pv)) r.posts.push_back(p);
+        r.end = c.value.empty();
         return r;
     }
 
@@ -1916,6 +1989,48 @@ public:
         return r;
     }
 
+    std::string server() const override { return host_; }
+    bool canFind(Find what) const override { return what != Find::Tags; }
+
+    FetchResult find(const std::string& q, Find what, PageCursor& c) override {
+        if (what == Find::All) return search(q);
+        FetchResult r;
+        if (what == Find::Tags) {
+            r.end = true;
+            return r;
+        }
+        if (!user_.empty() && !login(r.error)) return r;
+        const bool com = what == Find::Communities, people = what == Find::Accounts;
+        std::string text = q;
+        if ((com || people) && !text.empty() && (text[0] == '@' || text[0] == '!')) text.erase(0, 1);
+        size_t at = text.find('@');
+        // Full name (name@server): ask the other server, ours may not know it yet.
+        if (!c.started && (com || people) && at != std::string::npos && at > 0 && !jwt_.empty()) {
+            json rj;
+            std::string ignored;
+            if (lget(base_ + "/api/v3/resolve_object?q=" + http::urlEncode((com ? "!" : "@") + text), rj, ignored)) {
+                PostPtr h = com ? parseLemmyCommunity(obj(rj, "community")) : parseLemmyPerson(obj(rj, "person"));
+                if (h) r.posts.push_back(h);
+            }
+        }
+        c.started = true;
+        if ((com || people) && at != std::string::npos) text = text.substr(0, at); // the search knows names only
+        json j;
+        std::string url = base_ + "/api/v3/search?listing_type=All&limit=20&page=" + std::to_string(c.page) + "&type_=" +
+                          (com ? "Communities" : people ? "Users" : "Posts") + "&sort=" + (com || people ? "TopAll" : "New") + "&q=" + http::urlEncode(text);
+        if (!lget(url, j, r.error)) return r;
+        size_t n = obj(j, "users").size() + obj(j, "communities").size() + obj(j, "posts").size();
+        for (const auto& pv : obj(j, "users"))
+            if (PostPtr h = parseLemmyPerson(pv)) r.posts.push_back(h);
+        for (const auto& cv : obj(j, "communities"))
+            if (PostPtr h = parseLemmyCommunity(cv)) r.posts.push_back(h);
+        for (const auto& pv : obj(j, "posts"))
+            if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
+        ++c.page;
+        r.end = n < 20;
+        return r;
+    }
+
     ComposeCaps composeCaps() const override {
         ComposeCaps c;
         c.reply = c.post = canAct(); // new posts only inside a community
@@ -1934,11 +2049,11 @@ public:
         return lpost("POST", base_ + (comment ? "/api/v3/comment/delete" : "/api/v3/post/delete"), body, j, error) ? "" : error;
     }
 
-    FetchResult communities(PageCursor& c) override {
+    FetchResult communities(PageCursor& c, const std::string& listing) override {
         FetchResult r;
-        if (!login(r.error)) return r;
+        if (!user_.empty() && !login(r.error)) return r;
         json j;
-        if (!lget(base_ + "/api/v3/community/list?type_=Subscribed&sort=TopAll&limit=50&page=" + std::to_string(c.page), j, r.error)) return r;
+        if (!lget(base_ + "/api/v3/community/list?type_=" + listing + "&sort=" + (listing == "Subscribed" ? "TopAll" : "Active") + "&limit=50&page=" + std::to_string(c.page), j, r.error)) return r;
         c.started = true;
         int n = 0;
         for (const auto& cv : obj(j, "communities"))

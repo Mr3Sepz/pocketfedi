@@ -763,6 +763,13 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
         int h = text_->lineHeight(fs_) + S(8);
         if (draw) {
             text_->draw(p.title, x + S(6), y + S(6), fs_, FontStyle::Bold, kDim);
+            ListView* sv = touch ? searchView() : nullptr;
+            if (sv && sv->box->what == Find::All) {
+                Find to = p.title == "Profile" ? Find::Accounts : p.title == "Hashtags" ? Find::Tags : p.title == "Communities" ? Find::Communities : Find::Posts;
+                float tw = text_->measure("alle \xE2\x80\xBA", fs_ - S(2), FontStyle::Bold);
+                text_->draw("alle \xE2\x80\xBA", x + w - tw - S(8), y + S(7), fs_ - S(2), FontStyle::Bold, kAccent);
+                addHit({x, y, w, h}, "all|" + p.title, [this, sv, to] { setWhat(sv, to); });
+            }
             if (!touch) fillRect({x + 6, y + h - 2, w - 12, 1}, {60, 60, 74, 255});
             if (selected && !touch) fillRect({x, y + 4, 3, h - 6}, kAccent);
         }

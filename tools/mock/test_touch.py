@@ -133,7 +133,31 @@ try:
     check(len(mock()["bsky_follow"]) == 1, "bluesky follow arrived")
     run("mention in text opens profile", "idle,tap:chip|Mastodon,tap:link|@testerin,idle,expect:button|Gespeicherte Bei")
     run("notifications", "idle,tap:nav|bell,idle,expect:post|Hallo,expect:account|Tom Mock,shot:m18_notifications")
-    run("search", "idle,tap:nav|search,called:\"search\",form:q=test,idle,expect:account|Test-Community,shot:m19_search,back,tap:nav|search,called:\"recent\":[\"test\"],form:q=#handheld,idle,expect:back")
+    def searched(name, steps, *want, never=()):
+        before = len(mock()["searches"])
+        run(name, steps)
+        got = mock()["searches"][before:]
+        check(all(w in got for w in want) and not any(g.startswith(n) for g in got for n in never), name + ": requests", got)
+
+    OPEN = "idle,tap:nav|search,"
+    searched("search everything, then narrow it down", OPEN + "shot:m19_search_home,expect:what|Communities,expect:where|Bluesky,tap:searchfield,called:\"search\",form:q=test,idle,wait:20,"
+             "expect:all|Communities,expect:account|Test-Community,shot:m19_search_all,tap:what|Communities,idle,wait:20,expect:account|Test-Community,gone:post|Bluesky-Test,shot:m19_search_com,"
+             "tap:what|Beiträge,idle,wait:20,tap:where|Lemmy,idle,gone:post|Bluesky-Test,tap:where|Bluesky,idle,expect:post|Bluesky-Test,shot:m19_search_bsky",
+             "mastodon  test", "lemmy Communities test", "bluesky posts test", "mastodon statuses test")
+    searched("hashtag on all networks", OPEN + "tap:searchfield,form:q=#handheld,idle,wait:20,expect:where|Mastodon,expect:post|Hallo,shot:m19_tag,tap:where|Mastodon,idle,gone:post|Bluesky-Test",
+             "mastodon tag handheld", "bluesky posts #handheld", never=("lemmy",))
+    # the last choice (hashtags, Mastodon only) is still there after a restart of the page
+    searched("hashtag only on Mastodon", OPEN + "tap:what|Hashtags,tap:where|Mastodon,tap:searchfield,form:q=retro gaming,idle,wait:20,expect:post|Hallo", "mastodon tag retrogaming", never=("lemmy", "bluesky"))
+    searched("Lemmy has no hashtags", OPEN + "tap:what|Hashtags,tap:where|Lemmy,toast:Lemmy hat keine Hashtags,tap:what|Communities,tap:where|Mastodon,toast:nur bei Lemmy")
+    searched("community by name", OPEN + "tap:searchfield,form:q=!testcom@example.org,idle,wait:20,expect:account|Test-Community,tap:account|Test-Community,idle,expect:post|Lemmy-Test,back,expect:searchfield",
+             "lemmy resolve !testcom@example.org", "lemmy Communities testcom", never=("mastodon", "bluesky"))
+    searched("community like a subreddit", OPEN + "tap:searchfield,form:q=r/testcom,idle,wait:20,expect:account|Test-Community", "lemmy Communities testcom", never=("mastodon", "bluesky"))
+    searched("profile", OPEN + "tap:searchfield,form:q=@ben,idle,wait:20,expect:account|Ben Mock,expect:account|Tom Mock,shot:m19_people,tap:where|Mastodon,idle,gone:account|Tom Mock,tap:account|Ben Mock,idle,expect:button|Entfolgen",
+             "mastodon accounts @ben", "bluesky accounts ben", "lemmy Users ben")
+    searched("popular communities and hashtags", OPEN + "tap:what|Communities,tap:row|Meine Communities,idle,expect:account|Test-Community,back,tap:row|Beliebte,idle,expect:account|Test-Community,back,"
+             "tap:what|Hashtags,tap:row|Angesagte,idle,wait:20,shot:m19_trends", "lemmy list Subscribed", "lemmy list All")
+    searched("recent searches", OPEN + "tap:what|Communities,tap:row|!testcom,idle,wait:20,expect:account|Test-Community,tap:searchclear,expect:row|!testcom", "lemmy Communities testcom")
+    searched("nothing found", OPEN + "tap:what|Profile,tap:where|Lemmy,tap:searchfield,form:q=gibtesnicht,idle,wait:20,shot:m19_nothing", "lemmy Users gibtesnicht", never=("mastodon", "bluesky"))
     n = len(mock()["mine"])
     run("delete own post", "idle,tap:chip|Mastodon,tap:more|Nur einmal,shot:m20_sheet,tap:sheet|Löschen,expect:sheet|Abbrechen,tap:sheet|Löschen,idle,wait:20,toast:Gelöscht,gone:post|Nur einmal")
     check(len(mock()["mine"]) == n - 1, "post deleted on the server")

@@ -31,6 +31,9 @@ struct PageCursor {
     bool started = false;
 };
 
+// What a search looks for.
+enum class Find { All, Posts, Accounts, Tags, Communities };
+
 enum class Action { Like, Boost, Upvote, Downvote, Bookmark };
 
 // A picture to upload with a new post (already scaled down, no metadata).
@@ -129,8 +132,24 @@ public:
     // Deletes an own post/comment.
     virtual std::string remove(const Post& p) { return "nicht unterst\xC3\xBCtzt"; }
     virtual std::string votePoll(Post& p, const std::vector<int>& choices) { return "nicht unterst\xC3\xBCtzt"; }
-    // Lemmy: subscribed communities.
-    virtual FetchResult communities(PageCursor& c) {
+    // Search for one kind of thing, with paging. All = search().
+    virtual FetchResult find(const std::string& query, Find what, PageCursor& c) {
+        if (what == Find::All) return search(query);
+        FetchResult r;
+        r.end = true;
+        return r;
+    }
+    virtual bool canFind(Find what) const { return what != Find::Communities; }
+    // Host name of the server.
+    virtual std::string server() const { return label(); }
+    // Mastodon: hashtags that are popular today.
+    virtual FetchResult trendingTags(PageCursor& c) {
+        FetchResult r;
+        r.end = true;
+        return r;
+    }
+    // Lemmy: communities; listing = Subscribed, Local or All (by size).
+    virtual FetchResult communities(PageCursor& c, const std::string& listing = "Subscribed") {
         FetchResult r;
         r.end = true;
         return r;

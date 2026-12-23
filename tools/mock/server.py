@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOCK = threading.RLock()
 S = {
-    "log": [], "statuses": {}, "order": [], "media": {}, "idem": {}, "next": 5000, "following": {"2"}, "bookmarks": set(),
+    "log": [], "searches": [], "statuses": {}, "order": [], "media": {}, "idem": {}, "next": 5000, "following": {"2"}, "bookmarks": set(),
     "apps": 0, "codes": {}, "tokens": {"testtoken"}, "bsky_access": None, "bsky_refresh": None, "bsky_n": 0, "bsky_posts": {}, "bsky_order": [],
     "bsky_likes": {}, "bsky_follow": {}, "bsky_bm": set(), "jwt": None, "jwt_n": 0, "lemmy_posts": {}, "lemmy_comments": {}, "lemmy_sub": {"7"},
     "logins": {"bsky": 0, "lemmy": 0, "refresh": 0}, "fail": {}, "slow": 0,
@@ -166,11 +166,11 @@ class H(BaseHTTPRequestHandler):
                 if "fail" in js:
                     S["fail"].update(js["fail"])
                 if js.get("clear_log"):
-                    S["log"] = []
+                    S["log"], S["searches"] = [], []
                 if "new" in js:
                     status(BEN, js["new"])
             mine = [s for s in S["statuses"].values() if s["account"]["id"] == "1"]
-            return self.out(200, {"log": S["log"], "logins": S["logins"], "mine": mine, "media": {k: {x: y for x, y in v.items() if x != "raw"} for k, v in S["media"].items()},
+            return self.out(200, {"log": S["log"], "searches": S["searches"], "logins": S["logins"], "mine": mine, "media": {k: {x: y for x, y in v.items() if x != "raw"} for k, v in S["media"].items()},
                                   "bsky": [S["bsky_posts"][x] for x in S["bsky_order"] if x.startswith("at://did:plc:ich/")], "bsky_likes": S["bsky_likes"],
                                   "following": sorted(S["following"]), "bookmarks": sorted(S["bookmarks"]), "bsky_bm": sorted(S["bsky_bm"]),
                                   "lemmy": [v for v in S["lemmy_posts"].values() if v["creator"]["id"] == 1],
@@ -219,6 +219,10 @@ class H(BaseHTTPRequestHandler):
             return self.out(401, {"error": "The access token is invalid"})
         if p == "/api/v1/accounts/verify_credentials":
             return self.out(200, ME)
+        if p.startswith("/api/v1/timelines/tag/"):
+            t = p.rsplit("/", 1)[1].lower()
+            S["searches"].append("mastodon tag %s" % t)
+            return self.out(200, [s for s in S["statuses"].values() if "hallo" in s["content"].lower()] if "max_id" not in self.q else [])
         if p.startswith("/api/v1/timelines/"):
             ids = [i for i in S["order"] if i in S["statuses"]]
             ids.sort(key=lambda i: S["statuses"][i]["created_at"], reverse=True)
@@ -298,9 +302,16 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, [BEN])
             return self.out(200, acc)
         if p == "/api/v2/search":
-            t = self.q.get("q", "").lower()
-            return self.out(200, {"accounts": [a for a in (ME, BEN) if t.strip("@") in a["acct"]], "hashtags": [{"name": t, "history": []}],
-                                  "statuses": [s for s in S["statuses"].values() if t in s["content"].lower()][:5]})
+            t, k = self.q.get("q", "").lower(), self.q.get("type", "")
+            S["searches"].append("mastodon %s %s" % (k, t))
+            if int(self.q.get("offset", 0)) > 0:
+                return self.out(200, {"accounts": [], "hashtags": [], "statuses": []})
+            r = {"accounts": [a for a in (ME, BEN) if t.strip("@") in a["acct"]],
+                 "hashtags": [{"name": t, "history": []}, {"name": t + "fan", "history": [{"day": "1", "uses": "7"}]}],
+                 "statuses": [s for s in S["statuses"].values() if t in s["content"].lower()][:5]}
+            return self.out(200, {x: v if k in ("", x) else [] for x, v in r.items()})
+        if p == "/api/v1/trends/tags":
+            return self.out(200, [{"name": "trendtag", "history": [{"day": "1", "uses": "42"}]}, {"name": "zweitertag", "history": [{"day": "1", "uses": "9"}]}])
         self.out(404, {"error": "mock: " + p})
 
     # ------------------------------------------------------------- Bluesky
@@ -383,8 +394,12 @@ class H(BaseHTTPRequestHandler):
             k = "follows" if p.endswith("Follows") else "followers"
             return self.out(200, {k: [{"did": "did:plc:tom", "handle": "tom.mock", "displayName": "Tom Mock"}]})
         if p == "app.bsky.actor.searchActors":
+            S["searches"].append("bluesky accounts %s" % self.q["q"])
             return self.out(200, {"actors": [{"did": "did:plc:tom", "handle": "tom.mock", "displayName": "Tom Mock"}]})
         if p == "app.bsky.feed.searchPosts":
+            S["searches"].append("bluesky %s %s" % ("tag" if "tag" in self.q else "posts", self.q.get("tag", self.q.get("q"))))
+            if "tag" in self.q or self.q["q"].startswith("#"):
+                return self.out(200, {"posts": [x for x in P.values() if "bluesky-test" in x["record"]["text"].lower()]})
             return self.out(200, {"posts": [x for x in P.values() if self.q["q"].lower() in x["record"]["text"].lower()]})
         self.out(501, {"error": "MethodNotImplemented", "message": p})
 
@@ -419,13 +434,24 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/v3/community":
             return self.out(200, {"community_view": com}) if self.q["name"].startswith("testcom") else self.out(404, {"error": "couldnt_find_community"})
         if p == "/api/v3/community/list":
+            S["searches"].append("lemmy list %s" % self.q.get("type_"))
             return self.out(200, {"communities": [com]})
         if p == "/api/v3/post" and self.command == "GET":
             return self.out(200, {"post_view": LP[int(self.q["id"])]})
         if p == "/api/v3/comment/list":
             return self.out(200, {"comments": [c for c in LC.values() if c["post"]["id"] == int(self.q["post_id"])]})
+        if p == "/api/v3/resolve_object":
+            S["searches"].append("lemmy resolve %s" % self.q["q"])
+            return self.out(200, {"community": com}) if self.q["q"].startswith("!testcom") else self.out(404, {"error": "couldnt_find_object"})
         if p == "/api/v3/search":
-            return self.out(200, {"users": [], "communities": [com], "posts": [v for v in LP.values() if self.q["q"].lower() in v["post"]["name"].lower()]})
+            k = self.q.get("type_", "All")
+            S["searches"].append("lemmy %s %s" % (k, self.q["q"]))
+            if int(self.q.get("page", 1)) > 1:
+                return self.out(200, {"users": [], "communities": [], "posts": []})
+            maria = {"person": {"id": 2, "name": "maria", "actor_id": "http://MOCK/u/maria"}, "counts": {"post_count": 1, "comment_count": 2}}
+            return self.out(200, {"users": [maria] if k in ("All", "Users") and self.q["q"].lower() in "maria" else [],
+                                  "communities": [com] if k in ("All", "Communities") and self.q["q"].lower() in "testcom" else [],
+                                  "posts": [v for v in LP.values() if self.q["q"].lower() in v["post"]["name"].lower()] if k in ("All", "Posts") else []})
         if p == "/api/v3/user":
             mine = self.q["username"].startswith("lemmytest")
             person = {"id": 1 if mine else 2, "name": "lemmytest" if mine else "maria", "actor_id": "http://MOCK/u/" + ("lemmytest" if mine else "maria")}

@@ -99,6 +99,10 @@ void App::rebuildView(ListView* v) {
 
 void App::loadView(ListView* v, bool more) {
     if (v->kind == ViewKind::Thread) return;
+    if (v->box) {
+        loadSearch(v, more);
+        return;
+    }
     for (size_t i = 0; i < v->pagers.size(); ++i) {
         Pager& pg = v->pagers[i];
         if (pg.loading || pg.end || !pg.error.empty()) continue;
@@ -171,6 +175,10 @@ void App::openTag(const std::string& tagIn) {
     std::string tag = tagIn;
     while (!tag.empty() && tag[0] == '#') tag.erase(0, 1);
     if (tag.empty()) return;
+    if (touch) {
+        openTagSearch(tag);
+        return;
+    }
     auto v = newView(ViewKind::Tag, "#" + tag);
     for (size_t i = 0; i < sources_.size(); ++i) {
         if (!sources_[i].src->supportsTags()) continue;

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(pocketfedi VERSION 0.3.0 LANGUAGES C CXX)
+project(pocketfedi VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +33,7 @@ add_executable(pocketfedi
   src/Icons.cpp
   src/Touch.cpp
   src/Accounts.cpp
+  src/Search.cpp
   src/Platform.cpp
   src/Compose.cpp
   src/Video.cpp

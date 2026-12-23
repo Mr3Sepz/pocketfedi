@@ -123,7 +123,16 @@ void App::startSources() {
         recent_.clear();
         for (int i = 0; i < 12; ++i) {
             std::string q = saved.get("search", "q" + std::to_string(i));
-            if (!q.empty()) recent_.push_back(q);
+            Recent r;
+            int what = 0, used = 0;
+            // "what:where:text"; older versions wrote only the text
+            if (std::sscanf(q.c_str(), "%d:%d:%n", &what, &r.where, &used) == 2 && used > 0) {
+                r.what = static_cast<Find>(std::clamp(what, 0, 4));
+                r.where = std::clamp(r.where, -1, kPlatformCount - 1);
+                q.erase(0, static_cast<size_t>(used));
+            }
+            r.q = q;
+            if (!r.q.empty()) recent_.push_back(r);
         }
     }
     savedFs_ = fs_;
@@ -1029,7 +1038,12 @@ void App::saveSettings() {
                  volume_, static_cast<int>(order_));
     if (!recent_.empty()) {
         std::fprintf(f, "[search]\n");
-        for (size_t i = 0; i < recent_.size(); ++i) std::fprintf(f, "q%zu = %s\n", i, recent_[i].c_str());
+        for (size_t i = 0; i < recent_.size(); ++i) {
+            std::string q = recent_[i].q;
+            for (char& c : q)
+                if (c == '\n' || c == '\r') c = ' ';
+            std::fprintf(f, "q%zu = %d:%d:%s\n", i, static_cast<int>(recent_[i].what), recent_[i].where, q.c_str());
+        }
     }
     std::fclose(f);
 }

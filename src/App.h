@@ -76,6 +76,7 @@ struct CardList {
     int sel = 0;
     float y = 0;       // screen y of the selected card's top (animated)
     float target = 0;
+    int top = -1; // LIST_TOP that y refers to (phone: the bars change their height)
 };
 
 // One source's contribution to a list view (profile, hashtag, community,
@@ -109,11 +110,35 @@ struct Page {
     int height = 0;
 };
 
+// The phone's search: query, WHAT and WHERE, results per WHAT.
+struct SearchBox {
+    std::string q;
+    Find what = Find::All;
+    int where = -1;     // -1 = all networks, else a Platform
+    bool exact = false; // hashtag opened from a post: no list of similar ones
+    int run = 0;        // counts searches; late answers of older ones are dropped
+    struct Tab {
+        std::vector<Pager> pagers;
+        std::vector<PostPtr> all;
+    };
+    std::map<int, Tab> tabs; // by WHAT
+    float scroll[2] = {0, 0}; // the two rows of choices
+    int width[2] = {0, 0};
+    int shownChoice[2] = {-1, -1};
+    std::string shownError;
+};
+struct Recent {
+    std::string q;
+    Find what = Find::All;
+    int where = -1;
+};
+
 // A pushed screen above the feed.
 struct ListView {
     ViewKind kind = ViewKind::Thread;
     uint64_t serial = 0;   // tells views apart that reuse the same memory
     std::unique_ptr<Page> page;
+    std::unique_ptr<SearchBox> box; // phone search
     bool root = false;     // main page of the bottom bar (no back arrow)
     std::string title;
     CardList list;
@@ -344,7 +369,26 @@ private:
     void saveUserConfig();
     void pollPlatform();
     void form(nlohmann::json spec, std::function<void(const std::map<std::string, std::string>&)> done);
-    void searchForm();
+    // --- search (Search.cpp)
+    void openSearchPage();
+    void openTagSearch(const std::string& tag);
+    ListView* searchView() const;
+    void searchInput();
+    void searchHome(ListView* v);
+    void runSearch(ListView* v, std::string q);
+    void showTab(ListView* v);
+    void setWhat(ListView* v, Find what);
+    void setWhere(ListView* v, int where);
+    void loadSearch(ListView* v, bool more);
+    void rebuildSearch(ListView* v);
+    void remember(const SearchBox& b);
+    std::vector<int> searchSources(Find what) const;
+    bool searchable(Find what, int where) const;
+    std::string nothingFound(const SearchBox& b) const;
+    static const char* placeholder(Find what);
+    void openCommunityList(int source, const std::string& listing);
+    void openTrends(int source);
+    void drawSearchTop(ListView& v);
 
     struct CardCache {
         int width = -1;
@@ -487,7 +531,9 @@ private:
     };
     std::map<std::string, PendingPost> pendingPosts_; // by draft key
     bool addingAccount_ = false;
-    std::vector<std::string> recent_; // searches
+    std::vector<Recent> recent_; // searches
+    Find lastWhat_ = Find::All;
+    int lastWhere_ = -1;
     int scriptFails_ = 0;
     uint64_t viewSerial_ = 0;
 

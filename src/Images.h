@@ -47,6 +47,15 @@ public:
     void setDiskCache(const std::string& dir, size_t maxBytes);
     int pending() const { return pending_; }
     size_t usedBytes() const { return used_; }
+    // Largest side lengths to decode to (phones need more pixels).
+    void setSizes(int avatar, int previewW, int fullW, int maxH);
+    // Path of the downloaded file on disk, "" if not cached.
+    std::string cachedFile(const std::string& url) const;
+    void clearDisk();
+    // Forgets everything that is loaded (graphics context lost, failed
+    // pictures after a reload).
+    void reset();
+    void forgetFailed();
     // Bump when a size became known (layouts depending on it are stale).
     int sizeVersion() const { return sizeVersion_; }
 
@@ -65,6 +74,7 @@ private:
     std::shared_ptr<std::atomic<uint64_t>> currentFrame_;
     std::string diskDir_;
     size_t diskMax_ = 0;
+    int avatar_ = 48, previewW_ = 608, fullW_ = 1280, maxH_ = 6144;
     std::shared_ptr<std::atomic<long long>> diskWritten_ = std::make_shared<std::atomic<long long>>(0);
 };
 

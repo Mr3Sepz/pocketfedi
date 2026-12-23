@@ -314,8 +314,14 @@ bool TextRenderer::loadFonts(const std::string& dir, std::string& error) {
             if (cjk) break;
         }
     }
+    // Optional interface font (Android): used first, DejaVu fills the gaps.
+    auto optional = [&](const char* n) -> std::shared_ptr<OutlineFont> {
+        return fileExists(dir + "/" + n) ? load(n) : nullptr;
+    };
+    std::shared_ptr<OutlineFont> uiFonts[] = {optional("ui-regular.otf"), optional("ui-bold.otf"), optional("ui-italic.otf"), nullptr};
     auto chain = [&](FontStyle s, std::shared_ptr<OutlineFont> first) {
         auto& c = chains_[static_cast<int>(s)];
+        if (uiFonts[static_cast<int>(s)]) c.push_back(uiFonts[static_cast<int>(s)]);
         if (first) c.push_back(first);
         if (first != regular) c.push_back(regular);
         if (cjk) c.push_back(cjk);
@@ -327,6 +333,13 @@ bool TextRenderer::loadFonts(const std::string& dir, std::string& error) {
     for (const char* n : {"emoji.ttf", "NotoColorEmoji.ttf"})
         if (emoji_.load(dir + "/" + n)) break;
     return true;
+}
+
+void TextRenderer::reset() {
+    for (SDL_Texture* t : pages_) SDL_DestroyTexture(t);
+    pages_.clear();
+    glyphs_.clear();
+    shelfX_ = shelfY_ = shelfH_ = 0;
 }
 
 int TextRenderer::ascent(int size) const {
@@ -601,6 +614,7 @@ bool isCjk(uint32_t cp) {
 struct Piece {
     std::string text;
     uint8_t style;
+    std::string href;
 };
 struct Word {
     std::vector<Piece> pieces;
@@ -634,12 +648,19 @@ std::vector<Word> tokenize(const Block& b) {
         cur = Word{};
         pendingSpace = pendingNewline = false;
     };
+    const Span* span = nullptr;
     auto add = [&](const std::string& t, uint8_t style) {
-        if (!cur.pieces.empty() && cur.pieces.back().style == style) cur.pieces.back().text += t;
-        else cur.pieces.push_back({t, style});
+        if (!cur.pieces.empty() && cur.pieces.back().style == style && cur.pieces.back().href == span->href)
+            cur.pieces.back().text += t;
+        else cur.pieces.push_back({t, style, span->href});
     };
     bool code = b.kind == BlockKind::Code;
     for (const Span& sp : b.spans) {
+        span = &sp;
+        if (sp.style & StyleEmoji) {
+            cur.pieces.push_back({sp.text, StyleEmoji, sp.href});
+            continue;
+        }
         size_t i = 0;
         while (i < sp.text.size()) {
             size_t start = i;
@@ -673,6 +694,7 @@ std::vector<Word> tokenize(const Block& b) {
 } // namespace
 
 Layout layoutRich(TextRenderer& tr, const RichText& rt, int width, const TextTheme& th) {
+    auto S = [](int v) { return static_cast<int>(std::lround(v * gTextScale)); };
     Layout L;
     L.width = width;
     int y = 0;
@@ -681,14 +703,14 @@ Layout layoutRich(TextRenderer& tr, const RichText& rt, int width, const TextThe
         int size = th.size;
         int indent = 0;
         if (b.kind == BlockKind::Heading) {
-            if (b.level == 9) size = th.size - 1;
-            else size = th.size + (b.level <= 1 ? 4 : b.level == 2 ? 3 : 1);
+            if (b.level == 9) size = th.size - S(1);
+            else size = th.size + S(b.level <= 1 ? 4 : b.level == 2 ? 3 : 1);
         }
-        if (b.kind == BlockKind::Code) size = th.size - 2;
-        if (b.kind == BlockKind::Quote) indent = 12 * std::max(1, b.level);
-        if (b.kind == BlockKind::Spoiler) indent = 10;
-        if (b.kind == BlockKind::ListItem) indent = 14 * b.level;
-        if (b.kind == BlockKind::Code) indent = 6;
+        if (b.kind == BlockKind::Code) size = th.size - S(2);
+        if (b.kind == BlockKind::Quote) indent = S(12) * std::max(1, b.level);
+        if (b.kind == BlockKind::Spoiler) indent = S(10);
+        if (b.kind == BlockKind::ListItem) indent = S(14) * b.level;
+        if (b.kind == BlockKind::Code) indent = S(6);
         if (!firstBlock) y += th.size / 2;
         firstBlock = false;
 
@@ -716,11 +738,11 @@ Layout layoutRich(TextRenderer& tr, const RichText& rt, int width, const TextThe
             x = static_cast<float>(indent + hang);
             lineEmpty = true;
         };
-        auto addPiece = [&](const std::string& text, uint8_t style, float w) {
+        auto addPiece = [&](const std::string& text, uint8_t style, const std::string& href, float w) {
             FontStyle f = fontFor(style, b.kind);
             SDL_Color c = colorFor(style, b.kind, th);
             if (b.kind == BlockKind::Heading && b.level == 9) c = th.dim;
-            LaidRun r{x, text, size, f, c, false, (style & StyleStrike) != 0};
+            LaidRun r{x, text, size, f, c, false, (style & StyleStrike) != 0, href, style, w};
             line.runs.push_back(std::move(r));
             x += w;
             lineEmpty = false;
@@ -732,7 +754,7 @@ Layout layoutRich(TextRenderer& tr, const RichText& rt, int width, const TextThe
             float ww = 0;
             std::vector<float> pw;
             for (const Piece& p : w.pieces) {
-                pw.push_back(tr.measure(p.text, size, fontFor(p.style, b.kind)));
+                pw.push_back((p.style & StyleEmoji) ? size * 1.3f : tr.measure(p.text, size, fontFor(p.style, b.kind)));
                 ww += pw.back();
             }
             float sp = (w.spaceBefore && !lineEmpty) ? spaceW : 0;
@@ -742,10 +764,15 @@ Layout layoutRich(TextRenderer& tr, const RichText& rt, int width, const TextThe
             }
             x += sp;
             if (ww <= width - x) {
-                for (size_t k = 0; k < w.pieces.size(); ++k) addPiece(w.pieces[k].text, w.pieces[k].style, pw[k]);
+                for (size_t k = 0; k < w.pieces.size(); ++k) addPiece(w.pieces[k].text, w.pieces[k].style, w.pieces[k].href, pw[k]);
             } else {
                 // Break inside the word (long URLs, code).
                 for (const Piece& p : w.pieces) {
+                    if (p.style & StyleEmoji) {
+                        if (x + size * 1.3f > width && !lineEmpty) flush();
+                        addPiece(p.text, p.style, p.href, size * 1.3f);
+                        continue;
+                    }
                     FontStyle f = fontFor(p.style, b.kind);
                     std::string chunk;
                     float cw = 0;
@@ -755,7 +782,7 @@ Layout layoutRich(TextRenderer& tr, const RichText& rt, int width, const TextThe
                         uint32_t cp = nextCodepoint(p.text, i);
                         float a = tr.advance(cp, size, f);
                         if (x + cw + a > width && (!chunk.empty() || !lineEmpty)) {
-                            if (!chunk.empty()) addPiece(chunk, p.style, cw);
+                            if (!chunk.empty()) addPiece(chunk, p.style, p.href, cw);
                             flush();
                             chunk.clear();
                             cw = 0;
@@ -763,7 +790,7 @@ Layout layoutRich(TextRenderer& tr, const RichText& rt, int width, const TextThe
                         chunk.append(p.text, s0, i - s0);
                         cw += a;
                     }
-                    if (!chunk.empty()) addPiece(chunk, p.style, cw);
+                    if (!chunk.empty()) addPiece(chunk, p.style, p.href, cw);
                 }
             }
             // Hanging indent after a list bullet.
@@ -789,7 +816,8 @@ Layout layoutPlain(TextRenderer& tr, const std::string& text, int width, int siz
 }
 
 void drawLayout(SDL_Renderer* r, TextRenderer& tr, const Layout& l, int x, int y, int maxLines, int clipTop,
-                int clipBottom) {
+                int clipBottom, const std::function<void(const LaidRun&, const SDL_Rect&)>& onRun) {
+    auto S = [](int v) { return static_cast<int>(std::lround(v * gTextScale)); };
     int n = 0;
     for (const LaidLine& line : l.lines) {
         if (maxLines >= 0 && n >= maxLines) break;
@@ -799,12 +827,12 @@ void drawLayout(SDL_Renderer* r, TextRenderer& tr, const Layout& l, int x, int y
         if (line.kind == BlockKind::Quote) {
             SDL_SetRenderDrawColor(r, 90, 90, 110, 255);
             for (int q = 0; q < std::max(1, line.level); ++q) {
-                SDL_Rect bar{x + q * 12 + 2, ly, 3, line.height};
+                SDL_Rect bar{x + q * S(12) + S(2), ly, S(3), line.height};
                 SDL_RenderFillRect(r, &bar);
             }
         } else if (line.kind == BlockKind::Spoiler) {
             SDL_SetRenderDrawColor(r, 140, 110, 60, 255);
-            SDL_Rect bar{x + 2, ly, 3, line.height};
+            SDL_Rect bar{x + S(2), ly, S(3), line.height};
             SDL_RenderFillRect(r, &bar);
         } else if (line.kind == BlockKind::Code) {
             SDL_SetRenderDrawColor(r, 20, 20, 26, 255);
@@ -812,6 +840,14 @@ void drawLayout(SDL_Renderer* r, TextRenderer& tr, const Layout& l, int x, int y
             SDL_RenderFillRect(r, &bg);
         }
         for (const LaidRun& run : line.runs) {
+            if (onRun && !run.href.empty() && !(run.span & StyleEmoji))
+                onRun(run, {x + static_cast<int>(run.x), ly, static_cast<int>(run.w), line.height});
+            if (run.span & StyleEmoji) {
+                int side = run.size * 5 / 4;
+                if (tr.inlineImage)
+                    tr.inlineImage(run.href, {x + static_cast<int>(run.x), ly + (line.height - side) / 2, side, side});
+                continue;
+            }
             float w = tr.draw(run.text, static_cast<float>(x) + run.x, static_cast<float>(ly), run.size, run.font,
                               run.color);
             if (run.strike) {

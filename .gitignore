@@ -10,3 +10,12 @@ scripts/.deps-only.sh
 settings.ini
 state.ini
 cache/
+run-touch/
+sessions.ini
+oauth.ini
+android/deps/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties

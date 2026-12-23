@@ -1,0 +1,60 @@
+plugins { id "com.android.application" }
+
+// Version: one source of truth in the top-level CMakeLists.txt.
+def root = rootProject.projectDir.parentFile
+def ver = (new File(root, "CMakeLists.txt").text =~ /project\(pocketfedi VERSION (\d+)\.(\d+)\.(\d+)/)
+ver.find()
+def (major, minor, patch) = [ver.group(1) as int, ver.group(2) as int, ver.group(3) as int]
+
+android {
+    namespace "io.github.mr3sepz.pocketfedi"
+    compileSdk 35
+    ndkVersion System.getenv("POCKETFEDI_NDK") ?: "27.3.13750724"
+    defaultConfig {
+        applicationId "io.github.mr3sepz.pocketfedi"
+        minSdk 26
+        targetSdk 35
+        versionCode major * 10000 + minor * 100 + patch
+        versionName "$major.$minor.$patch"
+        ndk { abiFilters "arm64-v8a", "x86_64" }
+        externalNativeBuild { cmake {
+            arguments "-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+        } }
+    }
+    signingConfigs {
+        // Public development key (it is in this repository), so that every
+        // build can be installed over the previous one. See android/README.md.
+        dev {
+            storeFile file("dev.keystore")
+            storePassword "pocketfedi"
+            keyAlias "pocketfedi"
+            keyPassword "pocketfedi"
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.dev; applicationIdSuffix ".test"; externalNativeBuild { cmake { arguments "-DCMAKE_BUILD_TYPE=Release" } } }
+        release { signingConfig signingConfigs.dev; minifyEnabled false }
+    }
+    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt" } }
+    sourceSets.main {
+        java.srcDirs += new File(root, "android/deps/src/SDL/android-project/app/src/main/java")
+        assets.srcDirs = [layout.buildDirectory.dir("assets").get().asFile]
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
+
+// Fonts, certificates and demo data are shared with the handheld version.
+tasks.register("collectAssets", Sync) {
+    into layout.buildDirectory.dir("assets/data")
+    from(new File(root, "assets"))
+    from(new File(root, "fixtures")) { into "fixtures" }
+}
+preBuild.dependsOn collectAssets
+
+dependencies {
+    implementation "androidx.core:core:1.15.0"
+    implementation "androidx.media3:media3-exoplayer:1.5.1"
+    implementation "androidx.media3:media3-exoplayer-hls:1.5.1"
+    implementation "androidx.media3:media3-ui:1.5.1"
+}

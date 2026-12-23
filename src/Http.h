@@ -30,10 +30,20 @@ namespace http {
 // Call once at start. caFile: PEM bundle (cacert.pem); fixturesDir for demo://.
 void init(const std::string& caFile, const std::string& fixturesDir, const std::string& userAgent);
 void cleanup();
+// Ends running transfers quickly (at exit).
+void abortAll();
 
 HttpResponse perform(const HttpRequest& req);
 HttpResponse get(const std::string& url, const std::vector<std::string>& headers = {});
 HttpResponse postJson(const std::string& url, const std::string& json, const std::vector<std::string>& headers = {});
+
+// POST/PUT/DELETE with a JSON body.
+HttpResponse sendJson(const std::string& method, const std::string& url, const std::string& json,
+                      const std::vector<std::string>& headers = {});
+// Multipart form: text fields plus one file.
+HttpResponse postFile(const std::string& url, const std::vector<std::pair<std::string, std::string>>& fields,
+                      const std::string& fileField, const std::string& fileName, const std::string& mime,
+                      const std::string& bytes, const std::vector<std::string>& headers = {});
 
 std::string urlEncode(const std::string& s);
 

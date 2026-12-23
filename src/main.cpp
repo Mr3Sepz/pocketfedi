@@ -3,6 +3,7 @@
 #include "App.h"
 #include "Config.h"
 #include "Http.h"
+#include "Platform.h"
 
 #include <SDL.h>
 
@@ -32,6 +33,9 @@ void usage() {
 
 int main(int argc, char** argv) {
     AppOptions opt;
+#ifdef __ANDROID__
+    opt.touch = true;
+#endif
     bool demo = false, test = false;
     std::string fetchUrl;
     char* basePath = SDL_GetBasePath();
@@ -53,6 +57,12 @@ int main(int argc, char** argv) {
         else if (a == "--frames") opt.frames = std::atoi(next().c_str());
         else if (a == "--font-size") opt.fontSize = std::atoi(next().c_str());
         else if (a == "--with-state") opt.withState = true;
+        else if (a == "--touch") opt.touch = true;
+        else if (a == "--fake-system") platform::setFake(true);
+        else if (a == "--size") {
+            std::string v = next();
+            std::sscanf(v.c_str(), "%dx%d@%f", &opt.winW, &opt.winH, &opt.density);
+        } else if (a == "--hits") opt.hitsFile = next();
         else if (a == "--test") test = true;
         else if (a == "--fetch") fetchUrl = next();
         else if (a == "--help" || a == "-h") {
@@ -82,6 +92,10 @@ int main(int argc, char** argv) {
         if (c.load(opt.configPath, err) && c.getBool("general", "demo", false)) demo = true;
     }
     opt.userConfigPath = opt.configPath;
+    opt.demo = demo;
+#ifdef POCKETFEDI_VERSION
+    opt.version = POCKETFEDI_VERSION;
+#endif
     if (demo) opt.configPath = opt.fixturesDir + "/demo.ini";
     App app(opt);
     return app.run();

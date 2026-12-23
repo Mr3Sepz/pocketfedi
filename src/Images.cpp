@@ -127,6 +127,44 @@ ImageCache::~ImageCache() {
         for (SDL_Texture* t : kv.second->frames) SDL_DestroyTexture(t);
 }
 
+void ImageCache::setSizes(int avatar, int previewW, int fullW, int maxH) {
+    avatar_ = avatar;
+    previewW_ = previewW;
+    fullW_ = fullW;
+    maxH_ = maxH;
+}
+
+std::string ImageCache::cachedFile(const std::string& url) const {
+    if (diskDir_.empty()) return "";
+    std::string p = diskcache::pathFor(diskDir_, url);
+    return access(p.c_str(), R_OK) == 0 ? p : "";
+}
+
+void ImageCache::clearDisk() {
+    if (diskDir_.empty()) return;
+    std::string dir = diskDir_;
+    jobs_.image([dir] { diskcache::trim(dir, 0); });
+}
+
+void ImageCache::reset() {
+    for (auto it = entries_.begin(); it != entries_.end();) {
+        if (it->second->state == ImageEntry::Queued) {
+            ++it;
+            continue;
+        }
+        for (SDL_Texture* t : it->second->frames) SDL_DestroyTexture(t);
+        used_ -= it->second->bytes;
+        it = entries_.erase(it);
+    }
+}
+
+void ImageCache::forgetFailed() {
+    for (auto it = entries_.begin(); it != entries_.end();) {
+        if (it->second->state == ImageEntry::Failed) it = entries_.erase(it);
+        else ++it;
+    }
+}
+
 ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
     if (url.empty()) return nullptr;
     std::string key = url + suffix(cls);
@@ -145,6 +183,9 @@ ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
     ++pending_;
 
     ClassSpec sp = spec(cls);
+    if (cls == ImageClass::Avatar) sp.maxW = sp.maxH = avatar_;
+    if (cls == ImageClass::Preview) sp.maxW = previewW_, sp.maxH = std::min(maxH_, 4096);
+    if (cls == ImageClass::Full) sp.maxW = fullW_, sp.maxH = maxH_;
     auto alive = alive_;
     auto wanted = e->wanted;
     auto current = currentFrame_;

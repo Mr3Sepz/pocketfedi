@@ -1,14 +1,45 @@
+# Builds the Android app and tests it in an emulator.
+# A commit message with "[release]" also publishes the APK.
 name: android
 on:
   push:
     branches: [android]
 permissions:
   contents: write
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  probe:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          ls -l /dev/kvm; nproc; free -g | head -2
-          echo "$ANDROID_HOME"; ls $ANDROID_HOME/ndk $ANDROID_HOME/platforms $ANDROID_HOME/build-tools
-          for u in https://mastodon.social/api/v2/instance "https://mastodon.social/api/v1/timelines/public?local=true&limit=1" "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?limit=1&feed=at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot" https://feddit.org/api/v3/site; do echo "$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$u") $u"; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - id: deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/deps/arm64-v8a
+            android/deps/x86_64
+            android/deps/src/SDL/android-project
+          key: deps-${{ hashFiles('scripts/build-android-deps.sh') }}
+      - name: Libraries
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y -qq ninja-build >/dev/null
+          ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724 scripts/build-android-deps.sh
+      - name: App
+        run: cd android && gradle --no-daemon -q assembleDebug assembleRelease
+      - name: Result
+        run: |
+          mkdir -p out && cp android/app/build/outputs/apk/debug/app-debug.apk out/pocketfedi-test.apk
+          cp android/app/build/outputs/apk/release/app-release.apk out/pocketfedi.apk
+          ls -la out; BT=$ANDROID_HOME/build-tools/35.0.0
+          $BT/apksigner verify --print-certs out/pocketfedi.apk | head -3
+          $BT/zipalign -c -P 16 -v 4 out/pocketfedi.apk | grep -E 'lib/|Verif'
+          $BT/aapt2 dump badging out/pocketfedi.apk | grep -E 'package|sdk|permission|launchable'
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: out }

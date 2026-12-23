@@ -8,12 +8,42 @@
 #include <algorithm>
 #include <ctime>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <chrono>
+#include <thread>
 #include <functional>
 #include <map>
 #include <set>
 #include <cstring>
 
 using nlohmann::json;
+
+// ------------------------------------------------------------ sessions.ini
+
+SessionStore::SessionStore(std::string path) : path_(std::move(path)) {
+    std::string ignored;
+    data_.load(path_, ignored);
+}
+std::string SessionStore::get(const std::string& section, const std::string& key) const {
+    std::lock_guard<std::mutex> lock(m_);
+    return data_.get(section, key);
+}
+void SessionStore::put(const std::string& section, const std::vector<std::pair<std::string, std::string>>& values) {
+    std::lock_guard<std::mutex> lock(m_);
+    for (const auto& v : values) data_.set(section, v.first, v.second);
+    save();
+}
+void SessionStore::erase(const std::string& section) {
+    std::lock_guard<std::mutex> lock(m_);
+    data_.erase(section);
+    save();
+}
+void SessionStore::save() const {
+    std::string err;
+    if (!data_.save(path_, "; Anmeldesitzungen, von pocketfedi geschrieben - nicht weitergeben", err))
+        std::fprintf(stderr, "sessions: %s\n", err.c_str());
+}
 
 namespace {
 
@@ -94,6 +124,65 @@ PostPtr localPost(Platform p, const Author& a, const std::string& text) {
     return post;
 }
 
+bool readAll(const std::string& path, std::string& out) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return false;
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    out = ss.str();
+    return !out.empty();
+}
+
+// Custom emoji (":blobcat:") in names are removed, in texts they become
+// spans that the UI draws as small pictures.
+using EmojiMap = std::map<std::string, std::string>;
+EmojiMap emojiMap(const json& list) {
+    EmojiMap m;
+    if (list.is_array())
+        for (const auto& e : list) {
+            std::string code = str(e, "shortcode"), url = str(e, "static_url");
+            if (url.empty()) url = str(e, "url");
+            if (!code.empty() && !url.empty()) m[":" + code + ":"] = url;
+        }
+    return m;
+}
+std::string stripEmojis(std::string name, const json& list) {
+    for (const auto& e : emojiMap(list)) {
+        size_t p;
+        while ((p = name.find(e.first)) != std::string::npos) name.erase(p, e.first.size());
+    }
+    while (!name.empty() && name.back() == ' ') name.pop_back();
+    while (!name.empty() && name.front() == ' ') name.erase(0, 1);
+    return name;
+}
+void applyEmojis(RichText& rt, const json& list) {
+    EmojiMap m = emojiMap(list);
+    if (m.empty()) return;
+    for (Block& b : rt.blocks) {
+        std::vector<Span> out;
+        for (const Span& sp : b.spans) {
+            std::string rest = sp.text;
+            for (;;) {
+                size_t best = std::string::npos;
+                const std::pair<const std::string, std::string>* hit = nullptr;
+                for (const auto& e : m) {
+                    size_t p = rest.find(e.first);
+                    if (p < best) {
+                        best = p;
+                        hit = &e;
+                    }
+                }
+                if (!hit) break;
+                if (best > 0) out.push_back({rest.substr(0, best), sp.style, sp.href});
+                out.push_back({hit->first, StyleEmoji, hit->second});
+                rest.erase(0, best + hit->first.size());
+            }
+            if (!rest.empty()) out.push_back({rest, sp.style, sp.href});
+        }
+        b.spans = std::move(out);
+    }
+}
+
 PostPtr header(ItemKind kind, Platform p) {
     auto h = std::make_shared<Post>();
     h->kind = kind;
@@ -108,7 +197,7 @@ bool parseJson(const HttpResponse& r, json& out, std::string& error) {
         if (r.status == 0) error = r.error.empty() ? "keine Verbindung" : r.error;
         else if (r.status == 429) error = "Zu viele Anfragen (HTTP 429) - pausiert, sp\xC3\xA4ter mit SELECT neu laden";
         else if (r.status == 401 || r.status == 403) {
-            error = "HTTP " + std::to_string(r.status) + ": Zugang abgelehnt - Token/Passwort pr\xC3\xBC" "fen";
+            error = "Zugang abgelehnt - bitte neu anmelden (HTTP " + std::to_string(r.status) + ")";
             if (r.body.find("scope") != std::string::npos || r.body.find("not allowed") != std::string::npos)
                 error = "HTTP " + std::to_string(r.status) + ": Token ohne Schreibrecht (Berechtigungen pr\xC3\xBC" "fen)";
         }
@@ -119,7 +208,18 @@ bool parseJson(const HttpResponse& r, json& out, std::string& error) {
                 std::string m = str(e, "error_description");
                 if (m.empty()) m = str(e, "message");
                 if (m.empty()) m = str(e, "error");
-                if (!m.empty()) error += ": " + m;
+                static const std::map<std::string, std::string> known = {
+                    {"incorrect_login", "Benutzername oder Passwort falsch"},
+                    {"missing_totp_token", "Zwei-Faktor-Code fehlt"},
+                    {"incorrect_totp_token", "Zwei-Faktor-Code falsch"},
+                    {"rate_limit_error", "zu viele Anfragen, bitte sp\xC3\xA4ter erneut"},
+                    {"couldnt_find_community", "Community nicht gefunden"},
+                    {"couldnt_find_person", "Person nicht gefunden"},
+                    {"not_logged_in", "nicht angemeldet"},
+                };
+                auto k = known.find(m);
+                if (k != known.end()) error = k->second;
+                else if (!m.empty()) error += ": " + m;
             }
         }
         return false;
@@ -168,7 +268,7 @@ PostPtr parseMastodon(const json& j, Platform platform, const std::string& host)
     p->sortTime = parseIsoTime(str(j, "created_at"));
     if (reblog.is_object()) {
         const json& by = obj(j, "account");
-        p->boostedBy = str(by, "display_name");
+        p->boostedBy = stripEmojis(str(by, "display_name"), obj(by, "emojis"));
         if (p->boostedBy.empty()) p->boostedBy = str(by, "username");
         p->boostedById = "id:" + str(by, "id");
         s = &reblog;
@@ -180,7 +280,7 @@ PostPtr parseMastodon(const json& j, Platform platform, const std::string& host)
     p->createdAt = parseIsoTime(str(st, "created_at"));
     if (!p->sortTime) p->sortTime = p->createdAt;
     const json& acc = obj(st, "account");
-    p->author.displayName = str(acc, "display_name");
+    p->author.displayName = stripEmojis(str(acc, "display_name"), obj(acc, "emojis"));
     if (p->author.displayName.empty()) p->author.displayName = str(acc, "username");
     std::string acct = str(acc, "acct");
     if (acct.find('@') == std::string::npos && !host.empty()) acct += "@" + host;
@@ -193,7 +293,36 @@ PostPtr parseMastodon(const json& j, Platform platform, const std::string& host)
 
     std::vector<std::string> inlineImages;
     p->body = parseHtml(str(st, "content"), &inlineImages);
-    p->contentWarning = decodeEntities(str(st, "spoiler_text"));
+    applyEmojis(p->body, obj(st, "emojis"));
+    p->contentWarning = stripEmojis(decodeEntities(str(st, "spoiler_text")), obj(st, "emojis"));
+    p->visibility = str(st, "visibility");
+    p->bookmarked = flag(st, "bookmarked");
+    for (const auto& m : obj(st, "mentions")) {
+        std::string h = str(m, "acct");
+        if (h.find('@') == std::string::npos && !host.empty()) h += "@" + host;
+        p->mentions.push_back({str(m, "id"), "@" + h});
+        // Mentions in the text open the profile directly, without a search.
+        std::string mu = str(m, "url");
+        for (Block& b : p->body.blocks)
+            for (Span& sp : b.spans)
+                if ((sp.style & StyleMention) && !mu.empty() && sp.href == mu) sp.href = "id:" + str(m, "id");
+    }
+    const json& poll = obj(st, "poll");
+    if (poll.is_object()) {
+        p->poll = std::make_shared<Poll>();
+        Poll& q = *p->poll;
+        q.id = str(poll, "id");
+        q.multiple = flag(poll, "multiple");
+        q.expired = flag(poll, "expired");
+        q.voted = flag(poll, "voted");
+        q.expiresAt = parseIsoTime(str(poll, "expires_at"));
+        q.votes = static_cast<int>(num(poll, "votes_count"));
+        for (const auto& o : obj(poll, "options"))
+            q.options.push_back({stripEmojis(str(o, "title"), obj(poll, "emojis")), static_cast<int>(num(o, "votes_count")), false});
+        for (const auto& v : obj(poll, "own_votes"))
+            if (v.is_number_integer() && v.get<int>() >= 0 && v.get<size_t>() < q.options.size())
+                q.options[v.get<size_t>()].mine = true;
+    }
     p->sensitive = flag(st, "sensitive");
     p->parentId = str(st, "in_reply_to_id");
     std::string replyAcc = str(st, "in_reply_to_account_id");
@@ -255,7 +384,7 @@ PostPtr parseMastodonAccount(const json& acc, Platform platform, const std::stri
     PostPtr a = header(ItemKind::Account, platform);
     a->id = str(acc, "id");
     a->author.id = "id:" + a->id;
-    a->author.displayName = str(acc, "display_name");
+    a->author.displayName = stripEmojis(str(acc, "display_name"), obj(acc, "emojis"));
     if (a->author.displayName.empty()) a->author.displayName = str(acc, "username");
     std::string acct = str(acc, "acct");
     if (acct.find('@') == std::string::npos && !host.empty()) acct += "@" + host;
@@ -264,6 +393,7 @@ PostPtr parseMastodonAccount(const json& acc, Platform platform, const std::stri
     a->bannerUrl = str(acc, "header_static");
     if (a->bannerUrl.find("missing.png") != std::string::npos) a->bannerUrl.clear();
     a->body = parseHtml(str(acc, "note"));
+    applyEmojis(a->body, obj(acc, "emojis"));
     a->followers = static_cast<int>(num(acc, "followers_count"));
     a->following = static_cast<int>(num(acc, "following_count"));
     a->postsCount = static_cast<int>(num(acc, "statuses_count"));
@@ -279,9 +409,29 @@ public:
     }
     Platform platform() const override { return platform_; }
     std::string label() const override { return host_; }
+    std::string accountName() const override { return self_.handle; }
+
+    // Marks own posts and drops the own handle from the list of mentions.
+    PostPtr parseMastodon(const json& j, Platform pl, const std::string& host) {
+        PostPtr p = ::parseMastodon(j, pl, host);
+        if (p && !selfId_.empty()) {
+            p->isSelf = p->author.id == "id:" + selfId_;
+            for (size_t i = p->mentions.size(); i-- > 0;)
+                if (p->mentions[i].first == selfId_) p->mentions.erase(p->mentions.begin() + static_cast<long>(i));
+        }
+        return p;
+    }
+    void restore() {
+        if (sessions && selfId_.empty() && !token_.empty()) selfId_ = sessions->get(section, "self_id");
+    }
 
     FetchResult fetch(bool reset) override {
         FetchResult r;
+        restore();
+        if (!token_.empty() && selfId_.empty()) {
+            std::string ignored;
+            selfRef(ignored);
+        }
         if (reset) maxId_.clear();
         std::string path = "/api/v1/timelines/home";
         if (timeline_ == "local") path = "/api/v1/timelines/public?local=true";
@@ -412,12 +562,64 @@ public:
     ComposeCaps composeCaps() const override {
         ComposeCaps c;
         c.reply = !token_.empty();
-        c.post = !token_.empty() && platform_ == Platform::Mastodon; // Pixelfed: posts need a photo
+        c.post = !token_.empty();
         c.maxChars = 500;
+        c.maxImages = 4;
+        c.visibility = c.contentWarning = true;
+        if (platform_ == Platform::Pixelfed && !token_.empty()) {
+            c.post = c.needsImage = true;
+        }
         return c;
     }
 
+    std::string remove(const Post& p) override {
+        json j;
+        std::string error;
+        parseJson(http::sendJson("DELETE", base_ + "/api/v1/statuses/" + p.id, "", auth()), j, error);
+        return error;
+    }
+
+    std::string votePoll(Post& p, const std::vector<int>& choices) override {
+        if (!p.poll) return "keine Umfrage";
+        json j;
+        std::string error;
+        json body = {{"choices", choices}};
+        if (!parseJson(http::postJson(base_ + "/api/v1/polls/" + p.poll->id + "/votes", body.dump(), auth()), j, error))
+            return error;
+        auto q = std::make_shared<Poll>(*p.poll); // the list may still draw the old one
+        q->voted = true;
+        q->votes = std::max(q->votes + 1, static_cast<int>(num(j, "votes_count")));
+        const json& opts = obj(j, "options");
+        for (size_t i = 0; i < q->options.size(); ++i) {
+            bool mine = std::find(choices.begin(), choices.end(), static_cast<int>(i)) != choices.end();
+            q->options[i].mine = mine;
+            if (opts.is_array() && i < opts.size()) q->options[i].votes = static_cast<int>(num(opts[i], "votes_count"));
+            else if (mine) ++q->options[i].votes;
+        }
+        p.poll = q;
+        return "";
+    }
+
+    FetchResult bookmarks(PageCursor& c) override {
+        FetchResult r;
+        if (token_.empty() || (c.started && c.value.empty())) {
+            r.end = true;
+            return r;
+        }
+        c.started = true;
+        HttpResponse resp = http::get(base_ + "/api/v1/bookmarks?limit=30" + (c.value.empty() ? "" : "&max_id=" + c.value), auth());
+        json j;
+        if (!parseJson(resp, j, r.error)) return r;
+        if (j.is_array())
+            for (const auto& s : j)
+                if (PostPtr p = parseMastodon(s, platform_, host_)) r.posts.push_back(p);
+        c.value = linkNextMaxId(resp.link);
+        r.end = c.value.empty();
+        return r;
+    }
+
     std::string selfRef(std::string& error) override {
+        restore();
         if (!selfId_.empty()) return "id:" + selfId_;
         if (token_.empty()) {
             error = "kein Token in config.ini";
@@ -427,6 +629,7 @@ public:
         if (!parseJson(http::get(base_ + "/api/v1/accounts/verify_credentials", auth()), j, error)) return "";
         selfId_ = str(j, "id");
         if (PostPtr a = parseMastodonAccount(j, platform_, host_)) self_ = a->author;
+        if (sessions && !selfId_.empty()) sessions->put(section, {{"self_id", selfId_}});
         return selfId_.empty() ? "" : "id:" + selfId_;
     }
 
@@ -488,7 +691,7 @@ public:
         for (const auto& n : j) {
             std::string type = str(n, "type");
             const json& acc = obj(n, "account");
-            std::string who = str(acc, "display_name");
+            std::string who = stripEmojis(str(acc, "display_name"), obj(acc, "emojis"));
             if (who.empty()) who = str(acc, "username");
             std::string line;
             if (type == "mention") line = "\xF0\x9F\x92\xAC " + who + " hat dich erw\xC3\xA4hnt";
@@ -516,6 +719,17 @@ public:
     std::string publish(const Compose& c, PostPtr& created) override {
         json body = {{"status", c.text}, {"visibility", c.visibility.empty() ? "public" : c.visibility}};
         if (c.replyTo) body["in_reply_to_id"] = c.replyTo->id;
+        if (!c.contentWarning.empty()) body["spoiler_text"] = c.contentWarning;
+        if (c.sensitive || !c.contentWarning.empty()) body["sensitive"] = true;
+        if (!c.media.empty()) {
+            json ids = json::array();
+            for (const Attachment& a : c.media) {
+                std::string id, err;
+                if (!uploadMedia(a, id, err)) return "Bild hochladen: " + err;
+                ids.push_back(id);
+            }
+            body["media_ids"] = ids;
+        }
         std::vector<std::string> h = auth();
         if (!c.idempotency.empty()) h.push_back("Idempotency-Key: " + c.idempotency);
         json j;
@@ -539,12 +753,14 @@ public:
         std::string verb;
         if (a == Action::Like || a == Action::Upvote) verb = on ? "favourite" : "unfavourite";
         else if (a == Action::Boost) verb = on ? "reblog" : "unreblog";
+        else if (a == Action::Bookmark) verb = on ? "bookmark" : "unbookmark";
         else return "nicht unterst\xC3\xBCtzt";
         json j;
         std::string error;
         if (!parseJson(http::postJson(base_ + "/api/v1/statuses/" + p.id + "/" + verb, "{}", auth()), j, error))
             return error;
-        if (verb.find("favourite") != std::string::npos) {
+        if (a == Action::Bookmark) p.bookmarked = on;
+        else if (verb.find("favourite") != std::string::npos) {
             if (p.liked != on) p.likes += on ? 1 : -1;
             p.liked = on;
         } else {
@@ -555,6 +771,35 @@ public:
     }
 
 private:
+    bool uploadMedia(const Attachment& a, std::string& id, std::string& error) {
+        std::string bytes;
+        if (!readAll(a.path, bytes)) {
+            error = "Datei nicht lesbar";
+            return false;
+        }
+        std::vector<std::pair<std::string, std::string>> fields;
+        if (!a.alt.empty()) fields.push_back({"description", a.alt});
+        std::string file = a.mime == "image/png" ? "bild.png" : "bild.jpg";
+        json j;
+        // Pixelfed only has the older v1 endpoint on many servers.
+        bool v2 = platform_ == Platform::Mastodon;
+        HttpResponse resp = http::postFile(base_ + (v2 ? "/api/v2/media" : "/api/v1/media"), fields, "file", file, a.mime, bytes, auth());
+        if (v2 && resp.status == 404) resp = http::postFile(base_ + "/api/v1/media", fields, "file", file, a.mime, bytes, auth());
+        if (!parseJson(resp, j, error)) return false;
+        id = str(j, "id");
+        if (id.empty() && num(j, "id") > 0) id = std::to_string(num(j, "id"));
+        if (id.empty()) {
+            error = "unerwartete Antwort";
+            return false;
+        }
+        // 202: still processing (large pictures); wait a little.
+        for (int i = 0; i < 10 && resp.status == 202; ++i) {
+            std::this_thread::sleep_for(std::chrono::seconds(1 + i / 3));
+            resp = http::get(base_ + "/api/v1/media/" + id, auth());
+            if (resp.status == 206) resp.status = 202;
+        }
+        return true;
+    }
     FetchResult& statusPage(std::string url, PageCursor& c, FetchResult& r) {
         if (!c.value.empty()) url += "&max_id=" + c.value;
         json j;
@@ -703,6 +948,7 @@ PostPtr parseBskyPost(const json& pv) {
     p->author.avatarUrl = smallAvatar(str(a, "avatar"));
     p->author.id = str(a, "did");
     const json& viewer = obj(pv, "viewer");
+    p->bookmarked = flag(viewer, "bookmarked");
     p->likeRef = str(viewer, "like");
     p->boostRef = str(viewer, "repost");
     p->liked = !p->likeRef.empty();
@@ -775,6 +1021,14 @@ public:
     Platform platform() const override { return Platform::Bluesky; }
     std::string label() const override { return handle_.empty() ? "bsky (öffentlich)" : handle_; }
 
+    std::string accountName() const override { return handle_; }
+    PostPtr own(PostPtr p) {
+        if (p && !did_.empty()) p->isSelf = p->author.id == did_;
+        return p;
+    }
+    PostPtr parseBskyPost(const json& j) { return own(::parseBskyPost(j)); }
+    PostPtr parseBskyFeedItem(const json& j) { return own(::parseBskyFeedItem(j)); }
+
     FetchResult fetch(bool reset) override {
         FetchResult r;
         if (reset) cursor_.clear();
@@ -845,7 +1099,10 @@ public:
         if (!c.started) {
             json j;
             if (!call(base + "/xrpc/app.bsky.actor.getProfile?actor=" + http::urlEncode(actor), j, r.error)) return r;
-            if (PostPtr h = parseBskyActor(j)) r.posts.push_back(h);
+            if (PostPtr h = parseBskyActor(j)) {
+                h->isSelf = !did_.empty() && h->id == did_;
+                r.posts.push_back(h);
+            }
             c.started = true;
         } else if (c.value.empty()) {
             r.end = true;
@@ -907,7 +1164,35 @@ public:
         ComposeCaps c;
         c.post = c.reply = canAct();
         c.maxChars = 300;
+        c.maxImages = 4;
         return c;
+    }
+
+    std::string remove(const Post& p) override {
+        std::string error;
+        if (!ensureSession(error)) return error;
+        json j;
+        json body = {{"repo", did_}, {"collection", "app.bsky.feed.post"}, {"rkey", p.id.substr(p.id.rfind('/') + 1)}};
+        return post(pds_ + "/xrpc/com.atproto.repo.deleteRecord", body, j, error) ? "" : error;
+    }
+
+    FetchResult bookmarks(PageCursor& c) override {
+        FetchResult r;
+        if (!canAct() || (c.started && c.value.empty())) {
+            r.end = true;
+            return r;
+        }
+        if (!ensureSession(r.error)) return r;
+        c.started = true;
+        std::string url = pds_ + "/xrpc/app.bsky.bookmark.getBookmarks?limit=30";
+        if (!c.value.empty()) url += "&cursor=" + http::urlEncode(c.value);
+        json j;
+        if (!call(url, j, r.error)) return r;
+        c.value = str(j, "cursor");
+        for (const auto& b : obj(j, "bookmarks"))
+            if (PostPtr p = parseBskyPost(obj(b, "item"))) r.posts.push_back(p);
+        r.end = c.value.empty();
+        return r;
     }
 
     std::string selfRef(std::string& error) override {
@@ -1045,9 +1330,29 @@ public:
             std::string rootCid = t.rootUri.empty() ? t.cid : t.rootCid;
             record["reply"] = {{"root", {{"uri", rootUri}, {"cid", rootCid}}}, {"parent", {{"uri", t.id}, {"cid", t.cid}}}};
         }
+        if (!c.media.empty()) {
+            json images = json::array();
+            for (const Attachment& a : c.media) {
+                json blob;
+                if (!uploadBlob(a, blob, error)) return "Bild hochladen: " + error;
+                json im = {{"image", blob}, {"alt", a.alt}};
+                if (a.width > 0 && a.height > 0) im["aspectRatio"] = {{"width", a.width}, {"height", a.height}};
+                images.push_back(im);
+            }
+            record["embed"] = {{"$type", "app.bsky.embed.images"}, {"images", images}};
+        }
         json body = {{"repo", did_}, {"collection", "app.bsky.feed.post"}, {"record", record}};
+        // The record key belongs to the draft: after a timeout the retry finds
+        // the post that did arrive instead of creating a second one.
+        bool keyed = c.idempotency.size() == 13;
+        if (keyed) body["rkey"] = c.idempotency;
         json j;
-        if (!post(pds_ + "/xrpc/com.atproto.repo.createRecord", body, j, error)) return error;
+        if (!post(pds_ + "/xrpc/com.atproto.repo.createRecord", body, j, error)) {
+            std::string ignored;
+            if (!keyed || !call(pds_ + "/xrpc/com.atproto.repo.getRecord?repo=" + http::urlEncode(did_) +
+                                    "&collection=app.bsky.feed.post&rkey=" + c.idempotency, j, ignored))
+                return error;
+        }
         std::string uri = str(j, "uri");
         json pj;
         std::string ignored;
@@ -1073,9 +1378,18 @@ public:
     bool canAct() const override { return !handle_.empty() && !password_.empty(); }
     std::string act(Post& p, Action a, bool on) override {
         if (a == Action::Upvote) a = Action::Like;
-        if (a != Action::Like && a != Action::Boost) return "nicht unterst\xC3\xBCtzt";
+        if (a != Action::Like && a != Action::Boost && a != Action::Bookmark) return "nicht unterst\xC3\xBCtzt";
         std::string error;
         if (!ensureSession(error)) return error;
+        if (a == Action::Bookmark) {
+            json out, body = {{"uri", p.id}};
+            if (on) body["cid"] = p.cid;
+            if (!post(pds_ + (on ? "/xrpc/app.bsky.bookmark.createBookmark" : "/xrpc/app.bsky.bookmark.deleteBookmark"), body, out,
+                      error))
+                return error;
+            p.bookmarked = on;
+            return "";
+        }
         bool like = a == Action::Like;
         std::string collection = like ? "app.bsky.feed.like" : "app.bsky.feed.repost";
         std::string& ref = like ? p.likeRef : p.boostRef;
@@ -1115,11 +1429,45 @@ private:
         }
         return true;
     }
+    static bool sessionGone(const HttpResponse& r) {
+        return r.status == 401 || (r.status == 400 && (r.body.find("ExpiredToken") != std::string::npos ||
+                                                       r.body.find("InvalidToken") != std::string::npos));
+    }
+    bool uploadBlob(const Attachment& a, json& blob, std::string& error) {
+        HttpRequest req;
+        req.method = "POST";
+        req.url = pds_ + "/xrpc/com.atproto.repo.uploadBlob";
+        req.timeoutSec = 120;
+        if (!readAll(a.path, req.body)) {
+            error = "Datei nicht lesbar";
+            return false;
+        }
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            ++http::apiRequests;
+            req.headers = {"Authorization: Bearer " + access_, "Content-Type: " + a.mime, "Accept: application/json"};
+            HttpResponse resp = http::perform(req);
+            if (attempt == 0 && sessionGone(resp)) {
+                if (!refresh(error)) return false;
+                continue;
+            }
+            json j;
+            if (!parseJson(resp, j, error)) return false;
+            blob = obj(j, "blob");
+            if (!blob.is_object()) error = "unerwartete Antwort";
+            return blob.is_object();
+        }
+        return false;
+    }
     bool post(const std::string& url, const json& body, json& out, std::string& error) {
         HttpResponse resp = http::postJson(url, body.dump(), {"Authorization: Bearer " + access_});
-        if (resp.status == 400 && resp.body.find("ExpiredToken") != std::string::npos) {
+        if (sessionGone(resp)) {
             if (!refresh(error)) return false;
             resp = http::postJson(url, body.dump(), {"Authorization: Bearer " + access_});
+        }
+        // Some calls (bookmarks) answer 200 with an empty body.
+        if (resp.ok() && resp.body.empty()) {
+            out = json::object();
+            return true;
         }
         return parseJson(resp, out, error);
     }
@@ -1177,11 +1525,29 @@ private:
         }
         return facets;
     }
+    void keep() {
+        if (sessions && service_.compare(0, 7, "demo://") != 0)
+            sessions->put(section, {{"access", access_}, {"refresh", refresh_}, {"did", did_}, {"pds", pds_}, {"user", handle_}});
+    }
     bool ensureSession(std::string& error) {
         if (!access_.empty()) return true;
+        if (sessions && !restored_) { // session of an earlier start
+            restored_ = true;
+            if (sessions->get(section, "user") == handle_ && !sessions->get(section, "refresh").empty()) {
+                access_ = sessions->get(section, "access");
+                refresh_ = sessions->get(section, "refresh");
+                did_ = sessions->get(section, "did");
+                pds_ = sessions->get(section, "pds");
+                if (!access_.empty() && !did_.empty() && !pds_.empty()) return true;
+            }
+        }
         json body = {{"identifier", handle_}, {"password", password_}};
         json j;
-        if (!parseJson(http::postJson(service_ + "/xrpc/com.atproto.server.createSession", body.dump()), j, error)) {
+        HttpResponse resp = http::postJson(service_ + "/xrpc/com.atproto.server.createSession", body.dump());
+        if (!parseJson(resp, j, error)) {
+            if (resp.body.find("AuthFactorTokenRequired") != std::string::npos)
+                error = "bitte ein App-Passwort verwenden, nicht das normale Passwort";
+            else if (resp.status == 401) error = "Handle oder App-Passwort falsch";
             error = "Anmeldung: " + error;
             return false;
         }
@@ -1197,20 +1563,26 @@ private:
             error = "Anmeldung: kein Token erhalten";
             return false;
         }
+        keep();
         return true;
     }
     bool refresh(std::string& error) {
         HttpRequest req;
         req.method = "POST";
-        req.url = service_ + "/xrpc/com.atproto.server.refreshSession";
+        req.url = pds_ + "/xrpc/com.atproto.server.refreshSession";
         req.headers = {"Authorization: Bearer " + refresh_, "Accept: application/json"};
         json j;
-        if (!parseJson(http::perform(req), j, error)) {
+        ++http::apiRequests;
+        HttpResponse resp = http::perform(req);
+        if (!parseJson(resp, j, error)) {
+            // No connection or server trouble: keep the session for later.
+            if (resp.status == 0 || resp.status == 429 || resp.status >= 500) return false;
             access_.clear();
-            return ensureSession(error);
+            return ensureSession(error); // log in again with the app password
         }
         access_ = str(j, "accessJwt");
         refresh_ = str(j, "refreshJwt");
+        keep();
         return !access_.empty();
     }
     bool call(const std::string& url, json& j, std::string& error) {
@@ -1220,7 +1592,7 @@ private:
             return h;
         };
         HttpResponse resp = http::get(url, hdr());
-        if (resp.status == 400 && resp.body.find("ExpiredToken") != std::string::npos) {
+        if (!access_.empty() && sessionGone(resp)) {
             if (!refresh(error)) return false;
             resp = http::get(url, hdr());
         }
@@ -1229,7 +1601,7 @@ private:
 
     std::string service_, handle_, password_, feed_;
     std::string access_, refresh_, pds_, cursor_, did_;
-    bool started_ = false;
+    bool started_ = false, restored_ = false;
 };
 
 // ================================================================== Lemmy
@@ -1250,6 +1622,7 @@ PostPtr parseLemmyPost(const json& pv, const std::string& host) {
     p->author.id = p->author.handle;
     p->author.avatarUrl = pictrsThumb(str(creator, "avatar"), 96);
     p->myVote = static_cast<int>(num(pv, "my_vote"));
+    p->bookmarked = flag(pv, "saved");
     const json& com = obj(pv, "community");
     p->community = str(com, "name") + "@" + hostOf(str(com, "actor_id"));
     p->sensitive = flag(post, "nsfw") || flag(com, "nsfw");
@@ -1311,6 +1684,7 @@ PostPtr parseLemmyComment(const json& cv) {
     p->author.id = p->author.handle;
     p->author.avatarUrl = pictrsThumb(str(creator, "avatar"), 96);
     p->myVote = static_cast<int>(num(cv, "my_vote"));
+    p->bookmarked = flag(cv, "saved");
     const json& onPost = obj(cv, "post");
     if (onPost.is_object()) {
         p->threadId = std::to_string(num(onPost, "id"));
@@ -1378,8 +1752,9 @@ PostPtr parseLemmyCommunity(const json& cv) {
 
 class LemmySource : public Source {
 public:
-    LemmySource(std::string instance, std::string user, std::string pass, std::string listing, std::string sort)
-        : base_(stripSlash(instance)), user_(std::move(user)), pass_(std::move(pass)), listing_(std::move(listing)),
+    LemmySource(std::string instance, std::string user, std::string pass, std::string listing, std::string sort,
+                std::string totp = "")
+        : totp_(std::move(totp)), base_(stripSlash(instance)), user_(std::move(user)), pass_(std::move(pass)), listing_(std::move(listing)),
           sort_(std::move(sort)) {
         host_ = hostOf(base_);
         if (listing_.empty()) listing_ = user_.empty() ? "All" : "Subscribed";
@@ -1387,6 +1762,15 @@ public:
     }
     Platform platform() const override { return Platform::Lemmy; }
     std::string label() const override { return user_.empty() ? host_ : user_ + "@" + host_; }
+
+    std::string accountName() const override { return self_; }
+    PostPtr own(PostPtr p) {
+        if (p && !self_.empty()) p->isSelf = p->author.handle == self_;
+        return p;
+    }
+    PostPtr parseLemmyPost(const json& j, const std::string& host) { return own(::parseLemmyPost(j, host)); }
+    PostPtr parseLemmyComment(const json& j) { return own(::parseLemmyComment(j)); }
+    PostPtr parseLemmyPerson(const json& j) { return own(::parseLemmyPerson(j)); }
 
     FetchResult fetch(bool reset) override {
         FetchResult r;
@@ -1399,7 +1783,7 @@ public:
         if (!cursor_.empty()) url += "&page_cursor=" + http::urlEncode(cursor_);
         else if (page_ > 1) url += "&page=" + std::to_string(page_);
         json j;
-        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        if (!lget(url, j, r.error)) return r;
         for (const auto& pv : obj(j, "posts"))
             if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
         cursor_ = str(j, "next_page");
@@ -1413,7 +1797,7 @@ public:
         if (!user_.empty() && !login(r.error)) return r;
         json pj;
         std::string postId = post.threadId.empty() ? post.id : post.threadId;
-        if (parseJson(http::get(base_ + "/api/v3/post?id=" + postId, auth()), pj, r.error))
+        if (lget(base_ + "/api/v3/post?id=" + postId, pj, r.error))
             r.thread.root = parseLemmyPost(obj(pj, "post_view"), host_);
         if (!r.thread.root) {
             r.error.clear();
@@ -1422,7 +1806,7 @@ public:
         json j;
         std::string url = base_ + "/api/v3/comment/list?post_id=" + postId +
                           "&sort=Top&type_=All&max_depth=8&limit=50";
-        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        if (!lget(url, j, r.error)) return r;
         // Build the tree from "0.12.34" paths, keep the server's order.
         std::map<std::string, std::vector<PostPtr>> children;
         std::vector<PostPtr> all;
@@ -1468,7 +1852,7 @@ public:
         std::string url = base_ + "/api/v3/user?sort=New&limit=20&page=" + std::to_string(c.page) +
                           "&username=" + http::urlEncode(name);
         json j;
-        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        if (!lget(url, j, r.error)) return r;
         if (!c.started) {
             if (PostPtr h = parseLemmyPerson(obj(j, "person_view"))) r.posts.push_back(h);
             c.started = true;
@@ -1493,7 +1877,7 @@ public:
         if (!user_.empty() && !login(r.error)) return r;
         if (!c.started) {
             json cj;
-            if (!parseJson(http::get(base_ + "/api/v3/community?name=" + http::urlEncode(name), auth()), cj, r.error))
+            if (!lget(base_ + "/api/v3/community?name=" + http::urlEncode(name), cj, r.error))
                 return r;
             if (PostPtr h = parseLemmyCommunity(obj(cj, "community_view"))) r.posts.push_back(h);
             c.started = true;
@@ -1502,7 +1886,7 @@ public:
         if (!c.value.empty()) url += "&page_cursor=" + http::urlEncode(c.value);
         else if (c.page > 1) url += "&page=" + std::to_string(c.page);
         json j;
-        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        if (!lget(url, j, r.error)) return r;
         size_t before = r.posts.size();
         for (const auto& pv : obj(j, "posts"))
             if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
@@ -1518,7 +1902,7 @@ public:
         if (!user_.empty() && !login(r.error)) return r;
         json j;
         std::string url = base_ + "/api/v3/search?type_=All&listing_type=All&sort=TopAll&limit=10&q=" + http::urlEncode(q);
-        if (!parseJson(http::get(url, auth()), j, r.error)) return r;
+        if (!lget(url, j, r.error)) return r;
         for (const auto& pv : obj(j, "users"))
             if (PostPtr h = parseLemmyPerson(pv)) r.posts.push_back(h);
         for (const auto& cv : obj(j, "communities"))
@@ -1532,7 +1916,53 @@ public:
         ComposeCaps c;
         c.reply = c.post = canAct(); // new posts only inside a community
         c.maxChars = 10000;
+        c.maxImages = 1;
         return c;
+    }
+
+    std::string remove(const Post& p) override {
+        std::string error;
+        if (!login(error)) return error;
+        bool comment = !p.id.empty() && p.id[0] == 'c';
+        json body = {{"deleted", true}};
+        body[comment ? "comment_id" : "post_id"] = std::atoll(p.id.c_str() + (comment ? 1 : 0));
+        json j;
+        return lpost("POST", base_ + (comment ? "/api/v3/comment/delete" : "/api/v3/post/delete"), body, j, error) ? "" : error;
+    }
+
+    FetchResult communities(PageCursor& c) override {
+        FetchResult r;
+        if (!login(r.error)) return r;
+        json j;
+        if (!lget(base_ + "/api/v3/community/list?type_=Subscribed&sort=TopAll&limit=50&page=" + std::to_string(c.page), j, r.error)) return r;
+        c.started = true;
+        int n = 0;
+        for (const auto& cv : obj(j, "communities"))
+            if (PostPtr h = parseLemmyCommunity(cv)) {
+                h->sortTime -= (c.page - 1) * 50 + n++; // keep the server's order
+                r.posts.push_back(h);
+            }
+        ++c.page;
+        r.end = n < 50;
+        return r;
+    }
+
+    FetchResult bookmarks(PageCursor& c) override {
+        FetchResult r;
+        if (!canAct()) {
+            r.end = true;
+            return r;
+        }
+        if (!login(r.error)) return r;
+        json j;
+        if (!lget(base_ + "/api/v3/post/list?limit=25&type_=All&sort=New&saved_only=true&page=" + std::to_string(c.page), j, r.error))
+            return r;
+        c.started = true;
+        ++c.page;
+        for (const auto& pv : obj(j, "posts"))
+            if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
+        r.end = obj(j, "posts").size() < 25;
+        return r;
     }
 
     std::string selfRef(std::string& error) override {
@@ -1540,7 +1970,8 @@ public:
             error = "kein Login in config.ini";
             return "";
         }
-        return user_;
+        if (!login(error)) return "";
+        return self_.empty() ? user_ : self_;
     }
 
     std::string follow(Post& a, bool on) override {
@@ -1549,7 +1980,7 @@ public:
         if (!login(error)) return error;
         json body = {{"community_id", std::atoll(a.numericId.c_str())}, {"follow", on}};
         json j;
-        if (!parseJson(http::postJson(base_ + "/api/v3/community/follow", body.dump(), auth()), j, error)) return error;
+        if (!lpost("POST", base_ + "/api/v3/community/follow", body, j, error)) return error;
         std::string sub = str(obj(j, "community_view"), "subscribed");
         a.iFollow = sub.empty() ? on : (sub == "Subscribed" || sub == "Pending");
         return "";
@@ -1566,8 +1997,7 @@ public:
         std::string page = "&page=" + std::to_string(c.page++);
         json rj, mj;
         size_t before = 0;
-        if (parseJson(http::get(base_ + "/api/v3/user/replies?sort=New&limit=20&unread_only=false" + page, auth()), rj,
-                      r.error)) {
+        if (lget(base_ + "/api/v3/user/replies?sort=New&limit=20&unread_only=false" + page, rj, r.error)) {
             for (const auto& v : obj(rj, "replies")) {
                 if (PostPtr p = parseLemmyComment(v)) {
                     p->notifLine = "\xE2\x86\xA9 " + p->author.displayName + " hat geantwortet";
@@ -1580,8 +2010,7 @@ public:
         }
         before = r.posts.size();
         std::string err2;
-        if (parseJson(http::get(base_ + "/api/v3/user/mention?sort=New&limit=20&unread_only=false" + page, auth()), mj,
-                      err2)) {
+        if (lget(base_ + "/api/v3/user/mention?sort=New&limit=20&unread_only=false" + page, mj, err2)) {
             for (const auto& v : obj(mj, "mentions")) {
                 if (PostPtr p = parseLemmyComment(v)) {
                     p->notifLine = "\xF0\x9F\x92\xAC " + p->author.displayName + " hat dich erw\xC3\xA4hnt";
@@ -1601,10 +2030,17 @@ public:
         std::string error;
         if (!login(error)) return error;
         json j;
+        std::string picture;
+        if (!c.media.empty() && !uploadPicture(c.media[0], picture, error)) return "Bild hochladen: " + error;
         if (c.community) {
             json body = {{"name", c.title}, {"community_id", std::atoll(c.community->numericId.c_str())}};
             if (!c.text.empty()) body["body"] = c.text;
-            if (!parseJson(http::postJson(base_ + "/api/v3/post", body.dump(), auth()), j, error)) return error;
+            if (!picture.empty()) {
+                body["url"] = picture;
+                if (!c.media[0].alt.empty()) body["alt_text"] = c.media[0].alt;
+            }
+            if (c.sensitive) body["nsfw"] = true;
+            if (!lpost("POST", base_ + "/api/v3/post", body, j, error)) return error;
             created = parseLemmyPost(obj(j, "post_view"), host_);
             if (!created) {
                 Author me;
@@ -1619,14 +2055,16 @@ public:
         if (!c.replyTo) return "Lemmy: neue Beitr\xC3\xA4ge nur in einer Community";
         const Post& t = *c.replyTo;
         bool toComment = !t.id.empty() && t.id[0] == 'c';
-        json body = {{"content", c.text}};
+        std::string text = c.text;
+        if (!picture.empty()) text += (text.empty() ? "" : "\n\n") + ("![" + c.media[0].alt + "](" + picture + ")");
+        json body = {{"content", text}};
         if (toComment) {
             body["post_id"] = std::atoll(t.threadId.c_str());
             body["parent_id"] = std::atoll(t.id.c_str() + 1);
         } else {
             body["post_id"] = std::atoll(t.id.c_str());
         }
-        if (!parseJson(http::postJson(base_ + "/api/v3/comment", body.dump(), auth()), j, error)) return error;
+        if (!lpost("POST", base_ + "/api/v3/comment", body, j, error)) return error;
         created = parseLemmyComment(obj(j, "comment_view"));
         if (!created) {
             Author me;
@@ -1646,15 +2084,21 @@ public:
         if (a == Action::Boost) return "Lemmy kennt kein Teilen";
         std::string error;
         if (!login(error)) return error;
+        if (a == Action::Bookmark) {
+            bool com = !p.id.empty() && p.id[0] == 'c';
+            json sb = {{"save", on}}, sj;
+            sb[com ? "comment_id" : "post_id"] = std::atoll(p.id.c_str() + (com ? 1 : 0));
+            if (!lpost("PUT", base_ + (com ? "/api/v3/comment/save" : "/api/v3/post/save"), sb, sj, error)) return error;
+            p.bookmarked = on;
+            return "";
+        }
         int score = 0;
         if (on) score = a == Action::Downvote ? -1 : 1;
         bool comment = !p.id.empty() && p.id[0] == 'c';
         json body = comment ? json{{"comment_id", std::atoll(p.id.c_str() + 1)}, {"score", score}}
                             : json{{"post_id", std::atoll(p.id.c_str())}, {"score", score}};
         json j;
-        if (!parseJson(http::postJson(base_ + (comment ? "/api/v3/comment/like" : "/api/v3/post/like"), body.dump(),
-                                      auth()),
-                       j, error))
+        if (!lpost("POST", base_ + (comment ? "/api/v3/comment/like" : "/api/v3/post/like"), body, j, error))
             return error;
         p.score += score - p.myVote;
         p.myVote = score;
@@ -1663,9 +2107,75 @@ public:
     }
 
 private:
+    // The server treats an old session as "not logged in"; then log in again
+    // once and repeat the call.
+    static bool sessionGone(const HttpResponse& r) {
+        return r.status == 401 || (r.status == 400 && (r.body.find("not_logged_in") != std::string::npos ||
+                                                       r.body.find("incorrect_login") != std::string::npos));
+    }
+    bool again(std::string& error) {
+        if (user_.empty() || jwt_.empty()) return false;
+        jwt_.clear();
+        if (sessions) sessions->erase(section);
+        return login(error);
+    }
+    bool lget(const std::string& url, json& j, std::string& error) {
+        HttpResponse r = http::get(url, auth());
+        if (sessionGone(r) && again(error)) r = http::get(url, auth());
+        return parseJson(r, j, error);
+    }
+    bool lpost(const std::string& method, const std::string& url, const json& body, json& j, std::string& error) {
+        HttpResponse r = http::sendJson(method, url, body.dump(), auth());
+        if (sessionGone(r) && again(error)) r = http::sendJson(method, url, body.dump(), auth());
+        return parseJson(r, j, error);
+    }
+    bool uploadPicture(const Attachment& a, std::string& url, std::string& error) {
+        std::string bytes;
+        if (!readAll(a.path, bytes)) {
+            error = "Datei nicht lesbar";
+            return false;
+        }
+        HttpResponse resp = http::postFile(base_ + "/pictrs/image", {}, "images[]", a.mime == "image/png" ? "bild.png" : "bild.jpg",
+                                           a.mime, bytes, auth());
+        json j;
+        if (!parseJson(resp, j, error)) return false;
+        const json& files = obj(j, "files");
+        std::string file = files.is_array() && !files.empty() ? str(files[0], "file") : "";
+        if (file.empty()) {
+            error = str(j, "msg").empty() ? "unerwartete Antwort" : str(j, "msg");
+            return false;
+        }
+        url = base_ + "/pictrs/image/" + file;
+        return true;
+    }
+    // Who am I? Also tells whether a stored session still works: Lemmy answers
+    // public requests with an expired session as if nobody was logged in.
+    bool whoami(bool& valid, std::string& error) {
+        json j;
+        if (!parseJson(http::get(base_ + "/api/v3/site", auth()), j, error)) return false;
+        const json& person = obj(obj(obj(j, "my_user"), "local_user_view"), "person");
+        valid = person.is_object();
+        if (valid) self_ = str(person, "name") + "@" + hostOf(str(person, "actor_id"));
+        return true;
+    }
     bool login(std::string& error) {
         if (!jwt_.empty()) return true;
+        if (sessions && !restored_ && sessions->get(section, "user") == user_) {
+            restored_ = true;
+            jwt_ = sessions->get(section, "jwt");
+            if (!jwt_.empty()) {
+                bool valid = false;
+                if (!whoami(valid, error)) {
+                    jwt_.clear();
+                    restored_ = false; // no connection: try the same session next time
+                    return false;
+                }
+                if (valid) return true;
+                jwt_.clear();
+            }
+        }
         json body = {{"username_or_email", user_}, {"password", pass_}};
+        if (!totp_.empty()) body["totp_2fa_token"] = totp_;
         json j;
         if (!parseJson(http::postJson(base_ + "/api/v3/user/login", body.dump()), j, error)) {
             error = "Anmeldung: " + error;
@@ -1673,17 +2183,22 @@ private:
         }
         jwt_ = str(j, "jwt");
         if (jwt_.empty()) {
-            error = "Anmeldung: kein Token (E-Mail bestätigt?)";
+            error = "Anmeldung: kein Token (E-Mail best\xC3\xA4tigt?)";
             return false;
         }
+        bool valid = false;
+        std::string ignored;
+        whoami(valid, ignored);
+        if (sessions && base_.compare(0, 7, "demo://") != 0) sessions->put(section, {{"jwt", jwt_}, {"user", user_}});
         return true;
     }
     std::vector<std::string> auth() const {
         if (jwt_.empty()) return {};
         return {"Authorization: Bearer " + jwt_};
     }
-    std::string base_, host_, user_, pass_, listing_, sort_, jwt_, cursor_;
+    std::string totp_, base_, host_, user_, pass_, listing_, sort_, jwt_, cursor_, self_;
     int page_ = 1;
+    bool restored_ = false;
 };
 
 } // namespace
@@ -1693,7 +2208,8 @@ PostPtr mastodonStatus(const std::string& text, Platform p) {
     return parseMastodon(j, p, "test.social");
 }
 
-std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vector<std::string>& warnings) {
+std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vector<std::string>& warnings,
+                                                   std::shared_ptr<SessionStore> sessions) {
     std::vector<std::unique_ptr<Source>> out;
     // Accept "@name.bsky.social" / "@user" as well.
     auto cleanName = [](std::string v) {
@@ -1737,8 +2253,9 @@ std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vecto
             std::string user = cleanName(cfg.get(sec, "username"));
             if (user.empty()) std::fprintf(stderr, "config [%s]: ohne username - nur \xC3\xB6" "ffentliche Beitr\xC3\xA4ge\n", sec.c_str());
             src = std::make_unique<LemmySource>(cfg.get(sec, "instance"), user, cfg.get(sec, "password"),
-                                                cfg.get(sec, "listing"), cfg.get(sec, "sort"));
+                                                cfg.get(sec, "listing"), cfg.get(sec, "sort"), cfg.get(sec, "totp"));
         }
+        src->sessions = sessions;
         src->section = sec;
         src->name = cfg.get(sec, "name");
         out.push_back(std::move(src));
@@ -1746,4 +2263,60 @@ std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vecto
     for (const char* k : {"mastodon", "pixelfed", "bluesky", "lemmy"})
         if (!seenKinds.count(k)) std::fprintf(stderr, "config [%s]: nicht aktiv - Abschnitt fehlt\n", k);
     return out;
+}
+
+// ================================================================= OAuth
+
+namespace {
+const char* kScopes = "read write:statuses write:favourites write:follows write:media write:bookmarks";
+const char* kScopesPixelfed = "read write follow";
+} // namespace
+
+std::string cleanInstance(const std::string& input) {
+    std::string v;
+    for (char c : input)
+        if (!std::isspace(static_cast<unsigned char>(c))) v += c;
+    bool plainHttp = v.compare(0, 7, "http://") == 0;
+    size_t p = v.find("://");
+    if (p != std::string::npos) v = v.substr(p + 3);
+    v = v.substr(0, v.find_first_of("/?#"));
+    size_t at = v.rfind('@'); // "@me@host" or an address
+    if (at != std::string::npos) v = v.substr(at + 1);
+    for (char& c : v) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (v.empty() || (v.find('.') == std::string::npos && v.find(':') == std::string::npos)) return "";
+    return (plainHttp ? "http://" : "https://") + v;
+}
+
+std::string oauthRegister(const std::string& base, const std::string& redirect, OAuthApp& app) {
+    json body = {{"client_name", "pocketfedi"},
+                 {"redirect_uris", redirect},
+                 {"scopes", app.pixelfed ? kScopesPixelfed : kScopes},
+                 {"website", "https://github.com/Mr3Sepz/pocketfedi"}};
+    json j;
+    std::string error;
+    if (!parseJson(http::postJson(base + "/api/v1/apps", body.dump()), j, error)) return error;
+    app.base = base;
+    app.redirect = redirect;
+    app.clientId = str(j, "client_id");
+    if (app.clientId.empty() && num(j, "client_id") > 0) app.clientId = std::to_string(num(j, "client_id"));
+    app.clientSecret = str(j, "client_secret");
+    return app.clientId.empty() || app.clientSecret.empty() ? "unerwartete Antwort des Servers" : "";
+}
+
+std::string oauthAuthorizeUrl(const OAuthApp& app, const std::string& state) {
+    // The scopes must match the registration; Pixelfed is told apart by them.
+    return app.base + "/oauth/authorize?response_type=code&client_id=" + http::urlEncode(app.clientId) +
+           "&redirect_uri=" + http::urlEncode(app.redirect) + "&scope=" + http::urlEncode(app.pixelfed ? kScopesPixelfed : kScopes) +
+           "&state=" + http::urlEncode(state);
+}
+
+std::string oauthToken(const OAuthApp& app, const std::string& code, std::string& token) {
+    json body = {{"grant_type", "authorization_code"}, {"code", code},
+                 {"client_id", app.clientId}, {"client_secret", app.clientSecret},
+                 {"redirect_uri", app.redirect}, {"scope", app.pixelfed ? kScopesPixelfed : kScopes}};
+    json j;
+    std::string error;
+    if (!parseJson(http::postJson(app.base + "/oauth/token", body.dump()), j, error)) return error;
+    token = str(j, "access_token");
+    return token.empty() ? "kein Zugang erhalten" : "";
 }

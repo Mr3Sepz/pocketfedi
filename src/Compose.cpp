@@ -2,9 +2,12 @@
 #include "App.h"
 
 #include "Http.h"
+#include "Platform.h"
 #include "UiConst.h"
 
 #include <algorithm>
+#include <chrono>
+#include <random>
 #include <cstdlib>
 #include <ctime>
 
@@ -12,8 +15,26 @@ using namespace ui;
 
 namespace {
 
-const char* kVisibilities[] = {"public", "unlisted", "private"};
-const char* kVisibilityNames[] = {"\xC3\xB6" "ffentlich", "nicht gelistet", "nur Follower"};
+const char* kVisibilities[] = {"public", "unlisted", "private", "direct"};
+const char* kVisibilityNames[] = {"\xC3\xB6" "ffentlich", "nicht gelistet", "nur Follower", "nur Erw\xC3\xA4hnte"};
+
+// Time-ordered 13 character key (an AT Protocol "TID"): record key of the
+// post on Bluesky, Idempotency-Key on Mastodon.
+std::string makeKey() {
+    static const char* a = "234567abcdefghijklmnopqrstuvwxyz";
+    static uint64_t last = 0;
+    uint64_t us = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+                                            std::chrono::system_clock::now().time_since_epoch()).count());
+    if (us <= last) us = last + 1;
+    last = us;
+    uint64_t v = ((us & 0x1FFFFFFFFFFFFFULL) << 10) | (static_cast<uint64_t>(std::random_device{}()) & 0x3FF);
+    std::string s(13, '2');
+    for (int i = 12; i >= 0; --i) {
+        s[static_cast<size_t>(i)] = a[v & 31];
+        v >>= 5;
+    }
+    return s;
+}
 
 const std::vector<std::vector<std::string>> kComposeKeys = {
     {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-"},
@@ -78,12 +99,36 @@ void App::openCompose(int source, const PostPtr& replyTo, const PostPtr& communi
     if (replyTo) c->header = "\xE2\x86\xA9 Antwort an " + replyTo->author.displayName + "  \xC2\xB7  " + account;
     else if (community) c->header = "\xE2\x9C\x8F Neuer Beitrag in !" + community->tagName;
     else c->header = "\xE2\x9C\x8F Neuer Beitrag  \xC2\xB7  " + std::string(platformName(src.platform())) + " " + account;
-    c->draftKey = std::to_string(source) + "|" + (replyTo ? replyTo->key() : community ? community->key() : "new");
+    c->draftKey = src.section + "|" + (replyTo ? replyTo->key() : community ? community->key() : "new");
     auto d = drafts_.find(c->draftKey);
     c->text = d != drafts_.end() ? d->second : prefill;
     c->cursor = c->text.size();
-    // Replies to followers-only posts stay followers-only.
-    c->visibility = 0;
+    if (draftTitles_.count(c->draftKey)) c->title = draftTitles_[c->draftKey];
+    // A reply is never more public than the post it answers.
+    if (replyTo)
+        for (int i = 0; i < 4; ++i)
+            if (replyTo->visibility == kVisibilities[i]) c->visibility = i;
+    if (platform::native()) {
+        PendingPost pp;
+        pp.req = c->req;
+        pp.source = source;
+        pp.epoch = epoch_;
+        nlohmann::json m = {{"do", "compose"}, {"key", c->draftKey}, {"text", c->text}, {"max", caps.maxChars}, {"images", caps.maxImages},
+                            {"needsImage", caps.needsImage && !replyTo}, {"titleField", c->needsTitle}, {"cw", caps.contentWarning},
+                            {"nsfw", community != nullptr}, {"account", std::string(platformName(src.platform())) + " \xC2\xB7 " + account}};
+        m["header"] = replyTo ? "Antwort an " + replyTo->author.displayName : community ? "Neuer Beitrag in !" + community->tagName : "Neuer Beitrag";
+        m["quote"] = replyTo ? (replyTo->title.empty() ? replyTo->body.plain() : replyTo->title) : "";
+        if (replyTo) m["cwText"] = replyTo->contentWarning;
+        if (caps.visibility) {
+            m["visibilities"] = nlohmann::json::array();
+            for (int i = 0; i < (src.platform() == Platform::Pixelfed ? 3 : 4); ++i)
+                m["visibilities"].push_back({{"value", kVisibilities[i]}, {"label", kVisibilityNames[i]}});
+            m["visibility"] = kVisibilities[c->visibility];
+        }
+        pendingPosts_[c->draftKey] = pp;
+        platform::call(m);
+        return;
+    }
     compose_ = std::move(c);
 }
 
@@ -92,12 +137,20 @@ void App::openNewPostPicker() {
     m->title = "Neuer Beitrag mit \xE2\x80\xA6";
     for (size_t i = 0; i < sources_.size(); ++i) {
         Source& s = *sources_[i].src;
-        if (s.platform() == Platform::Lemmy) continue; // Lemmy: in a community (Y on a community)
         ComposeCaps caps = s.composeCaps();
+        if (s.platform() == Platform::Lemmy) {
+            // Lemmy posts belong to a community: choose it first.
+            if (touch && caps.post) {
+                int li = static_cast<int>(i);
+                m->items.push_back({"Lemmy  " + s.displayName() + " (Community w\xC3\xA4hlen)", [this, li] { openSubscriptions(li); }, true});
+            }
+            continue;
+        }
         int si = static_cast<int>(i);
         std::string label = std::string(platformName(s.platform())) + "  " + s.displayName();
-        if (s.platform() == Platform::Pixelfed) label += "  (nur mit Foto m\xC3\xB6glich)";
-        m->items.push_back({label, [this, si] { openCompose(si, nullptr, nullptr, ""); }, caps.post});
+        bool can = caps.post && (!caps.needsImage || platform::native());
+        if (caps.needsImage) label += platform::native() ? "  (mit Foto)" : "  (nur mit Foto m\xC3\xB6glich)";
+        m->items.push_back({label, [this, si] { openCompose(si, nullptr, nullptr, ""); }, can});
     }
     if (m->items.empty()) {
         toast("Kein Konto zum Posten eingerichtet");
@@ -137,7 +190,7 @@ void App::updateCompose() {
     if (repeat(Btn::R1)) c.cursor = nextCp(field, c.cursor);
     bool mastodonLike = sources_[c.source].src->platform() == Platform::Mastodon ||
                         sources_[c.source].src->platform() == Platform::Pixelfed;
-    if (pressed(Btn::R2) && mastodonLike) c.visibility = (c.visibility + 1) % 3;
+    if (pressed(Btn::R2) && mastodonLike) c.visibility = (c.visibility + 1) % 4;
     if (pressed(Btn::Y)) c.shift = !c.shift;
     auto insert = [&](const std::string& t) {
         field.insert(c.cursor, t);
@@ -179,6 +232,7 @@ void App::updateCompose() {
         // Keep the draft; it comes back when the same reply is opened again.
         if (!c.text.empty()) drafts_[c.draftKey] = c.text;
         else drafts_.erase(c.draftKey);
+        draftTitles_[c.draftKey] = c.title;
         compose_.reset();
         toast("Entwurf behalten", 1500);
         return;
@@ -206,27 +260,49 @@ void App::sendCompose() {
     req.text = c.text;
     req.title = c.title;
     req.visibility = kVisibilities[c.visibility];
-    // One key per draft: a retry after a timeout does not post twice (Mastodon).
-    static unsigned counter = 0;
-    req.idempotency = "pocketfedi-" + std::to_string(std::time(nullptr)) + "-" + std::to_string(++counter);
-    int si = c.source;
-    Source* src = sources_[si].src.get();
-    std::string draftKey = c.draftKey;
-    jobs_->api([this, src, req, si, draftKey]() {
+    publish(std::move(req), c.source, c.draftKey);
+}
+
+void App::publish(Compose req, int si, const std::string& draftKey) {
+    if (si < 0 || si >= static_cast<int>(sources_.size())) return;
+    // One key per draft and text: a retry after a timeout does not post twice.
+    std::string sendId = draftKey + "|" + req.title + "|" + req.text + "|" + std::to_string(req.media.size());
+    std::string& key = sendKeys_[sendId];
+    if (key.empty()) key = makeKey();
+    req.idempotency = key;
+    if (!busyActions_.insert("send|" + draftKey).second) return;
+    if (touch) toast(req.media.empty() ? "Sende \xE2\x80\xA6" : "Lade Bilder hoch \xE2\x80\xA6", 60000);
+    auto src = sources_[static_cast<size_t>(si)].src;
+    jobs_->api(si, [this, ep = epoch_, src, req, si, draftKey, sendId]() {
         auto created = std::make_shared<PostPtr>();
-        std::string err = src->publish(req, *created);
-        jobs_->runOnMain([this, err, created, req, si, draftKey]() {
-            if (!compose_) return;
+        std::string err = guardedText([&] { return src->publish(req, *created); });
+        jobs_->runOnMain([this, ep, err, created, req, si, draftKey, sendId]() {
+            busyActions_.erase("send|" + draftKey);
             if (!err.empty()) {
-                compose_->sending = false;
-                compose_->confirm = false;
-                toast("Nicht gesendet: " + err, 6000);
+                if (compose_) {
+                    compose_->sending = false;
+                    compose_->confirm = false;
+                }
+                toast("Nicht gesendet: " + err, 8000);
+                if (platform::native() && ep == epoch_) {
+                    // The input screen kept the draft (text and pictures).
+                    PostPtr r = req.replyTo, c = req.community;
+                    auto m = std::make_unique<ActionMenu>();
+                    m->title = "Nicht gesendet: " + err;
+                    m->items.push_back({"Entwurf \xC3\xB6" "ffnen und erneut versuchen", [this, si, r, c] { openCompose(si, r, c, ""); }, true});
+                    m->items.push_back({"Sp\xC3\xA4ter (Entwurf bleibt gespeichert)", nullptr, true});
+                    actions_ = std::move(m);
+                }
                 return;
             }
             drafts_.erase(draftKey);
+            draftTitles_.erase(draftKey);
+            sendKeys_.erase(sendId);
+            pendingPosts_.erase(draftKey);
+            if (platform::native()) platform::call({{"do", "composeSent"}, {"key", draftKey}});
             compose_.reset();
             toast("\xE2\x9C\x93 Gesendet", 2500);
-            if (*created) insertCreated(*created, req.replyTo, req.community, si);
+            if (ep == epoch_ && *created) insertCreated(*created, req.replyTo, req.community, si);
         });
     });
 }
@@ -388,8 +464,7 @@ void App::openOwnProfile() {
                                     return src.profile(ref, c);
                                 };
                                 v->pagers.push_back(pg);
-                                ListView* raw = v.get();
-                                views_.push_back(std::move(v));
+                                ListView* raw = pushView(std::move(v));
                                 loadView(raw, false);
                             }});
     }
@@ -417,9 +492,128 @@ void App::openNotifications() {
         toast("Benachrichtigungen brauchen ein Login/Token");
         return;
     }
-    ListView* raw = v.get();
-    views_.push_back(std::move(v));
+    ListView* raw = pushView(std::move(v));
     loadView(raw, false);
+}
+
+void App::openBookmarks() {
+    auto v = std::make_unique<ListView>();
+    v->kind = ViewKind::Bookmarks;
+    v->title = "Gespeicherte Beitr\xC3\xA4ge";
+    v->list.y = v->list.target = LIST_TOP;
+    for (size_t i = 0; i < sources_.size(); ++i) {
+        if (!sources_[i].src->canAct()) continue;
+        Pager pg;
+        pg.source = static_cast<int>(i);
+        pg.fetch = [](Source& s, PageCursor& c) { return s.bookmarks(c); };
+        v->pagers.push_back(pg);
+    }
+    if (v->pagers.empty()) {
+        toast("Daf\xC3\xBCr brauchst du ein angemeldetes Konto");
+        return;
+    }
+    ListView* raw = pushView(std::move(v));
+    loadView(raw, false);
+}
+
+void App::openSubscriptions(int source) {
+    auto v = std::make_unique<ListView>();
+    v->kind = ViewKind::Follows;
+    v->title = "Community w\xC3\xA4hlen";
+    v->list.y = v->list.target = LIST_TOP;
+    Pager pg;
+    pg.source = source;
+    pg.fetch = [](Source& s, PageCursor& c) { return s.communities(c); };
+    v->pagers.push_back(pg);
+    ListView* raw = pushView(std::move(v));
+    loadView(raw, false);
+}
+
+// Reply with everyone who takes part (Mastodon needs the names in the text).
+void App::replyTo(const PostPtr& p) {
+    int si = sourceFor(*p);
+    if (si < 0) return;
+    std::string prefill;
+    if (p->platform == Platform::Mastodon || p->platform == Platform::Pixelfed) {
+        std::set<std::string> have;
+        auto add = [&](const std::string& h) {
+            if (!h.empty() && have.insert(h).second) prefill += h + " ";
+        };
+        if (!p->isSelf) add(p->author.handle);
+        for (const auto& m : p->mentions) add(m.second);
+    }
+    openCompose(si, p, nullptr, prefill);
+}
+
+void App::runVote(const PostPtr& p, std::vector<int> choices) {
+    int si = sourceFor(*p);
+    if (si < 0 || choices.empty() || !p->poll) return;
+    if (!busyActions_.insert("vote|" + p->key()).second) return;
+    auto src = sources_[static_cast<size_t>(si)].src;
+    Post copy = *p;
+    PostPtr target = p;
+    jobs_->api(si, [this, ep = epoch_, src, copy, target, choices]() mutable {
+        std::string err = guardedText([&] { return src->votePoll(copy, choices); });
+        auto result = std::make_shared<Post>(copy);
+        jobs_->runOnMain([this, ep, err, result, target] {
+            busyActions_.erase("vote|" + target->key());
+            if (ep != epoch_) return;
+            if (!err.empty()) {
+                toast(err, 5000);
+                return;
+            }
+            Post now = *target;
+            now.poll = result->poll;
+            applyState(now, target);
+            pollPick_.erase(target->key());
+            toast("\xE2\x9C\x93 Abgestimmt", 2000);
+        });
+    });
+}
+
+void App::removePost(const std::string& key) {
+    auto gone = [&](const PostPtr& x) { return x && x->key() == key; };
+    all_.erase(std::remove_if(all_.begin(), all_.end(), gone), all_.end());
+    rebuildVisible();
+    for (size_t vi = views_.size(); vi-- > 0;) {
+        ListView& v = *views_[vi];
+        if (v.kind == ViewKind::Thread && gone(v.post)) {
+            views_.erase(views_.begin() + static_cast<long>(vi));
+            continue;
+        }
+        v.all.erase(std::remove_if(v.all.begin(), v.all.end(), gone), v.all.end());
+        CardList& l = v.list;
+        for (size_t i = l.items.size(); i-- > 0;)
+            if (gone(l.items[i])) {
+                l.items.erase(l.items.begin() + static_cast<long>(i));
+                l.modes.erase(l.modes.begin() + static_cast<long>(i));
+                if (l.sel > static_cast<int>(i)) --l.sel;
+            }
+        l.sel = std::clamp(l.sel, 0, std::max(0, static_cast<int>(l.items.size()) - 1));
+    }
+    cardCache_.clear();
+}
+
+void App::runDelete(const PostPtr& p) {
+    int si = sourceFor(*p);
+    if (si < 0) return;
+    if (!busyActions_.insert("delete|" + p->key()).second) return;
+    auto src = sources_[static_cast<size_t>(si)].src;
+    Post copy = *p;
+    std::string key = p->key();
+    jobs_->api(si, [this, ep = epoch_, src, copy, key] {
+        std::string err = guardedText([&] { return src->remove(copy); });
+        jobs_->runOnMain([this, ep, err, key] {
+            busyActions_.erase("delete|" + key);
+            if (ep != epoch_) return;
+            if (!err.empty()) {
+                toast("Nicht gel\xC3\xB6scht: " + err, 6000);
+                return;
+            }
+            removePost(key);
+            toast("Gel\xC3\xB6scht", 2000);
+        });
+    });
 }
 
 void App::openFollows(int source, const std::string& ref, bool followers, const std::string& title) {
@@ -431,24 +625,24 @@ void App::openFollows(int source, const std::string& ref, bool followers, const 
     pg.source = source;
     pg.fetch = [ref, followers](Source& s, PageCursor& c) { return s.follows(ref, followers, c); };
     v->pagers.push_back(pg);
-    ListView* raw = v.get();
-    views_.push_back(std::move(v));
+    ListView* raw = pushView(std::move(v));
     loadView(raw, false);
 }
 
 void App::runFollow(const PostPtr& account, bool on) {
     int si = sourceFor(*account);
     if (si < 0) return;
-    Source* src = sources_[si].src.get();
+    auto src = sources_[si].src;
     if (!src->canAct()) {
         toast("Folgen braucht ein Login/Token mit Schreibrecht");
         return;
     }
     Post copy = *account;
-    jobs_->api([this, src, copy, account, on]() mutable {
-        std::string err = src->follow(copy, on);
+    jobs_->api(si, [this, ep = epoch_, src, copy, account, on]() mutable {
+        std::string err = guardedText([&] { return src->follow(copy, on); });
         auto result = std::make_shared<Post>(copy);
-        jobs_->runOnMain([this, err, result, account, on]() {
+        jobs_->runOnMain([this, ep, err, result, account, on]() {
+            if (ep != epoch_) return;
             if (!err.empty()) {
                 toast(err, 5000);
                 return;

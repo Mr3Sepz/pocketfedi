@@ -1,8 +1,11 @@
 #include "Jobs.h"
 
+#include <chrono>
+#include <cstdio>
+#include <exception>
+
 Jobs::Jobs(int imageThreads) {
     img_.lifo = true;
-    threads_.emplace_back([this] { worker(api_); });
     for (int i = 0; i < imageThreads; ++i) threads_.emplace_back([this] { worker(img_); });
 }
 
@@ -10,7 +13,10 @@ Jobs::~Jobs() { stop(); }
 
 void Jobs::stop() {
     if (stop_.exchange(true)) return;
-    api_.cv.notify_all();
+    {
+        std::lock_guard<std::mutex> lock(apiM_);
+        for (auto& q : api_) q.second->cv.notify_all();
+    }
     img_.cv.notify_all();
     for (std::thread& t : threads_) t.join();
     threads_.clear();
@@ -21,7 +27,8 @@ void Jobs::worker(Queue& q) {
         std::function<void()> fn;
         {
             std::unique_lock<std::mutex> lock(q.m);
-            q.cv.wait(lock, [&] { return stop_ || !q.q.empty(); });
+            // (timeout: a stop signal between check and wait is not lost)
+            while (!stop_ && q.q.empty()) q.cv.wait_for(lock, std::chrono::milliseconds(500));
             if (stop_) return;
             if (q.lifo) {
                 fn = std::move(q.q.back());
@@ -32,17 +39,29 @@ void Jobs::worker(Queue& q) {
             }
             ++running_;
         }
-        fn();
+        try {
+            fn();
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "job: %s\n", e.what());
+        }
         --running_;
     }
 }
 
-void Jobs::api(std::function<void()> fn) {
-    {
-        std::lock_guard<std::mutex> lock(api_.m);
-        api_.q.push_back(std::move(fn));
+void Jobs::api(int lane, std::function<void()> fn) {
+    std::lock_guard<std::mutex> l(apiM_);
+    if (stop_) return;
+    auto& q = api_[lane];
+    if (!q) {
+        q = std::make_unique<Queue>();
+        Queue* raw = q.get();
+        threads_.emplace_back([this, raw] { worker(*raw); });
     }
-    api_.cv.notify_one();
+    {
+        std::lock_guard<std::mutex> lock(q->m);
+        q->q.push_back(std::move(fn));
+    }
+    q->cv.notify_one();
 }
 
 void Jobs::image(std::function<void()> fn) {
@@ -76,8 +95,12 @@ int Jobs::pumpMain(int max) {
 
 bool Jobs::idle() const {
     auto& self = const_cast<Jobs&>(*this);
-    std::lock_guard<std::mutex> a(self.api_.m);
+    std::lock_guard<std::mutex> l(self.apiM_);
+    for (auto& q : self.api_) {
+        std::lock_guard<std::mutex> a(q.second->m);
+        if (!q.second->q.empty()) return false;
+    }
     std::lock_guard<std::mutex> b(self.img_.m);
     std::lock_guard<std::mutex> c(self.mainM_);
-    return api_.q.empty() && img_.q.empty() && main_.empty() && running_ == 0;
+    return img_.q.empty() && main_.empty() && running_ == 0;
 }

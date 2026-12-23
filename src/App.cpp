@@ -1,6 +1,7 @@
 #include "App.h"
 
 #include "Http.h"
+#include "Platform.h"
 #include "UiConst.h"
 
 #include <stb/stb_image_write.h>
@@ -17,9 +18,11 @@ using namespace ui;
 App::App(AppOptions opt) : opt_(std::move(opt)) {}
 
 App::~App() {
+    http::abortAll();
     if (jobs_) jobs_->stop();
     images_.reset();
     text_.reset();
+    shapes_.reset();
     for (SDL_GameController* c : pads_) SDL_GameControllerClose(c);
     if (screen_) SDL_DestroyTexture(screen_);
     if (renderer_) SDL_DestroyRenderer(renderer_);
@@ -32,13 +35,22 @@ App::~App() {
 
 bool App::initSdl() {
     if (opt_.headless) SDL_SetHint(SDL_HINT_VIDEODRIVER, "dummy");
+    touch = opt_.touch;
+    if (touch) {
+        SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+        SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1"); // PC: the mouse is a finger
+        SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
+    }
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return false;
     }
     Uint32 wflags = SDL_WINDOW_SHOWN;
     if (opt_.fullscreen) wflags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-    window_ = SDL_CreateWindow("pocketfedi", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, W, H, wflags);
+    if (touch) wflags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
+    window_ = SDL_CreateWindow("pocketfedi", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, opt_.winW > 0 ? opt_.winW : W,
+                               opt_.winH > 0 ? opt_.winH : H, wflags);
     if (!window_) {
         std::fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
         return false;
@@ -57,24 +69,39 @@ bool App::initSdl() {
     SDL_GetRendererOutputSize(renderer_, &ow, &oh);
     std::fprintf(stderr, "renderer: %s, output %dx%d, max texture %dx%d\n", info.name, ow, oh,
                  info.max_texture_width, info.max_texture_height);
-    screen_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, W, H);
-    if (!screen_) {
-        std::fprintf(stderr, "render target: %s\n", SDL_GetError());
-        return false;
+    if (touch) {
+        density_ = opt_.density;
+        if (density_ <= 0) {
+            float dpi = 160;
+            if (SDL_GetDisplayDPI(0, &dpi, nullptr, nullptr) != 0 || dpi < 80) dpi = 160;
+            density_ = std::clamp(dpi / 160.0f, 1.0f, 5.0f);
+        }
+    } else {
+        screen_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, W, H);
+        if (!screen_) {
+            std::fprintf(stderr, "render target: %s\n", SDL_GetError());
+            return false;
+        }
     }
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
     for (int i = 0; i < SDL_NumJoysticks(); ++i)
         if (SDL_IsGameController(i))
             if (SDL_GameController* c = SDL_GameControllerOpen(i)) pads_.push_back(c);
-    SDL_ShowCursor(SDL_DISABLE);
+    if (!touch) SDL_ShowCursor(SDL_DISABLE);
     return true;
 }
 
 void App::startSources() {
     std::string err;
-    if (!cfg_.load(opt_.configPath, err)) {
+    cfg_ = Config{};
+    if (!cfg_.load(opt_.configPath, err) && !touch) {
         warnings_.push_back(err);
         return;
+    }
+    if (touch) {
+        std::string none;
+        user_ = Config{};
+        user_.load(opt_.userConfigPath, none);
     }
     // Display settings: config.ini (in demo mode the user's, not demo.ini),
     // then settings.ini, which the menu writes.
@@ -84,7 +111,7 @@ void App::startSources() {
         std::string ignored;
         if (user.load(opt_.userConfigPath, ignored)) display = user;
     }
-    fs_ = std::clamp(display.getInt("general", "font_size", 19), 12, 26);
+    fs_ = std::clamp(display.getInt("general", "font_size", touch ? 16 : 19), 12, 26);
     showSensitive_ = display.getBool("general", "show_sensitive", false);
     Config saved;
     std::string ignored;
@@ -92,11 +119,20 @@ void App::startSources() {
         fs_ = std::clamp(saved.getInt("display", "font_size", fs_), 12, 26);
         showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
         volume_ = std::clamp(saved.getInt("display", "volume", volume_), 0, 130);
+        recent_.clear();
+        for (int i = 0; i < 12; ++i) {
+            std::string q = saved.get("search", "q" + std::to_string(i));
+            if (!q.empty()) recent_.push_back(q);
+        }
     }
     savedFs_ = fs_;
     if (opt_.fontSize > 0) fs_ = std::clamp(opt_.fontSize, 12, 26);
+    if (touch) {
+        if (opt_.fontSize > 0) savedFs_ = fs_;
+        relayout();
+    }
     VideoPlayer::configure(display.getBool("video", "fast", true), display.getBool("video", "cpu_boost", true));
-    auto list = createSources(cfg_, warnings_);
+    auto list = createSources(cfg_, warnings_, opt_.demo ? nullptr : sessions_);
     for (auto& s : list) {
         SourceState st;
         st.src = std::move(s);
@@ -115,7 +151,8 @@ void App::startSources() {
 void App::refresh() {
     // At most one full reload every 10 seconds (SELECT can be pressed fast).
     if (lastRefreshMs_ != 0 && nowMs_ - lastRefreshMs_ < 10000) {
-        toast("Bitte kurz warten \xE2\x80\xA6");
+        if (!touch) toast("Bitte kurz warten \xE2\x80\xA6");
+        else toast("Gerade erst geladen", 1500);
         return;
     }
     lastRefreshMs_ = nowMs_ == 0 ? 1 : nowMs_;
@@ -126,17 +163,18 @@ void App::refresh() {
         s.loading = true;
         s.lastRequestMs = nowMs_;
         s.everRequested = true;
-        Source* src = s.src.get();
+        auto src = s.src;
         Platform plat = src->platform();
-        jobs_->api([this, src, plat, i]() {
-            auto res = std::make_shared<FetchResult>(src->fetch(true));
-            jobs_->runOnMain([this, res, plat, i]() {
+        jobs_->api(static_cast<int>(i), [this, ep = epoch_, src, plat, i]() {
+            auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] { return src->fetch(true); }));
+            jobs_->runOnMain([this, ep, res, plat, i]() {
+                if (ep != epoch_) return;
                 SourceState& st = sources_[i];
                 st.loading = false;
                 st.error = res->error;
                 st.end = res->end;
                 if (!res->error.empty()) {
-                    toast(std::string(platformName(plat)) + ": " + res->error);
+                    if (!touch) toast(std::string(platformName(plat)) + ": " + res->error); // phone: strip below the top bar
                     std::fprintf(stderr, "%s: %s\n", platformName(plat), res->error.c_str());
                     return;
                 }
@@ -162,7 +200,9 @@ void App::loadMore() {
     // beyond that (otherwise new pages would be cut off again right away and
     // requested over and over).
     if (all_.size() >= maxPosts()) {
-        if (!limitToastShown_) toast("Feed-Ende: max_posts erreicht (SELECT l\xC3\xA4" "dt neu)");
+        if (!limitToastShown_)
+            toast(touch ? "Ende des Feeds. Zum Aktualisieren ganz oben nach unten ziehen."
+                        : "Feed-Ende: max_posts erreicht (SELECT l\xC3\xA4" "dt neu)");
         limitToastShown_ = true;
         return;
     }
@@ -175,11 +215,12 @@ void App::loadMore() {
         s.loading = true;
         s.lastRequestMs = nowMs_;
         s.everRequested = true;
-        Source* src = s.src.get();
+        auto src = s.src;
         Platform plat = src->platform();
-        jobs_->api([this, src, plat, i]() {
-            auto res = std::make_shared<FetchResult>(src->fetch(false));
-            jobs_->runOnMain([this, res, plat, i]() {
+        jobs_->api(static_cast<int>(i), [this, ep = epoch_, src, plat, i]() {
+            auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] { return src->fetch(false); }));
+            jobs_->runOnMain([this, ep, res, plat, i]() {
+                if (ep != epoch_) return;
                 SourceState& st = sources_[i];
                 st.loading = false;
                 st.end = res->end || res->posts.empty();
@@ -347,9 +388,22 @@ void App::cycleFilter(int d) {
 }
 
 void App::rebuildVisible() {
+    // Keep the reading position when rows come and go.
+    PostPtr cur = feed_.sel >= 0 && feed_.sel < static_cast<int>(feed_.items.size()) ? feed_.items[static_cast<size_t>(feed_.sel)] : nullptr;
     feed_.items.clear();
-    for (const PostPtr& p : all_)
-        if (filterMatches(*p)) feed_.items.push_back(p);
+    // The same public post can arrive through two accounts: show it once.
+    std::unordered_map<std::string, int> urls;
+    for (const PostPtr& p : all_) {
+        if (!filterMatches(*p)) continue;
+        if (!p->url.empty()) {
+            auto it = urls.emplace(p->url, p->source);
+            if (!it.second && it.first->second != p->source) continue;
+        }
+        feed_.items.push_back(p);
+    }
+    if (cur)
+        for (size_t i = 0; i < feed_.items.size(); ++i)
+            if (feed_.items[i] == cur) feed_.sel = static_cast<int>(i);
     feed_.modes.assign(feed_.items.size(), CardMode::Feed);
     feed_.sel = std::clamp(feed_.sel, 0, std::max(0, static_cast<int>(feed_.items.size()) - 1));
 }
@@ -362,19 +416,19 @@ void App::openThread(const PostPtr& p) {
     tv->list.items = {p};
     tv->list.modes = {CardMode::Detail};
     tv->list.y = tv->list.target = LIST_TOP;
-    ListView* raw = tv.get();
-    views_.push_back(std::move(tv));
+    ListView* raw = pushView(std::move(tv));
     int si = sourceFor(*p);
     if (si < 0) {
         raw->loading = false;
         return;
     }
-    Source* src = sources_[si].src.get();
+    auto src = sources_[si].src;
     Post copy = *p;
-    jobs_->api([this, src, copy, raw, si]() {
-        auto res = std::make_shared<ThreadResult>(src->thread(copy));
-        jobs_->runOnMain([this, res, raw, si]() {
-            if (!viewAlive(raw)) return;
+    jobs_->api(si, [this, ep = epoch_, serial = raw->serial, src, copy, raw, si]() {
+        auto res = std::make_shared<ThreadResult>(guarded<ThreadResult>([&] { return src->thread(copy); }));
+        jobs_->runOnMain([this, ep, serial, res, raw, si]() {
+            if (ep != epoch_) return;
+            if (!viewAlive(raw, serial)) return;
             raw->loading = false;
             raw->error = res->error;
             if (!res->error.empty()) toast(res->error);
@@ -423,10 +477,37 @@ void App::pollEvents() {
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
         case SDL_QUIT: quit_ = true; break;
+        case SDL_FINGERDOWN:
+        case SDL_FINGERMOTION:
+        case SDL_FINGERUP: onFinger(e); break;
+        case SDL_WINDOWEVENT:
+            dirty_ = true;
+            if (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) relayout();
+            break;
+        case SDL_APP_WILLENTERBACKGROUND: saveState(); break;
+        case SDL_APP_LOWMEMORY: images_->reset(); break;
+        case SDL_APP_DIDENTERFOREGROUND:
+            dirty_ = true;
+            fingers_.clear();
+            break;
+        case SDL_RENDER_TARGETS_RESET:
+        case SDL_RENDER_DEVICE_RESET:
+            // The graphics context was replaced: all textures are gone.
+            if (touch) {
+                images_->reset();
+                text_->reset();
+                shapes_->reset();
+                dirty_ = true;
+            }
+            break;
         case SDL_KEYDOWN:
         case SDL_KEYUP: {
             bool d = e.type == SDL_KEYDOWN;
             Btn b = Btn::Count;
+            if (touch) {
+                if (d && (e.key.keysym.sym == SDLK_AC_BACK || e.key.keysym.sym == SDLK_ESCAPE)) goBack();
+                break;
+            }
             switch (e.key.keysym.sym) {
             case SDLK_UP: b = Btn::Up; break;
             case SDLK_DOWN: b = Btn::Down; break;
@@ -506,7 +587,7 @@ void App::scriptStep() {
         --scriptWait_;
         return;
     }
-    const std::string& t = script_[scriptPos_];
+    const std::string t = script_[scriptPos_];
     if (t == "idle") {
         bool idle = jobs_->idle() && http::active == 0 && images_->pending() == 0;
         idleFrames_ = idle ? idleFrames_ + 1 : 0;
@@ -521,6 +602,7 @@ void App::scriptStep() {
         return;
     }
     ++scriptPos_;
+    if (touch && scriptTouch(t)) return;
     if (t.compare(0, 5, "wait:") == 0) {
         scriptWait_ = std::atoi(t.c_str() + 5);
         return;
@@ -565,6 +647,7 @@ void App::scriptStep() {
             if ((p.title + " " + p.body.plain()).find(needle) != std::string::npos) {
                 l.sel = static_cast<int>(i);
                 l.y = l.target = LIST_TOP;
+                dirty_ = true;
                 return;
             }
         }
@@ -624,6 +707,7 @@ void App::scriptStep() {
 // ================================================================== update
 
 void App::toast(const std::string& msg, uint32_t ms) {
+    dirty_ = true;
     toast_ = msg;
     toastUntil_ = nowMs_ + ms;
 }
@@ -766,8 +850,8 @@ void App::updateViewer() {
 
 void App::setFontSize(int size) {
     size = std::clamp(size, 12, 26);
-    if (size == fs_) return;
-    fs_ = size;
+    if (size == (touch ? savedFs_ : fs_)) return;
+    fs_ = S(size);
     savedFs_ = size; // chosen in the menu: this one is saved
     theme_.size = fs_;
     cardCache_.clear();
@@ -784,6 +868,10 @@ void App::saveSettings() {
     std::fprintf(f, "; written by pocketfedi (menu). Delete to use config.ini values again.\n[display]\n");
     std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\n", savedFs_, showSensitive_ ? "true" : "false",
                  volume_);
+    if (!recent_.empty()) {
+        std::fprintf(f, "[search]\n");
+        for (size_t i = 0; i < recent_.size(); ++i) std::fprintf(f, "q%zu = %s\n", i, recent_[i].c_str());
+    }
     std::fclose(f);
 }
 
@@ -836,6 +924,11 @@ void App::updateMenu() {
 }
 
 void App::update() {
+    if (touch) {
+        updateTouch();
+        if (keyboard_) updateKeyboard();
+        return;
+    }
     if (infoOpen_) {
         if (pressed(Btn::B) || pressed(Btn::A) || pressed(Btn::Start)) infoOpen_ = false;
         return;
@@ -963,393 +1056,13 @@ App::CardCache& App::cache(const Post& p, int w, CardMode mode) {
     c.width = w;
     c.mode = mode;
     TextTheme th = theme_;
-    th.size = mode == CardMode::Quote || mode == CardMode::Compact ? fs_ - 1 : fs_;
+    th.size = mode == CardMode::Quote || mode == CardMode::Compact ? fs_ - S(1) : fs_;
     c.body = layoutRich(*text_, p.body, w, th);
     if (!p.title.empty())
-        c.title = layoutPlain(*text_, p.title, w, mode == CardMode::Detail ? fs_ + 3 : fs_ + 2, FontStyle::Bold, kText);
+        c.title = layoutPlain(*text_, p.title, w, mode == CardMode::Detail ? fs_ + S(3) : fs_ + S(2), FontStyle::Bold, kText);
     if (!p.contentWarning.empty())
-        c.cw = layoutPlain(*text_, "\xE2\x9A\xA0 " + p.contentWarning, w - 12, fs_ - 1, FontStyle::Bold, kWarn);
+        c.cw = layoutPlain(*text_, "\xE2\x9A\xA0 " + p.contentWarning, w - S(12), fs_ - S(1), FontStyle::Bold, kWarn);
     return c;
-}
-
-void App::drawImage(ImageEntry* e, const SDL_Rect& r, bool cover, bool alignTop) {
-    SDL_Texture* t = images_->texture(e, nowMs_);
-    if (!e) { // no preview image (e.g. Lemmy video without thumbnail)
-        fillRect(r, {24, 24, 32, 255});
-        return;
-    }
-    if (!t) {
-        fillRect(r, {24, 24, 32, 255});
-        if (e && e->state == ImageEntry::Failed) {
-            text_->drawClipped("Bild nicht ladbar: " + e->error, r.x + 8, r.y + r.h / 2 - 10, r.w - 16, fs_ - 4,
-                               FontStyle::Regular, kFaint);
-        } else {
-            // simple loading shimmer
-            int phase = static_cast<int>((nowMs_ / 8) % static_cast<uint32_t>(std::max(1, r.w + 120))) - 120;
-            SDL_Rect s{r.x + std::max(0, phase), r.y, std::min(120, r.w - std::max(0, phase)), r.h};
-            if (s.w > 0) fillRect(s, {32, 32, 42, 255});
-        }
-        return;
-    }
-    int tw = e->w, th = e->h;
-    SDL_Rect src{0, 0, tw, th};
-    SDL_Rect dst = r;
-    double ra = static_cast<double>(r.w) / r.h, ia = static_cast<double>(tw) / th;
-    if (cover) {
-        if (ia > ra) { // wider: crop sides
-            src.w = static_cast<int>(th * ra);
-            src.x = (tw - src.w) / 2;
-        } else { // taller: crop top/bottom
-            src.h = static_cast<int>(tw / ra);
-            src.y = alignTop ? 0 : (th - src.h) / 2;
-        }
-    } else {
-        fillRect(r, {10, 10, 12, 255});
-        if (ia > ra) {
-            dst.h = static_cast<int>(r.w / ia);
-            dst.y = r.y + (r.h - dst.h) / 2;
-        } else {
-            dst.w = static_cast<int>(r.h * ia);
-            dst.x = r.x + (r.w - dst.w) / 2;
-        }
-    }
-    SDL_RenderCopy(renderer_, t, &src, &dst);
-}
-
-int App::mediaBlock(const Post& p, int x, int y, int w, CardMode mode, bool draw) {
-    int n = static_cast<int>(p.media.size());
-    if (n == 0) return 0;
-    bool hidden = p.sensitive && !showSensitive_ && !revealed_.count(p.key());
-    auto aspectOf = [&](const Media& m, const std::string& url) {
-        int iw = m.width, ih = m.height;
-        if (iw <= 0 || ih <= 0) {
-            if (!images_->knownSize(url, iw, ih) && !images_->knownSize(m.fullUrl, iw, ih)) {
-                iw = 4;
-                ih = 3;
-            }
-        }
-        return static_cast<double>(ih) / iw;
-    };
-    auto badges = [&](const Media& m, const SDL_Rect& r, ImageEntry* e) {
-        int bx = r.x + 6, by = r.y + r.h - 22;
-        auto badge = [&](const std::string& s, SDL_Color c, int at) {
-            float tw = text_->measure(s, 12, FontStyle::Bold);
-            SDL_Rect b{at, by, static_cast<int>(tw) + 10, 18};
-            fillRect(b, {0, 0, 0, 180});
-            text_->draw(s, at + 5, by + 1, 12, FontStyle::Bold, c);
-            return b.w + 4;
-        };
-        if (m.kind == MediaKind::Video) {
-            bx += badge("\xE2\x96\xB6 Video", kText, bx);
-            // play symbol in the middle
-            int cs = std::min(56, std::min(r.w, r.h) - 8);
-            if (cs > 24) {
-                fillRect({r.x + (r.w - cs) / 2, r.y + (r.h - cs) / 2, cs, cs}, {0, 0, 0, 150});
-                float pw = text_->measure("\xE2\x96\xB6", cs / 2, FontStyle::Bold);
-                text_->draw("\xE2\x96\xB6", r.x + (r.w - pw) / 2 + 2, r.y + (r.h - cs) / 2 + cs / 6, cs / 2, FontStyle::Bold, kText);
-            }
-        }
-        if (m.kind == MediaKind::Gifv) bx += badge("GIF", kText, bx);
-        if (e && e->animated()) bx += badge("GIF", kText, bx);
-        if (!m.alt.empty()) bx += badge("ALT", kText, bx);
-    };
-    auto hiddenBox = [&](const SDL_Rect& r) {
-        fillRect(r, {34, 26, 30, 255});
-        text_->drawClipped("Sensibler Inhalt \xC2\xB7 X zum Anzeigen", r.x + 10, r.y + r.h / 2 - 11, r.w - 20, fs_ - 3,
-                           FontStyle::Bold, kWarn);
-    };
-
-    if (mode == CardMode::Compact) {
-        int s = 56;
-        if (draw) {
-            for (int i = 0; i < n && i < 6; ++i) {
-                SDL_Rect r{x + i * (s + 4), y, s, s};
-                if (hidden) fillRect(r, {34, 26, 30, 255});
-                else drawImage(images_->get(p.media[i].previewUrl, ImageClass::Preview), r, true, false);
-            }
-        }
-        return s;
-    }
-
-    if (mode == CardMode::Detail) {
-        int cy = y;
-        for (int i = 0; i < n; ++i) {
-            const Media& m = p.media[i];
-            const std::string& url = m.kind == MediaKind::Image ? m.fullUrl : m.previewUrl;
-            int h = std::clamp(static_cast<int>(w * aspectOf(m, url)), 40, 6000);
-            if (hidden) h = std::min(h, 120);
-            if (draw && cy + h > 0 && cy < H) {
-                SDL_Rect r{x, cy, w, h};
-                if (hidden) hiddenBox(r);
-                else {
-                    ImageEntry* e = images_->get(url, ImageClass::Preview);
-                    drawImage(e, r, false, false);
-                    badges(m, r, e);
-                }
-            }
-            cy += h + 6;
-        }
-        return cy - y - 6;
-    }
-
-    // Feed / quote
-    int maxH = mode == CardMode::Quote ? 220 : 400;
-    if (n == 1) {
-        const Media& m = p.media[0];
-        const std::string& url = m.kind == MediaKind::Image ? m.fullUrl : m.previewUrl;
-        double aspect = aspectOf(m, url);
-        int natural = static_cast<int>(w * aspect);
-        int h = std::clamp(natural, 60, maxH);
-        if (hidden) h = std::min(h, 100);
-        if (draw && y + h > 0 && y < H) {
-            SDL_Rect r{x, y, w, h};
-            if (hidden) hiddenBox(r);
-            else {
-                ImageEntry* e = images_->get(url, ImageClass::Preview);
-                // Up to 2:1 portrait the whole image is shown (memes keep
-                // their bottom line); only really long images are cut.
-                bool tall = aspect > 2.0;
-                drawImage(e, r, tall, true);
-                if (tall) {
-                    // fade at the cut + a hint in the top corner, so it is
-                    // visible as soon as the image is
-                    for (int k = 0; k < 24; ++k) {
-                        SDL_Rect f{x, y + h - 24 + k, w, 1};
-                        fillRect(f, {0, 0, 0, static_cast<Uint8>(k * 8)});
-                    }
-                    std::string s = "\xE2\x96\xBC langes Bild \xC2\xB7 X";
-                    float tw = text_->measure(s, 13, FontStyle::Bold);
-                    SDL_Rect b{x + w - static_cast<int>(tw) - 16, y + 6, static_cast<int>(tw) + 10, 20};
-                    fillRect(b, {0, 0, 0, 190});
-                    text_->draw(s, b.x + 5, b.y + 1, 13, FontStyle::Bold, kText);
-                }
-                badges(m, r, e);
-            }
-        }
-        return h;
-    }
-    int h = hidden ? 100 : (n == 2 ? w * 56 / 100 : w * 66 / 100);
-    if (mode == CardMode::Quote) h = std::min(h, 200);
-    if (!draw || y + h < 0 || y > H) return h;
-    if (hidden) {
-        hiddenBox({x, y, w, h});
-        return h;
-    }
-    int half = (w - 4) / 2, hh = (h - 4) / 2;
-    std::vector<SDL_Rect> cells;
-    if (n == 2) cells = {{x, y, half, h}, {x + half + 4, y, w - half - 4, h}};
-    else if (n == 3) cells = {{x, y, half, h}, {x + half + 4, y, w - half - 4, hh}, {x + half + 4, y + hh + 4, w - half - 4, h - hh - 4}};
-    else cells = {{x, y, half, hh}, {x + half + 4, y, w - half - 4, hh}, {x, y + hh + 4, half, h - hh - 4},
-                  {x + half + 4, y + hh + 4, w - half - 4, h - hh - 4}};
-    for (size_t i = 0; i < cells.size(); ++i) {
-        ImageEntry* e = images_->get(p.media[i].previewUrl, ImageClass::Preview);
-        drawImage(e, cells[i], true, false);
-        badges(p.media[i], cells[i], e);
-    }
-    if (n > 4) {
-        SDL_Rect& last = cells.back();
-        fillRect(last, {0, 0, 0, 150});
-        std::string more = "+" + std::to_string(n - 3);
-        float tw = text_->measure(more, fs_ + 8, FontStyle::Bold);
-        text_->draw(more, last.x + (last.w - tw) / 2, last.y + last.h / 2 - fs_, fs_ + 8, FontStyle::Bold, kText);
-    }
-    return h;
-}
-
-int App::linkCard(const Post& p, int x, int y, int w, bool draw) {
-    const LinkCard& c = p.card;
-    if (c.url.empty()) return 0;
-    bool img = !c.imageUrl.empty();
-    int thumb = img ? 72 : 0;
-    int tx = x + 8 + (img ? thumb + 8 : 0);
-    int tw = w - (tx - x) - 8;
-    std::string title = c.title.empty() ? domainOf(c.url) : c.title;
-    Layout tl = layoutPlain(*text_, title, tw, fs_ - 2, FontStyle::Bold, kText);
-    Layout dl = layoutPlain(*text_, c.description, tw, fs_ - 4, FontStyle::Regular, kDim);
-    int lines = std::min<int>(2, static_cast<int>(tl.lines.size()));
-    int dlines = std::min<int>(2, static_cast<int>(dl.lines.size()));
-    int lh = text_->lineHeight(fs_ - 2), dlh = text_->lineHeight(fs_ - 4), slh = text_->lineHeight(12);
-    int textH = lines * lh + dlines * dlh + slh + 4;
-    int h = std::max(thumb + 16, textH + 14);
-    if (!draw) return h;
-    SDL_Rect box{x, y, w, h};
-    fillRect(box, kQuoteBg);
-    rectOutline(box, {54, 54, 66, 255});
-    if (img) drawImage(images_->get(c.imageUrl, ImageClass::Preview), {x + 8, y + 8, thumb, thumb}, true, false);
-    int cy = y + 7;
-    drawLayout(renderer_, *text_, tl, tx, cy, lines);
-    cy += lines * lh;
-    if (dlines) {
-        drawLayout(renderer_, *text_, dl, tx, cy, dlines);
-        cy += dlines * dlh;
-    }
-    text_->drawClipped("\xF0\x9F\x94\x97 " + domainOf(c.url), tx, cy + 2, tw, 12, FontStyle::Regular, kAccent);
-    return h;
-}
-
-int App::card(const Post& p, int x, int y, int w, CardMode mode, bool selected, bool draw) {
-    if (p.kind != ItemKind::Post) return specialCard(p, x, y, w, mode, selected, draw);
-    const bool quote = mode == CardMode::Quote;
-    const bool compact = mode == CardMode::Compact;
-    const int stripe = quote ? 0 : 4;
-    const int pad = quote ? 8 : 10;
-    const int ix = x + stripe + pad;
-    const int iw = w - stripe - 2 * pad;
-    if (draw) {
-        int h = card(p, x, y, w, mode, selected, false);
-        if (y > H || y + h < 0) return h;
-        SDL_Rect bg{x, y, w, h};
-        fillRect(bg, quote ? kQuoteBg : selected ? kCardSel : kCard);
-        if (quote) rectOutline(bg, {58, 58, 72, 255});
-        else {
-            SDL_Rect st{x, y, stripe, h};
-            fillRect(st, platformColor(p.platform));
-        }
-        if (selected) {
-            SDL_Rect top{x, y, w, 2};
-            fillRect(top, {platformColor(p.platform).r, platformColor(p.platform).g, platformColor(p.platform).b, 160});
-        }
-    }
-    CardCache& cc = cache(p, iw, mode);
-    int cy = y + pad;
-    const int small = fs_ - 4;
-    const int smallLh = text_->lineHeight(small);
-
-    // Boost / reply line
-    std::string meta;
-    if (!p.boostedBy.empty()) meta = "\xE2\x86\xBB " + p.boostedBy + " hat geteilt";
-    else if (!p.replyTo.empty() && !quote) meta = "\xE2\x86\xA9 Antwort an " + p.replyTo;
-    if (!p.notifLine.empty() && !quote) {
-        if (draw) text_->drawClipped(p.notifLine, ix, cy, iw, small + 1, FontStyle::Bold, kAccent);
-        cy += text_->lineHeight(small + 1) + 2;
-    }
-    if (!meta.empty() && !quote) {
-        if (draw) text_->drawClipped(meta, ix, cy, iw, small, FontStyle::Regular, kDim);
-        cy += smallLh + 2;
-    }
-
-    // Header
-    std::string when = timeAgo(p.createdAt);
-    float whenW = text_->measure(when, small, FontStyle::Regular);
-    if (!p.title.empty()) {
-        // Lemmy post: community line + title
-        if (draw) {
-            float cx = static_cast<float>(ix);
-            cx += text_->drawClipped("!" + p.community, cx, cy, iw * 0.6f, small, FontStyle::Bold,
-                                     platformColor(Platform::Lemmy));
-            text_->drawClipped("  " + p.author.handle, cx, cy, ix + iw - whenW - 8 - cx, small, FontStyle::Regular, kDim);
-            text_->draw(when, ix + iw - whenW, cy, small, FontStyle::Regular, kDim);
-        }
-        cy += smallLh + 3;
-        int maxTitle = mode == CardMode::Detail ? -1 : compact ? 2 : 4;
-        int lines = maxTitle < 0 ? static_cast<int>(cc.title.lines.size())
-                                 : std::min<int>(maxTitle, static_cast<int>(cc.title.lines.size()));
-        if (draw) drawLayout(renderer_, *text_, cc.title, ix, cy, lines, -1000, H + 1000);
-        if (lines > 0) cy += cc.title.lines[lines - 1].y + cc.title.lines[lines - 1].height;
-        cy += 4;
-    } else {
-        int av = quote || compact || p.platform == Platform::Lemmy ? 26 : 40;
-        if (draw) {
-            SDL_Rect ar{ix, cy, av, av};
-            if (!p.author.avatarUrl.empty()) drawImage(images_->get(p.author.avatarUrl, ImageClass::Avatar), ar, true, false);
-            else fillRect(ar, {50, 50, 62, 255});
-            int nx = ix + av + 8;
-            int nameSize = av >= 40 ? fs_ - 1 : fs_ - 3;
-            float maxName = static_cast<float>(ix + iw - nx) - whenW - 10;
-            if (av >= 40) {
-                text_->drawClipped(p.author.displayName, nx, cy, maxName, nameSize, FontStyle::Bold, kText);
-                text_->drawClipped(p.author.handle, nx, cy + text_->lineHeight(nameSize), ix + iw - nx, small,
-                                   FontStyle::Regular, kDim);
-            } else {
-                float nw = text_->drawClipped(p.author.displayName, nx, cy + 2, maxName * 0.6f, nameSize, FontStyle::Bold,
-                                              kText);
-                text_->drawClipped("  " + p.author.handle, nx + nw, cy + 3, maxName - nw, small, FontStyle::Regular, kDim);
-            }
-            text_->draw(when, ix + iw - whenW, cy + (av >= 40 ? 0 : 3), small, FontStyle::Regular, kDim);
-        }
-        cy += av + 6;
-    }
-
-    // Content warning
-    bool cwHidden = !p.contentWarning.empty() && mode != CardMode::Detail;
-    if (!p.contentWarning.empty()) {
-        int h = cc.cw.height + 10;
-        if (draw) {
-            SDL_Rect box{ix, cy, iw, h};
-            fillRect(box, {48, 40, 24, 255});
-            drawLayout(renderer_, *text_, cc.cw, ix + 6, cy + 5);
-        }
-        cy += h + 6;
-        if (cwHidden) {
-            if (draw) text_->draw("Inhalt verborgen \xC2\xB7 A zum Lesen", ix, cy, small, FontStyle::Italic, kDim);
-            cy += smallLh + 4;
-        }
-    }
-
-    // Body
-    if (!cwHidden && !cc.body.lines.empty()) {
-        int maxLines = mode == CardMode::Detail ? -1 : compact ? 3 : quote ? 5 : 9;
-        int total = static_cast<int>(cc.body.lines.size());
-        int lines = maxLines < 0 ? total : std::min(maxLines, total);
-        if (draw) drawLayout(renderer_, *text_, cc.body, ix, cy, lines, -10, H + 10);
-        cy += cc.body.lines[lines - 1].y + cc.body.lines[lines - 1].height;
-        if (lines < total) {
-            if (draw) text_->draw("\xE2\x80\xA6 weiterlesen (A)", ix, cy, small, FontStyle::Italic, kAccent);
-            cy += smallLh;
-        }
-        cy += 6;
-    }
-
-    // Media
-    if (!cwHidden || mode == CardMode::Detail) {
-        int mh = mediaBlock(p, ix, cy, iw, mode, draw);
-        if (mh > 0) cy += mh + 8;
-    }
-    // Link preview
-    if (!quote && !compact) {
-        int lh = linkCard(p, ix, cy, iw, draw);
-        if (lh > 0) cy += lh + 8;
-    }
-    // Quote
-    if (p.quote && !quote) {
-        int qh = card(*p.quote, ix, cy, iw, CardMode::Quote, false, draw);
-        cy += qh + 8;
-    }
-
-    // Footer
-    if (!quote) {
-        if (draw) drawFooter(p, ix, cy, iw, small);
-        cy += smallLh;
-    } else {
-        cy -= 6;
-    }
-    return cy - y + pad;
-}
-
-void App::drawList(CardList& l) {
-    int n = static_cast<int>(l.items.size());
-    if (n == 0) return;
-    auto indentOf = [&](int i) { return std::min(l.items[i]->depth, MAX_DEPTH) * DEPTH_INDENT; };
-    auto drawItem = [&](int i, int y) {
-        int ind = indentOf(i);
-        int h = card(*l.items[i], CARD_X + ind, y, CARD_W - ind, l.modes[i], i == l.sel, true);
-        // thread guide lines
-        for (int d = 1; d <= std::min(l.items[i]->depth, MAX_DEPTH); ++d) {
-            SDL_Rect g{CARD_X + (d - 1) * DEPTH_INDENT + 5, y - GAP, 2, h + GAP};
-            fillRect(g, {60, 60, 74, 255});
-        }
-        return h;
-    };
-    int cy = static_cast<int>(std::lround(l.y));
-    for (int i = l.sel; i < n && cy < H; ++i) cy += drawItem(i, cy) + GAP;
-    cy = static_cast<int>(std::lround(l.y));
-    for (int i = l.sel - 1; i >= 0; --i) {
-        int ind = indentOf(i);
-        int h = card(*l.items[i], CARD_X + ind, 0, CARD_W - ind, l.modes[i], false, false);
-        cy -= h + GAP;
-        if (cy + h < 0) break;
-        drawItem(i, cy);
-    }
 }
 
 void App::drawTopBar() {
@@ -1545,6 +1258,11 @@ void App::drawToast() {
 }
 
 void App::render() {
+    if (touch) {
+        SDL_SetRenderTarget(renderer_, nullptr);
+        renderTouch();
+        return;
+    }
     SDL_SetRenderTarget(renderer_, screen_);
     fillRect({0, 0, W, H}, kBg);
     if (viewer_) {
@@ -1602,6 +1320,7 @@ void App::render() {
 void App::screenshot(const std::string& name) {
     std::vector<uint8_t> px(static_cast<size_t>(W) * H * 4);
     SDL_SetRenderTarget(renderer_, screen_);
+    if (touch) render();
     if (SDL_RenderReadPixels(renderer_, nullptr, SDL_PIXELFORMAT_ABGR8888, px.data(), W * 4) != 0) {
         std::fprintf(stderr, "screenshot: %s\n", SDL_GetError());
         return;
@@ -1615,29 +1334,41 @@ void App::screenshot(const std::string& name) {
 
 int App::run() {
     std::string base = opt_.baseDir;
-    http::init(base + "/cacert.pem", opt_.fixturesDir, "pocketfedi/0.1 (handheld fediverse viewer)");
+    http::init(base + "/cacert.pem", opt_.fixturesDir, "pocketfedi/" + opt_.version + (opt_.touch ? " (Android; +https://github.com/Mr3Sepz/pocketfedi)" : " (handheld; +https://github.com/Mr3Sepz/pocketfedi)"));
     if (!initSdl()) return 1;
     text_ = std::make_unique<TextRenderer>(renderer_);
+    shapes_ = std::make_unique<Shapes>(renderer_);
+    sessions_ = std::make_shared<SessionStore>(base + "/sessions.ini");
+    text_->inlineImage = [this](const std::string& url, const SDL_Rect& r) {
+        ImageEntry* e = images_->get(url, ImageClass::Avatar);
+        if (SDL_Texture* t = images_->texture(e, nowMs_)) {
+            double k = std::min(static_cast<double>(r.w) / e->w, static_cast<double>(r.h) / e->h);
+            int w = std::max(1, static_cast<int>(e->w * k)), h = std::max(1, static_cast<int>(e->h * k));
+            SDL_Rect d{r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h};
+            SDL_RenderCopy(renderer_, t, nullptr, &d);
+        }
+    };
     std::string err;
     if (!text_->loadFonts(base + "/fonts", err)) {
         std::fprintf(stderr, "%s\n", err.c_str());
         return 1;
     }
     theme_.size = fs_;
-    jobs_ = std::make_unique<Jobs>(3);
-    images_ = std::make_unique<ImageCache>(renderer_, *jobs_, 160u << 20);
+    jobs_ = std::make_unique<Jobs>(touch ? 4 : 3);
+    images_ = std::make_unique<ImageCache>(renderer_, *jobs_, (touch ? 320u : 160u) << 20);
     startSources();
     {
         int mb = std::clamp(cfg_.getInt("general", "image_cache_mb", 200), 0, 4000);
         images_->setDiskCache(opt_.baseDir + "/cache", static_cast<size_t>(mb) << 20);
     }
+    relayout();
     theme_.size = fs_;
     theme_.text = kText;
     theme_.dim = kDim;
     theme_.accent = kAccent;
     feed_.y = feed_.target = LIST_TOP;
     loadState();
-    refresh();
+    if (!sources_.empty()) refresh();
 
     if (!opt_.script.empty()) {
         std::stringstream ss(opt_.script);
@@ -1653,10 +1384,33 @@ int App::run() {
         ++frame_;
         nowMs_ = opt_.headless ? static_cast<uint32_t>(frame_ * 16) : SDL_GetTicks() - start;
         images_->frame(frame_);
-        jobs_->pumpMain();
+        if (jobs_->pumpMain() > 0) dirty_ = true;
+        if (touch) pollPlatform();
         scriptStep();
         pollEvents();
         update();
+        if (touch) {
+            // Only draw when something changed or moves: saves the battery.
+            bool loading = addingAccount_;
+            for (const SourceState& st : sources_) loading |= st.loading;
+            bool moving = !fingers_.empty() || fling_ != 0 || pull_ > 0 || animating_ || loading;
+            if (!toast_.empty() && nowMs_ >= toastUntil_) {
+                toast_.clear();
+                dirty_ = true;
+            }
+            if (!opt_.headless && !dirty_ && !moving && nowMs_ - lastRenderMs_ < 20000) {
+                SDL_WaitEventTimeout(nullptr, 40);
+                continue;
+            }
+            dirty_ = !opt_.hitsFile.empty();
+            lastRenderMs_ = nowMs_;
+            render();
+            writeHits();
+            SDL_RenderPresent(renderer_);
+            if (opt_.headless) SDL_Delay(1);
+            if (!script_.empty() && scriptPos_ >= script_.size()) quit_ = true;
+            continue;
+        }
         render();
         // The script's screenshot step reads the target before presenting.
         SDL_SetRenderTarget(renderer_, nullptr);
@@ -1677,5 +1431,6 @@ int App::run() {
     jobs_->stop();
     std::fprintf(stderr, "posts: %zu, glyphs: %zu, images: %.1f MB\n", all_.size(), text_->glyphCount(),
                  images_->usedBytes() / 1048576.0);
-    return 0;
+    if (scriptFails_ > 0) std::fprintf(stderr, "script: %d FAILED\n", scriptFails_);
+    return scriptFails_ > 0 ? 3 : 0;
 }

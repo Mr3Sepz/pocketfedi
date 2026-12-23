@@ -101,7 +101,7 @@ HttpResponse demo(const HttpRequest& req) {
         if (!hasExt) path += ".json";
         f.open(path, std::ios::binary);
     }
-    if (!f && req.method == "POST") { // likes, boosts, votes: pretend success
+    if (!f && req.method != "GET") { // likes, boosts, votes: pretend success
         r.status = 200;
         r.body = "{}";
         return r;
@@ -129,6 +129,9 @@ void init(const std::string& caFile, const std::string& fixturesDir, const std::
     g_agent = userAgent;
 }
 
+static std::atomic<bool> g_abort{false};
+void abortAll() { g_abort = true; }
+
 void cleanup() { curl_global_cleanup(); }
 
 HttpResponse perform(const HttpRequest& req) {
@@ -150,6 +153,8 @@ HttpResponse perform(const HttpRequest& req) {
     curl_easy_setopt(c, CURLOPT_URL, req.url.c_str());
     curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
     curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
+    curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "http,https");
+    curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
     curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 10L);
     curl_easy_setopt(c, CURLOPT_TIMEOUT, req.timeoutSec);
@@ -172,11 +177,17 @@ HttpResponse perform(const HttpRequest& req) {
             curl_easy_setopt(c, CURLOPT_POSTFIELDSIZE, static_cast<long>(req.body.size()));
         }
     }
+    curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION,
+                     +[](void*, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int { return g_abort ? 1 : 0; });
     CURLcode rc = curl_easy_perform(c);
     if (rc != CURLE_OK) {
         r.error = sink.tooBig ? "Datei zu groß" : curl_easy_strerror(rc);
         if (rc == CURLE_PEER_FAILED_VERIFICATION || rc == CURLE_SSL_CACERT_BADFILE)
-            r.error += " (Uhrzeit des Geräts / cacert.pem prüfen)";
+            r.error = "Verschlüsselte Verbindung abgelehnt - stimmen Datum und Uhrzeit des Geräts?";
+        else if (rc == CURLE_COULDNT_RESOLVE_HOST) r.error = "Server nicht gefunden (Internetverbindung? Adresse?)";
+        else if (rc == CURLE_COULDNT_CONNECT) r.error = "Server nicht erreichbar";
+        else if (rc == CURLE_OPERATION_TIMEDOUT) r.error = "Zeitüberschreitung - Server antwortet nicht";
     } else {
         curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &r.status);
     }
@@ -196,9 +207,36 @@ HttpResponse get(const std::string& url, const std::vector<std::string>& headers
 }
 
 HttpResponse postJson(const std::string& url, const std::string& json, const std::vector<std::string>& headers) {
+    return sendJson("POST", url, json, headers);
+}
+
+HttpResponse postFile(const std::string& url, const std::vector<std::pair<std::string, std::string>>& fields,
+                      const std::string& fileField, const std::string& fileName, const std::string& mime,
+                      const std::string& bytes, const std::vector<std::string>& headers) {
     ++apiRequests;
+    static std::atomic<unsigned> n{0};
+    std::string b = "----pocketfedi" + std::to_string(std::time(nullptr)) + "x" + std::to_string(++n);
     HttpRequest req;
     req.method = "POST";
+    req.url = url;
+    req.timeoutSec = 120;
+    for (const auto& f : fields)
+        req.body += "--" + b + "\r\nContent-Disposition: form-data; name=\"" + f.first + "\"\r\n\r\n" + f.second + "\r\n";
+    req.body += "--" + b + "\r\nContent-Disposition: form-data; name=\"" + fileField + "\"; filename=\"" + fileName +
+                "\"\r\nContent-Type: " + mime + "\r\n\r\n";
+    req.body += bytes;
+    req.body += "\r\n--" + b + "--\r\n";
+    req.headers = headers;
+    req.headers.push_back("Content-Type: multipart/form-data; boundary=" + b);
+    req.headers.push_back("Accept: application/json");
+    return perform(req);
+}
+
+HttpResponse sendJson(const std::string& method, const std::string& url, const std::string& json,
+                      const std::vector<std::string>& headers) {
+    ++apiRequests;
+    HttpRequest req;
+    req.method = method;
     req.url = url;
     req.body = json;
     req.headers = headers;

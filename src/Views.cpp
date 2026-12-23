@@ -3,6 +3,7 @@
 #include "App.h"
 
 #include "Http.h"
+#include "Platform.h"
 #include "UiConst.h"
 
 #include <algorithm>
@@ -12,9 +13,17 @@ using namespace ui;
 
 // ================================================================== helpers
 
-bool App::viewAlive(const ListView* v) const {
+ListView* App::pushView(std::unique_ptr<ListView> v) {
+    v->serial = ++viewSerial_;
+    ListView* raw = v.get();
+    views_.push_back(std::move(v));
+    applyChromeSoon();
+    return raw;
+}
+
+bool App::viewAlive(const ListView* v, uint64_t serial) const {
     for (const auto& x : views_)
-        if (x.get() == v) return true;
+        if (x.get() == v && x->serial == serial) return true;
     return false;
 }
 
@@ -100,14 +109,15 @@ void App::loadView(ListView* v, bool more) {
         pg.requested = true;
         pg.lastMs = nowMs_;
         v->loading = true;
-        Source* src = sources_[pg.source].src.get();
+        auto src = sources_[pg.source].src;
         auto fetch = pg.fetch;
         auto cursor = pg.cursor;
         int si = pg.source;
-        jobs_->api([this, v, i, src, fetch, cursor, si]() {
-            auto res = std::make_shared<FetchResult>(fetch(*src, *cursor));
-            jobs_->runOnMain([this, v, i, res, si]() {
-                if (!viewAlive(v)) return;
+        jobs_->api(si, [this, ep = epoch_, serial = v->serial, v, i, src, fetch, cursor, si]() {
+            auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] { return fetch(*src, *cursor); }));
+            jobs_->runOnMain([this, ep, serial, v, i, res, si]() {
+                if (ep != epoch_) return;
+                if (!viewAlive(v, serial)) return;
                 Pager& pg = v->pagers[i];
                 pg.loading = false;
                 pg.end = res->end;
@@ -152,8 +162,7 @@ void App::openProfile(int source, const std::string& ref, const std::string& tit
     pg.source = source;
     pg.fetch = [ref](Source& s, PageCursor& c) { return s.profile(ref, c); };
     v->pagers.push_back(pg);
-    ListView* raw = v.get();
-    views_.push_back(std::move(v));
+    ListView* raw = pushView(std::move(v));
     loadView(raw, false);
 }
 
@@ -173,8 +182,7 @@ void App::openTag(const std::string& tagIn) {
         toast("Keine Quelle mit Hashtags eingerichtet");
         return;
     }
-    ListView* raw = v.get();
-    views_.push_back(std::move(v));
+    ListView* raw = pushView(std::move(v));
     loadView(raw, false);
 }
 
@@ -195,8 +203,7 @@ void App::openCommunity(int source, const std::string& nameIn) {
     pg.source = source;
     pg.fetch = [name](Source& s, PageCursor& c) { return s.community(name, c); };
     v->pagers.push_back(pg);
-    ListView* raw = v.get();
-    views_.push_back(std::move(v));
+    ListView* raw = pushView(std::move(v));
     loadView(raw, false);
 }
 
@@ -223,8 +230,7 @@ void App::openSearch(const std::string& q) {
         };
         v->pagers.push_back(pg);
     }
-    ListView* raw = v.get();
-    views_.push_back(std::move(v));
+    ListView* raw = pushView(std::move(v));
     loadView(raw, false);
 }
 
@@ -258,59 +264,83 @@ void App::activate(const PostPtr& p) {
 void App::runAction(const PostPtr& p, Action a, bool on) {
     int si = sourceFor(*p);
     if (si < 0) return;
-    Source* src = sources_[si].src.get();
+    auto src = sources_[si].src;
     if (!src->canAct()) {
         toast(p->platform == Platform::Mastodon || p->platform == Platform::Pixelfed
                   ? "Daf\xC3\xBCr fehlt ein Token mit Schreibrecht (config.ini)"
                   : "Daf\xC3\xBCr fehlt ein Login (config.ini)");
         return;
     }
+    std::string busy = p->key() + "#" + std::to_string(static_cast<int>(a == Action::Downvote ? Action::Upvote : a));
+    if (!busyActions_.insert(busy).second) return; // still running
     Post copy = *p;
     PostPtr target = p;
-    jobs_->api([this, src, copy, target, a, on]() mutable {
-        std::string err = src->act(copy, a, on);
+    // Show the result right away; an error puts the old state back.
+    {
+        Post now = *p;
+        if (a == Action::Like && p->platform != Platform::Lemmy) {
+            if (now.liked != on) now.likes += on ? 1 : -1;
+            now.liked = on;
+        } else if (a == Action::Boost) {
+            if (now.boosted != on) now.boosts += on ? 1 : -1;
+            now.boosted = on;
+        } else if (a == Action::Bookmark) {
+            now.bookmarked = on;
+        } else {
+            int vote = !on ? 0 : a == Action::Downvote ? -1 : 1;
+            now.score += vote - now.myVote;
+            now.myVote = vote;
+        }
+        applyState(now, p);
+    }
+    jobs_->api(si, [this, ep = epoch_, src, copy, target, a, on, busy]() mutable {
+        auto before = std::make_shared<Post>(copy);
+        std::string err = guardedText([&] { return src->act(copy, a, on); });
         auto result = std::make_shared<Post>(copy);
-        jobs_->runOnMain([this, err, result, target, a, on]() {
+        jobs_->runOnMain([this, ep, err, result, target, a, on, busy, before]() {
+            busyActions_.erase(busy);
+            if (ep != epoch_) return;
             if (!err.empty()) {
-                toast(err);
+                applyState(*before, target);
+                toast(err, 5000);
                 return;
             }
-            // The same post can exist as separate objects (feed, profile,
-            // hashtag, search): update every copy.
-            std::string key = target->key();
-            auto apply = [&](const PostPtr& x) {
-                if (!x || x->key() != key) return;
-                x->liked = result->liked;
-                x->boosted = result->boosted;
-                x->likes = result->likes;
-                x->boosts = result->boosts;
-                x->score = result->score;
-                x->myVote = result->myVote;
-                x->likeRef = result->likeRef;
-                x->boostRef = result->boostRef;
-            };
-            apply(target);
-            for (const PostPtr& x : all_) {
-                apply(x);
-                if (x->quote) apply(x->quote);
-            }
-            for (const auto& v : views_) {
-                for (const PostPtr& x : v->list.items) {
-                    apply(x);
-                    if (x->quote) apply(x->quote);
-                }
-                for (const PostPtr& x : v->all) apply(x);
-            }
-            const char* what = "";
-            switch (a) {
-            case Action::Like: what = on ? "\xE2\x99\xA5 gesetzt" : "\xE2\x99\xA5 entfernt"; break;
-            case Action::Boost: what = on ? "\xE2\x87\x84 geteilt" : "\xE2\x87\x84 zur\xC3\xBC" "ckgenommen"; break;
-            case Action::Upvote: what = on ? "\xE2\x96\xB2 Upvote" : "Vote entfernt"; break;
-            case Action::Downvote: what = on ? "\xE2\x96\xBC Downvote" : "Vote entfernt"; break;
-            }
-            toast(what, 1800);
+            applyState(*result, target);
+            if (a == Action::Bookmark) toast(on ? "Gespeichert" : "Nicht mehr gespeichert", 1500);
         });
     });
+}
+
+// The same post can exist as separate objects (feed, profile, hashtag,
+// search): update every copy.
+void App::applyState(const Post& r, const PostPtr& target) {
+    std::string key = target->key();
+    auto apply = [&](const PostPtr& x) {
+        if (!x || x->key() != key) return;
+        x->liked = r.liked;
+        x->boosted = r.boosted;
+        x->bookmarked = r.bookmarked;
+        x->likes = r.likes;
+        x->boosts = r.boosts;
+        x->score = r.score;
+        x->myVote = r.myVote;
+        x->likeRef = r.likeRef;
+        x->boostRef = r.boostRef;
+        x->poll = r.poll;
+    };
+    apply(target);
+    for (const PostPtr& x : all_) {
+        apply(x);
+        if (x->quote) apply(x->quote);
+    }
+    for (const auto& v : views_) {
+        for (const PostPtr& x : v->list.items) {
+            apply(x);
+            if (x->quote) apply(x->quote);
+        }
+        for (const PostPtr& x : v->all) apply(x);
+    }
+    cardCache_.clear();
 }
 
 void App::openActions(const PostPtr& p) {
@@ -347,20 +377,33 @@ void App::openActions(const PostPtr& p) {
             break;
         }
         if (si >= 0 && sources_[si].src->composeCaps().reply) {
-            std::string prefill;
-            if ((p->platform == Platform::Mastodon || p->platform == Platform::Pixelfed) && !p->author.handle.empty())
-                prefill = p->author.handle + " ";
-            add("\xE2\x86\xA9 Antworten", [this, p, si, prefill] { openCompose(si, p, nullptr, prefill); });
+            add("\xE2\x86\xA9 Antworten", [this, p] { replyTo(p); });
         }
+        add(p->bookmarked ? "\xE2\x98\x85 Nicht mehr speichern" : "\xE2\x98\x86 Speichern",
+            [this, p] { runAction(p, Action::Bookmark, !p->bookmarked); }, canAct);
+        if (!touch && p->poll && !p->poll->voted && !p->poll->expired && !p->poll->multiple && canAct)
+            for (size_t i = 0; i < p->poll->options.size(); ++i)
+                add("\xF0\x9F\x93\x8A Stimme: " + p->poll->options[i].title, [this, p, i] { runVote(p, {static_cast<int>(i)}); });
+        if (touch && !p->url.empty()) {
+            std::string url = p->url;
+            add("Link teilen", [url] { platform::share(url); });
+            add("Im Browser \xC3\xB6" "ffnen", [url] { platform::openUrl(url); });
+        }
+        if (touch && !p->body.empty())
+            add("Text kopieren", [this, p] {
+                std::string t = p->title.empty() ? p->body.plain() : p->title + "\n\n" + p->body.plain();
+                SDL_SetClipboardText(t.c_str());
+                toast("Text kopiert", 1500);
+            });
+        if (p->isSelf && canAct)
+            add("L\xC3\xB6schen \xE2\x80\xA6", [this, p] {
+                confirm("Diesen Beitrag wirklich l\xC3\xB6schen? Das l\xC3\xA4sst sich nicht r\xC3\xBC" "ckg\xC3\xA4ngig machen.", "L\xC3\xB6schen",
+                        [this, p] { runDelete(p); });
+            });
         bool inOwnThread = !views_.empty() && views_.back()->kind == ViewKind::Thread && views_.back()->post == p;
         if (!inOwnThread)
             add("\xF0\x9F\x92\xAC Thread \xC3\xB6" "ffnen", [this, p] { openThread(p); });
-        if (!p->media.empty())
-            add("\xF0\x9F\x96\xBC Bilder ansehen", [this, p] {
-                viewer_ = std::make_unique<Viewer>();
-                viewer_->post = p;
-                viewer_->lastInput = nowMs_;
-            });
+        if (!p->media.empty()) add("\xF0\x9F\x96\xBC Bilder ansehen", [this, p] { openViewer(p, 0); });
         add("\xF0\x9F\x91\xA4 " + p->author.displayName,
             [this, p, si] { openProfile(si, p->author.id, p->author.displayName); });
         if (!p->boostedBy.empty() && !p->boostedById.empty())
@@ -404,7 +447,7 @@ void App::openActions(const PostPtr& p) {
         bool isHeader = !views_.empty() && views_.back()->kind == ViewKind::Profile && !views_.back()->list.items.empty() &&
                         views_.back()->list.items[0] == p;
         if (!isHeader) add("\xF0\x9F\x91\xA4 Profil \xC3\xB6" "ffnen", [this, p] { activate(p); });
-        Source* src = si >= 0 ? sources_[si].src.get() : nullptr;
+        std::shared_ptr<Source> src = si >= 0 ? sources_[si].src : nullptr;
         if (src && !p->isSelf && p->platform != Platform::Lemmy) {
             if (p->followRef == "requested")
                 add("\xE2\x9E\x96 Anfrage zur\xC3\xBC" "ckziehen", [this, p] { runFollow(p, false); }, canAct);
@@ -635,145 +678,3 @@ void App::drawKeyboard() {
     drawHints("A Taste  B L\xC3\xB6schen  X Leerzeichen  Y Gro\xC3\x9F  START Suchen  SELECT Abbrechen");
 }
 
-// ============================================================ list rows
-
-std::string App::platformLabel(const Post& p) const {
-    std::string name = platformName(p.platform);
-    // Accounts/posts from other servers reached through a Mastodon/Pixelfed
-    // account (Lemmy users, Threads, Bluesky bridge ...): "via Mastodon".
-    if ((p.platform == Platform::Mastodon || p.platform == Platform::Pixelfed) && p.source >= 0 &&
-        p.source < static_cast<int>(sources_.size())) {
-        std::string host = sources_[p.source].src->label();
-        const std::string& h = p.author.handle;
-        if (!host.empty() && h.size() > host.size() + 1 &&
-            h.compare(h.size() - host.size() - 1, std::string::npos, "@" + host) != 0)
-            return "via " + name;
-    }
-    return name;
-}
-
-void App::drawFooter(const Post& p, int x, int y, int w, int size) {
-    float cx = static_cast<float>(x);
-    auto seg = [&](const std::string& s, SDL_Color c, bool bold = false) {
-        cx += text_->draw(s, cx, y, size, bold ? FontStyle::Bold : FontStyle::Regular, c);
-        cx += size * 1.2f;
-    };
-    const SDL_Color likeC{255, 95, 135, 255}, boostC{90, 205, 125, 255}, upC{255, 145, 60, 255}, downC{120, 155, 255, 255};
-    if (p.hasScore) {
-        SDL_Color c = p.myVote > 0 ? upC : p.myVote < 0 ? downC : kDim;
-        std::string arrow = p.myVote < 0 ? "\xE2\x96\xBC " : "\xE2\x96\xB2 ";
-        seg(arrow + fmtCount(p.score), c, p.myVote != 0);
-        seg("\xF0\x9F\x92\xAC " + fmtCount(p.replies), kDim);
-    } else {
-        seg("\xE2\x86\xA9 " + fmtCount(p.replies), kDim);
-        seg("\xE2\x87\x84 " + fmtCount(p.boosts), p.boosted ? boostC : kDim, p.boosted);
-        seg("\xE2\x99\xA5 " + fmtCount(p.likes), p.liked ? likeC : kDim, p.liked);
-    }
-    std::string pn = platformLabel(p);
-    float pw = text_->measure(pn, size, FontStyle::Bold);
-    text_->draw(pn, x + w - pw, y, size, FontStyle::Bold, platformColor(p.platform));
-}
-
-int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool selected, bool draw) {
-    const int small = fs_ - 4;
-    const int smallLh = text_->lineHeight(small);
-    if (p.kind == ItemKind::Header) {
-        int h = text_->lineHeight(fs_) + 8;
-        if (draw) {
-            text_->draw(p.title, x + 6, y + 6, fs_, FontStyle::Bold, kDim);
-            fillRect({x + 6, y + h - 2, w - 12, 1}, {60, 60, 74, 255});
-            if (selected) fillRect({x, y + 4, 3, h - 6}, kAccent);
-        }
-        return h;
-    }
-    const bool big = mode == CardMode::Detail;
-    const int pad = 10, stripe = 4;
-    int ix = x + stripe + pad, iw = w - stripe - 2 * pad;
-    if (draw) {
-        int h = specialCard(p, x, y, w, mode, selected, false);
-        if (y > H || y + h < 0) return h;
-        fillRect({x, y, w, h}, selected ? kCardSel : kCard);
-        fillRect({x, y, stripe, h}, platformColor(p.platform));
-        if (selected) {
-            SDL_Color c = platformColor(p.platform);
-            fillRect({x, y, w, 2}, {c.r, c.g, c.b, 160});
-        }
-    }
-    int cy = y + pad;
-
-    if (p.kind == ItemKind::Tag) {
-        if (draw) {
-            text_->drawClipped("#" + p.tagName, ix, cy, iw, fs_ + 2, FontStyle::Bold, kAccent);
-            std::string info = std::string(platformName(p.platform));
-            if (p.postsCount > 0) info += "  \xC2\xB7  " + fmtCount(p.postsCount) + " Beitr\xC3\xA4ge in 7 Tagen";
-            text_->draw(info, ix, cy + text_->lineHeight(fs_ + 2), small, FontStyle::Regular, kDim);
-        }
-        return text_->lineHeight(fs_ + 2) + smallLh + 2 * pad;
-    }
-
-    // Account / Community
-    if (!p.notifLine.empty()) {
-        if (draw) text_->drawClipped(p.notifLine, ix, cy, iw, small + 1, FontStyle::Bold, kAccent);
-        cy += text_->lineHeight(small + 1) + 4;
-    }
-    if (big && !p.bannerUrl.empty()) {
-        int bh = 110;
-        if (draw) drawImage(images_->get(p.bannerUrl, ImageClass::Preview), {x + stripe, y, w - stripe, bh}, true, false);
-        cy = y + bh - 30;
-    }
-    int av = big ? 64 : 44;
-    if (draw) {
-        SDL_Rect ar{ix, cy, av, av};
-        if (big) fillRect({ar.x - 2, ar.y - 2, av + 4, av + 4}, selected ? kCardSel : kCard);
-        if (!p.author.avatarUrl.empty()) drawImage(images_->get(p.author.avatarUrl, ImageClass::Avatar), ar, true, false);
-        else fillRect(ar, {50, 50, 62, 255});
-    }
-    int nx = ix + av + 10;
-    int textTop = big && !p.bannerUrl.empty() ? cy + 32 : cy;
-    if (draw) {
-        int nameSize = big ? fs_ + 2 : fs_;
-        text_->drawClipped(p.author.displayName, nx, textTop, ix + iw - nx, nameSize, FontStyle::Bold, kText);
-        text_->drawClipped(p.author.handle, nx, textTop + text_->lineHeight(nameSize), ix + iw - nx, small,
-                           FontStyle::Regular, kDim);
-    }
-    cy = std::max(cy + av, textTop + text_->lineHeight(big ? fs_ + 2 : fs_) + smallLh) + 6;
-
-    // Bio / description
-    CardCache& cc = cache(p, iw, big ? CardMode::Detail : CardMode::Compact);
-    if (!cc.body.lines.empty()) {
-        int total = static_cast<int>(cc.body.lines.size());
-        int lines = big ? total : std::min(2, total);
-        if (draw) drawLayout(renderer_, *text_, cc.body, ix, cy, lines, -10, H + 10);
-        cy += cc.body.lines[lines - 1].y + cc.body.lines[lines - 1].height + 6;
-    }
-    // Counts
-    std::string counts;
-    if (p.kind == ItemKind::Community) {
-        counts = fmtCount(p.followers) + " Abonnenten  \xC2\xB7  " + fmtCount(p.postsCount) + " Beitr\xC3\xA4ge";
-    } else if (p.platform == Platform::Lemmy) {
-        counts = fmtCount(p.postsCount) + " Beitr\xC3\xA4ge  \xC2\xB7  " + fmtCount(p.following) + " Kommentare";
-    } else {
-        counts = fmtCount(p.postsCount) + " Beitr\xC3\xA4ge  \xC2\xB7  folgt " + fmtCount(p.following) + "  \xC2\xB7  " +
-                 fmtCount(p.followers) + " Follower";
-    }
-    // Relationship badges
-    std::string rel;
-    if (p.isSelf) rel = "Das bist du";
-    else if (p.kind == ItemKind::Community && p.iFollow) rel = "\xE2\x9C\x93 abonniert";
-    else if (p.followRef == "requested") rel = "Anfrage gesendet";
-    else if (p.iFollow && p.followedBy) rel = "\xE2\x9C\x93 ihr folgt euch";
-    else if (p.iFollow) rel = "\xE2\x9C\x93 du folgst";
-    else if (p.followedBy) rel = "folgt dir";
-    if (!rel.empty()) {
-        if (draw) text_->draw(rel, ix, cy, small, FontStyle::Bold, kAccent);
-        cy += smallLh + 2;
-    }
-    if (draw) {
-        text_->drawClipped(counts, ix, cy, iw * 0.8f, small, FontStyle::Regular, kDim);
-        std::string pn = platformLabel(p);
-        float pw = text_->measure(pn, small, FontStyle::Bold);
-        text_->draw(pn, ix + iw - pw, cy, small, FontStyle::Bold, platformColor(p.platform));
-    }
-    cy += smallLh;
-    return cy - y + pad;
-}

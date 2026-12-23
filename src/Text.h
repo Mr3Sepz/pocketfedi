@@ -9,6 +9,7 @@
 
 #include <SDL.h>
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -91,6 +92,11 @@ public:
     // Loads fonts from dir: DejaVuSans*.ttf, optional cjk.ttf/ttc, emoji.ttf.
     bool loadFonts(const std::string& dir, std::string& error);
 
+    // Draws custom emoji pictures inside a text (set by the app).
+    std::function<void(const std::string& url, const SDL_Rect&)> inlineImage;
+    // Forgets all textures (after the graphics context was lost).
+    void reset();
+
     float draw(const std::string& text, float x, float y, int size, FontStyle style, SDL_Color color);
     float measure(const std::string& text, int size, FontStyle style);
     float advance(uint32_t cp, int size, FontStyle style);
@@ -119,6 +125,9 @@ private:
 
 // --------------------------------------------------------------- layout
 
+// Pixels per layout unit (1 on the handheld, the screen density on phones).
+inline float gTextScale = 1;
+
 struct TextTheme {
     int size = 17;
     SDL_Color text{230, 230, 235, 255};
@@ -135,6 +144,9 @@ struct LaidRun {
     SDL_Color color;
     bool underline = false;
     bool strike = false;
+    std::string href;      // link target / mention / tag / emoji picture
+    uint8_t span = 0;      // SpanStyle of the text
+    float w = 0;
 };
 
 struct LaidLine {
@@ -159,4 +171,5 @@ Layout layoutPlain(TextRenderer& tr, const std::string& text, int width, int siz
                    SDL_Color color);
 // Draws lines whose y range intersects [clipTop, clipBottom) (screen coords).
 void drawLayout(SDL_Renderer* r, TextRenderer& tr, const Layout& l, int x, int y, int maxLines = -1,
-                int clipTop = -100000, int clipBottom = 100000);
+                int clipTop = -100000, int clipBottom = 100000,
+                const std::function<void(const LaidRun&, const SDL_Rect&)>& onRun = nullptr);

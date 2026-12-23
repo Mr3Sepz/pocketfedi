@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(pocketfedi VERSION 0.1.0 LANGUAGES C CXX)
+project(pocketfedi VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,11 @@ add_executable(pocketfedi
   src/Sources.cpp
   src/Text.cpp
   src/Views.cpp
+  src/Cards.cpp
+  src/Icons.cpp
+  src/Touch.cpp
+  src/Accounts.cpp
+  src/Platform.cpp
   src/Compose.cpp
   src/Video.cpp
   src/VideoView.cpp
@@ -36,6 +41,7 @@ add_executable(pocketfedi
   src/tests.cpp
 )
 target_include_directories(pocketfedi PRIVATE src third_party)
+target_compile_definitions(pocketfedi PRIVATE POCKETFEDI_VERSION="${PROJECT_VERSION}")
 target_link_libraries(pocketfedi PRIVATE PkgConfig::SDL2 Threads::Threads m ${CMAKE_DL_LIBS})
 
 if(POCKETFEDI_STATIC_CURL)

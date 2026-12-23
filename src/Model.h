@@ -24,6 +24,7 @@ enum SpanStyle : uint8_t {
     StyleTag = 16,
     StyleCode = 32,
     StyleStrike = 64,
+    StyleEmoji = 128, // custom emoji: text = ":name:", href = image URL
 };
 
 struct Span {
@@ -71,6 +72,20 @@ struct Author {
     std::string avatarUrl;
 };
 
+// Mastodon polls.
+struct Poll {
+    std::string id;
+    struct Option {
+        std::string title;
+        int votes = 0;
+        bool mine = false;
+    };
+    std::vector<Option> options;
+    int votes = 0;
+    std::time_t expiresAt = 0;
+    bool multiple = false, expired = false, voted = false;
+};
+
 struct Post;
 using PostPtr = std::shared_ptr<Post>;
 
@@ -78,7 +93,7 @@ using PostPtr = std::shared_ptr<Post>;
 // section headers (search results) reuse the same structure.
 enum class ItemKind { Post, Account, Tag, Community, Header };
 
-struct Post {
+struct Post : std::enable_shared_from_this<Post> {
     ItemKind kind = ItemKind::Post;
     int source = -1;             // index of the account (source) it came from
     Platform platform = Platform::Mastodon;
@@ -113,6 +128,11 @@ struct Post {
     int myVote = 0;              // Lemmy: -1, 0, 1
     std::string likeRef, boostRef; // Bluesky: record URIs needed to undo
 
+    bool bookmarked = false;     // saved (all platforms)
+    std::string visibility;      // Mastodon/Pixelfed: public, unlisted, private, direct
+    std::vector<std::pair<std::string, std::string>> mentions; // (account id, @handle) for replies
+    std::shared_ptr<Poll> poll;
+
     // Notifications: "♥ X hat favorisiert" etc.; notifId keeps keys unique
     std::string notifLine;
     std::string notifId;
@@ -124,7 +144,7 @@ struct Post {
     std::string bannerUrl;
     bool iFollow = false;       // I follow this account / subscribed to the community
     bool followedBy = false;    // the account follows me
-    bool isSelf = false;        // own profile
+    bool isSelf = false;        // own profile / own post
     std::string followRef;      // Bluesky follow record URI; Mastodon: "requested"
     std::string numericId;      // Lemmy community id (subscribe, new posts)
     int followers = 0, following = 0, postsCount = 0;

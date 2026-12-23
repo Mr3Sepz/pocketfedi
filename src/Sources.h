@@ -1,11 +1,13 @@
-// Feed sources. All network calls run on the API worker thread (one thread),
-// so a source's cursor/session state needs no locking.
+// Feed sources. All network calls of a source run on its own API thread, so a
+// source's cursor/session state needs no locking and a slow server does not
+// hold up the others.
 #pragma once
 
 #include "Config.h"
 #include "Model.h"
 
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -29,7 +31,32 @@ struct PageCursor {
     bool started = false;
 };
 
-enum class Action { Like, Boost, Upvote, Downvote };
+enum class Action { Like, Boost, Upvote, Downvote, Bookmark };
+
+// A picture to upload with a new post (already scaled down, no metadata).
+struct Attachment {
+    std::string path;
+    std::string mime = "image/jpeg";
+    std::string alt;
+    int width = 0, height = 0;
+};
+
+// Login sessions (Bluesky/Lemmy tokens, own account ids), kept in
+// sessions.ini so that the app does not log in again on every start.
+// Used by all API threads.
+class SessionStore {
+public:
+    explicit SessionStore(std::string path);
+    std::string get(const std::string& section, const std::string& key) const;
+    void put(const std::string& section, const std::vector<std::pair<std::string, std::string>>& values);
+    void erase(const std::string& section);
+
+private:
+    void save() const;
+    mutable std::mutex m_;
+    std::string path_;
+    Config data_;
+};
 
 // A new post or a reply.
 struct Compose {
@@ -37,7 +64,10 @@ struct Compose {
     std::string title;      // Lemmy: post title (new post in a community)
     PostPtr replyTo;        // reply target (post or Lemmy comment)
     PostPtr community;      // Lemmy: new post in this community (numericId)
-    std::string visibility = "public"; // Mastodon/Pixelfed: public, unlisted, private
+    std::string visibility = "public"; // Mastodon/Pixelfed: public, unlisted, private, direct
+    std::string contentWarning;        // Mastodon/Pixelfed
+    bool sensitive = false;            // pictures hidden behind a warning (Mastodon, Lemmy NSFW)
+    std::vector<Attachment> media;
     std::string idempotency; // Mastodon: protects against double posting
 };
 
@@ -45,6 +75,9 @@ struct ComposeCaps {
     bool post = false;      // new top-level posts
     bool reply = false;
     int maxChars = 500;
+    int maxImages = 0;
+    bool needsImage = false; // Pixelfed: new posts only with a picture
+    bool visibility = false, contentWarning = false;
 };
 
 class Source {
@@ -52,6 +85,9 @@ public:
     virtual ~Source() = default;
     std::string section; // config section, e.g. "mastodon" or "mastodon 2"
     std::string name;    // optional display name (name = ... in the section)
+    std::shared_ptr<SessionStore> sessions; // may be null (tests, demo)
+    // Own name after a successful selfRef(), e.g. "@me@server".
+    virtual std::string accountName() const { return ""; }
     std::string displayName() const { return name.empty() ? label() : name; }
     virtual Platform platform() const = 0;
     virtual std::string label() const = 0; // account / instance, for the status line
@@ -90,6 +126,21 @@ public:
     virtual std::string publish(const Compose& c, PostPtr& created) {
         return "nicht unterst\xC3\xBCtzt";
     }
+    // Deletes an own post/comment.
+    virtual std::string remove(const Post& p) { return "nicht unterst\xC3\xBCtzt"; }
+    virtual std::string votePoll(Post& p, const std::vector<int>& choices) { return "nicht unterst\xC3\xBCtzt"; }
+    // Lemmy: subscribed communities.
+    virtual FetchResult communities(PageCursor& c) {
+        FetchResult r;
+        r.end = true;
+        return r;
+    }
+    // Saved posts.
+    virtual FetchResult bookmarks(PageCursor& c) {
+        FetchResult r;
+        r.end = true;
+        return r;
+    }
     // Own profile reference (for profile()); "" + error if not logged in.
     virtual std::string selfRef(std::string& error) {
         error = "nicht angemeldet";
@@ -113,7 +164,18 @@ public:
 };
 
 // Creates all sources enabled and configured in config.ini.
-std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vector<std::string>& warnings);
+std::vector<std::unique_ptr<Source>> createSources(const Config& cfg, std::vector<std::string>& warnings,
+                                                   std::shared_ptr<SessionStore> sessions = nullptr);
+
+// Mastodon/Pixelfed browser login (OAuth). Blocking calls (API thread).
+struct OAuthApp {
+    std::string base, clientId, clientSecret, redirect;
+    bool pixelfed = false;
+};
+std::string cleanInstance(const std::string& input); // "@me@host", "host/", "https://host" -> "https://host"
+std::string oauthRegister(const std::string& base, const std::string& redirect, OAuthApp& app); // error or ""
+std::string oauthAuthorizeUrl(const OAuthApp& app, const std::string& state);
+std::string oauthToken(const OAuthApp& app, const std::string& code, std::string& token);
 
 // Exposed for tests: JSON -> Post conversion.
 PostPtr mastodonStatus(const std::string& json, Platform p);

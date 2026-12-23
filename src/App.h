@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Config.h"
+#include "Icons.h"
 #include "Images.h"
 #include "Jobs.h"
 #include "Model.h"
@@ -9,8 +10,13 @@
 #include "Video.h"
 
 #include <SDL.h>
+#include <nlohmann/json.hpp>
 
+#include <deque>
+#include <exception>
 #include <functional>
+#include <map>
+#include <set>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -31,7 +37,33 @@ struct AppOptions {
     bool withState = false;   // scripted runs: still use state.ini
     bool headless = false;
     bool fullscreen = false;
+    bool demo = false;
+    bool touch = false;       // phone interface
+    int winW = 0, winH = 0;   // window size (tests)
+    float density = 0;        // pixels per layout unit, 0 = ask the system
+    std::string hitsFile;     // tests: write the tappable areas to this file
+    std::string version = "dev";
 };
+
+// Runs a source call; an unexpected answer (exception) becomes an error text.
+template <typename R, typename F>
+R guarded(F f) {
+    try {
+        return f();
+    } catch (const std::exception& e) {
+        R r;
+        r.error = std::string("unerwartete Antwort des Servers (") + e.what() + ")";
+        return r;
+    }
+}
+template <typename F>
+std::string guardedText(F f) {
+    try {
+        return f();
+    } catch (const std::exception& e) {
+        return std::string("unerwartete Antwort des Servers (") + e.what() + ")";
+    }
+}
 
 enum class CardMode { Feed, Detail, Compact, Quote };
 
@@ -57,11 +89,31 @@ struct Pager {
     uint32_t lastMs = 0;
 };
 
-enum class ViewKind { Thread, Profile, Tag, Community, Search, Follows, Notifications };
+enum class ViewKind { Thread, Profile, Tag, Community, Search, Follows, Notifications, Bookmarks, Page };
+
+// Settings-like screens of the touch interface: a list of rows that is built
+// anew for every frame, so it always shows the current state.
+struct Row {
+    enum Type { Section, Text, Item, Toggle, Stepper, Button } type = Item;
+    std::string label, sub;
+    int icon = -1;             // Icon or -1
+    SDL_Color tint{125, 175, 255, 255};
+    bool on = false;           // Toggle / selected
+    bool chevron = false;
+    std::string value;         // Stepper / right side
+    std::function<void()> tap, minus, plus;
+};
+struct Page {
+    std::function<void(std::vector<Row>&)> build;
+    float y = 0; // scroll position
+    int height = 0;
+};
 
 // A pushed screen above the feed.
 struct ListView {
     ViewKind kind = ViewKind::Thread;
+    uint64_t serial = 0;   // tells views apart that reuse the same memory
+    std::unique_ptr<Page> page;
     std::string title;
     CardList list;
     PostPtr post;          // thread root (Thread)
@@ -82,6 +134,14 @@ struct ActionMenu {
     std::vector<ActionItem> items;
     int sel = 0;
     std::string title;
+    float y = 0; // touch: scroll position of the sheet
+};
+
+// Tappable area, collected while drawing.
+struct Hit {
+    SDL_Rect r;
+    std::string id;
+    std::function<void()> tap, hold;
 };
 
 // Writing a post or reply (own keyboard with cursor, newline, counter).
@@ -118,6 +178,8 @@ struct Viewer {
     bool fitWidth = false;
     float panX = 0, panY = 0;
     bool showAlt = false;
+    float dragX = 0, dragY = 0; // touch: picture follows the finger
+    bool overlay = true;
     bool initialised = false;
     uint32_t lastInput = 0; // overlay hides after a few seconds
     std::unique_ptr<VideoPlayer> video; // playing media[videoIndex]
@@ -160,7 +222,18 @@ private:
     void insertCreated(const PostPtr& created, const PostPtr& replyTo, const PostPtr& community, int source);
     void loadView(ListView* v, bool more);
     void rebuildView(ListView* v);
-    bool viewAlive(const ListView* v) const;
+    bool viewAlive(const ListView* v, uint64_t serial) const;
+    ListView* pushView(std::unique_ptr<ListView> v);
+    void applyState(const Post& r, const PostPtr& target);
+    void openHref(const Post& p, const LaidRun& run);
+    void openViewer(const PostPtr& p, int index);
+    void openBookmarks();
+    void openSubscriptions(int source);
+    void replyTo(const PostPtr& p);
+    void runVote(const PostPtr& p, std::vector<int> choices);
+    void runDelete(const PostPtr& p);
+    void removePost(const std::string& key);
+    void publish(Compose req, int source, const std::string& draftKey);
     void stamp(const PostPtr& p, int source);
     int sourceFor(const Post& p) const;
     void openActions(const PostPtr& p);
@@ -170,6 +243,9 @@ private:
     void drawActions();
     void drawKeyboard();
     void activate(const PostPtr& p); // A on a list row
+    void drawBody(const Post& p, const Layout& l, int x, int y, int maxLines);
+    int pollBlock(const Post& p, int x, int y, int w, bool draw);
+    void drawTouchFooter(const PostPtr& p, int x, int y, int w);
     int specialCard(const Post& p, int x, int y, int w, CardMode mode, bool selected, bool draw);
     void drawFooter(const Post& p, int x, int y, int w, int size);
     std::string platformLabel(const Post& p) const;
@@ -200,7 +276,7 @@ private:
     int card(const Post& p, int x, int y, int w, CardMode mode, bool selected, bool draw);
     int mediaBlock(const Post& p, int x, int y, int w, CardMode mode, bool draw);
     int linkCard(const Post& p, int x, int y, int w, bool draw);
-    void drawImage(ImageEntry* e, const SDL_Rect& r, bool cover, bool alignTop);
+    void drawImage(ImageEntry* e, const SDL_Rect& r, bool cover, bool alignTop, int radius = 0);
     void drawViewer();
     void drawMenu();
     void drawInfo();
@@ -211,6 +287,61 @@ private:
     void toast(const std::string& msg, uint32_t ms = 4500);
     void screenshot(const std::string& name);
     int cardHeight(const PostPtr& p, CardMode mode, int indent);
+
+    // --- touch interface (Touch.cpp)
+    void addHit(const SDL_Rect& r, const std::string& id, std::function<void()> tap, std::function<void()> hold = nullptr);
+    void relayout();
+    void applyChrome();
+    void applyChromeSoon() {
+        fling_ = 0;
+        dirty_ = true;
+    }
+    bool navVisible() const;
+    void onFinger(const SDL_Event& e);
+    void fingerDown(SDL_FingerID id, float x, float y);
+    void fingerMove(SDL_FingerID id, float x, float y);
+    void fingerUp(SDL_FingerID id, float x, float y, bool cancelled);
+    void updateTouch();
+    void touchViewer();
+    void scrollBy(float dy);
+    void scrollList(CardList& l, float dy);
+    void goBack();
+    void goFeed();
+    void renderTouch();
+    void drawTouchTop();
+    void drawNav();
+    void drawSheet();
+    void drawPage(ListView& v);
+    void drawWelcome();
+    void drawTouchViewer();
+    void drawTouchToast();
+    void button(const SDL_Rect& r, const std::string& label, bool filled, const std::string& id, std::function<void()> fn);
+    bool scriptTouch(const std::string& step);
+    void writeHits();
+    void confirm(const std::string& question, const std::string& yes, std::function<void()> fn);
+
+    // --- accounts, settings (Accounts.cpp)
+    void reloadSources();
+    void setDemo(bool on);
+    void openPage(const std::string& title, std::function<void(std::vector<Row>&)> build);
+    void openMenuPage();
+    void openAccountsPage();
+    void openAccountPage(const std::string& section);
+    void openSettingsPage();
+    void openStatusPage();
+    void openAboutPage();
+    void openSelf(int source);
+    void openAddAccount();
+    void addMastodon(Platform kind, const std::string& instance);
+    void addBluesky(const std::string& handle);
+    void addLemmy(const std::string& instance, const std::string& user);
+    void verifyAccount(const std::string& kind, std::map<std::string, std::string> values);
+    void saveAccount(const std::string& kind, const std::map<std::string, std::string>& values);
+    void oauthReturn(const std::string& uri);
+    void saveUserConfig();
+    void pollPlatform();
+    void form(nlohmann::json spec, std::function<void(const std::map<std::string, std::string>&)> done);
+    void searchForm();
 
     struct CardCache {
         int width = -1;
@@ -224,10 +355,12 @@ private:
     Config cfg_;
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
-    SDL_Texture* screen_ = nullptr;
+    SDL_Texture* screen_ = nullptr; // 640x480 target (handheld); null: draw to the window
     std::unique_ptr<TextRenderer> text_;
     std::unique_ptr<Jobs> jobs_;
     std::unique_ptr<ImageCache> images_;
+    std::unique_ptr<Shapes> shapes_;
+    std::shared_ptr<SessionStore> sessions_;
     std::vector<SDL_GameController*> pads_;
     TextTheme theme_;
     int fs_ = 17;
@@ -235,7 +368,7 @@ private:
     int savedFs_ = 19; // font size to save (a --font-size test override is not saved)
 
     struct SourceState {
-        std::unique_ptr<Source> src;
+        std::shared_ptr<Source> src;
         bool loading = false;
         bool end = false;
         std::string error;
@@ -245,6 +378,7 @@ private:
         bool everRequested = false;
     };
     std::vector<SourceState> sources_;
+    int epoch_ = 0; // counts account changes; answers of older sources are ignored
     std::vector<std::string> warnings_;
     std::vector<PostPtr> all_;
     CardList feed_;
@@ -281,7 +415,10 @@ private:
     std::unique_ptr<ActionMenu> actions_;
     std::unique_ptr<Keyboard> keyboard_;
     std::unique_ptr<ComposeView> compose_;
-    std::unordered_map<std::string, std::string> drafts_; // unsent texts per target
+    std::unordered_map<std::string, std::string> drafts_, draftTitles_; // unsent texts per target
+    std::unordered_map<std::string, std::string> sendKeys_; // draft + text -> key against double posting
+    std::set<std::string> busyActions_;
+    std::map<std::string, std::set<int>> pollPick_;
     std::string lastQuery_;
     std::unique_ptr<Viewer> viewer_;
     bool menuOpen_ = false;
@@ -299,6 +436,48 @@ private:
     bool pad_[static_cast<int>(Btn::Count)] = {};
 
     // script
+    // touch state
+    std::vector<Hit> hits_, pendingHits_;
+    SDL_Rect hitClip_{0, 0, 0, 0};
+    SDL_Color cardBg_{28, 28, 36, 255};
+    struct Finger {
+        SDL_FingerID id;
+        float x, y;
+    };
+    std::vector<Finger> fingers_;
+    struct Move {
+        uint32_t t;
+        float x, y;
+    };
+    std::deque<Move> moves_; // for the fling speed
+    float downX_ = 0, downY_ = 0;
+    uint32_t downMs_ = 0;
+    bool dragging_ = false, dragVertical_ = false, holdDone_ = false, multi_ = false, stoppedFling_ = false;
+    float fling_ = 0;  // pixels per second
+    float pull_ = 0;   // pull to refresh
+    float pinchDist_ = 0;
+    float chipsX_ = 0; // scroll position of the filter row
+    int chipsW_ = 0;
+    uint32_t lastTapMs_ = 0;
+    float lastTapX_ = 0, lastTapY_ = 0;
+    int lastVisible_ = 0;
+    bool animating_ = false, dirty_ = true;
+    uint32_t pausedMs_ = 0, lastRenderMs_ = 0;
+    float density_ = 1;
+    Config user_; // the user's config.ini, edited by the accounts screens
+    std::map<std::string, std::function<void(const std::map<std::string, std::string>&)>> forms_;
+    int formCount_ = 0;
+    struct PendingPost {
+        Compose req;
+        int source = -1;
+        int epoch = 0;
+    };
+    std::map<std::string, PendingPost> pendingPosts_; // by draft key
+    bool addingAccount_ = false;
+    std::vector<std::string> recent_; // searches
+    int scriptFails_ = 0;
+    uint64_t viewSerial_ = 0;
+
     std::vector<std::string> script_;
     size_t scriptPos_ = 0;
     int scriptWait_ = 0;

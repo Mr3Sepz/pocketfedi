@@ -70,6 +70,9 @@ void App::applyChrome() {
 void App::onFinger(const SDL_Event& e) {
     if (!touch) return;
     float x = e.tfinger.x * W, y = e.tfinger.y * H;
+    // Fingers whose "up" got lost (another screen came in front) are forgotten,
+    // otherwise the next tap would count as a second finger.
+    if (e.type == SDL_FINGERDOWN && SDL_GetNumTouchFingers(e.tfinger.touchId) <= 1) fingers_.clear();
     if (e.type == SDL_FINGERDOWN) fingerDown(e.tfinger.fingerId, x, y);
     else if (e.type == SDL_FINGERMOTION) fingerMove(e.tfinger.fingerId, x, y);
     else if (e.type == SDL_FINGERUP) fingerUp(e.tfinger.fingerId, x, y, false);
@@ -353,13 +356,14 @@ void App::updateTouch() {
     pausedMs_ = nowMs_;
     applyChrome();
     // Long press
-    if (fingers_.size() == 1 && !dragging_ && !multi_ && !holdDone_ && nowMs_ - downMs_ > 450 && !viewer_) {
-        holdDone_ = true;
+    if (fingers_.size() == 1 && !dragging_ && !multi_ && !holdDone_ && nowMs_ - downMs_ > 450 && !viewer_ &&
+        !SDL_HasEvent(SDL_FINGERUP) && !SDL_HasEvent(SDL_FINGERMOTION)) { // a slow frame must not turn a tap into a long press
         SDL_Point p{static_cast<int>(downX_), static_cast<int>(downY_)};
         for (size_t i = hits_.size(); i-- > 0;) {
             if (!SDL_PointInRect(&p, &hits_[i].r)) continue;
             if (hits_[i].hold) {
                 auto fn = hits_[i].hold;
+                holdDone_ = true; // only now: without an action it stays a tap
                 fn();
                 dirty_ = true;
                 break;

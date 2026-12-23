@@ -245,6 +245,12 @@ int App::mediaBlock(const Post& p, int x, int y, int w, CardMode mode, bool draw
         if (hidden) h = std::min(h, S(100));
         if (draw && y + h > 0 && y < H) {
             SDL_Rect r{x, y, w, h};
+            // Phone: a portrait picture that hits the height limit gets a
+            // narrower box instead of black bars.
+            if (touch && !hidden && aspect <= 2.0 && natural > h) {
+                r.w = std::max(S(120), static_cast<int>(h / aspect));
+                r.x = x + (w - r.w) / 2;
+            }
             if (hidden) hiddenBox(r);
             else {
                 ImageEntry* e = images_->get(url, ImageClass::Preview);

@@ -7,6 +7,7 @@ import json, os, re, subprocess, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 
 DEBUG, RELEASE, OUT, MODE = sys.argv[1:5]
+OFF = 0  # before Android 11 the window starts below the status bar
 PKG = "io.github.mr3sepz.pocketfedi.test"
 ACT = PKG + "/io.github.mr3sepz.pocketfedi.MainActivity"
 HOST = "http://10.0.2.2:8123"
@@ -82,11 +83,22 @@ def find(name, t=15):
 
 
 def tap(name, t=15, fx=0.5, fy=0.5):
+    if name.startswith("nav|"):  # leave threads and other pages first
+        for _ in range(6):
+            if find(name, 2):
+                break
+            back()
     r = find(name, t)
     if not r:
-        check(False, "tippen: " + name, [h[4] for h in hits()[2]][:40])
+        check(False, "tippen: " + name, [h[4] for h in hits()[2]][:14])
         return False
-    sh("input tap %d %d" % (r[0] + r[2] * fx, r[1] + r[3] * fy))
+    for _ in range(12):  # wait until the list has stopped rolling
+        time.sleep(0.4)
+        r2 = find(name, 1)
+        if not r2 or r2 == r:
+            break
+        r = r2
+    sh("input tap %d %d" % (r[0] + r[2] * fx, OFF + r[1] + r[3] * fy))
     time.sleep(0.7)
     return True
 
@@ -148,7 +160,7 @@ def tapui(text, t=20, cls=None, must=True):
     n = node(text, t, cls)
     if not n:
         if must:
-            check(False, "Systemansicht: " + text, [x.get("text") or x.get("content-desc") for x in ui().iter("node") if x.get("text") or x.get("content-desc")][:30])
+            check(False, "Systemansicht: " + text, [x.get("text") or x.get("content-desc") for x in ui().iter("node") if x.get("text") or x.get("content-desc")][:14])
         return False
     sh("input tap %d %d" % n[1:])
     time.sleep(0.7)
@@ -204,6 +216,8 @@ sh("settings put system screen_off_timeout 1800000; settings put secure show_ime
 sh("settings put system accelerometer_rotation 0; settings put system user_rotation 0")
 W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
 print("Android API", api, "Bildschirm", W, H, "Dichte", sh("wm density").strip())
+if api < 30:
+    OFF = round(24 * int(re.findall(r"\d+", sh("wm density"))[-1]) / 160)
 srv = subprocess.Popen([sys.executable, os.path.join(here, "server.py"), "8123"])
 adb("logcat", "-c")
 print(adb("install", "-r", DEBUG, timeout=240).strip())
@@ -242,6 +256,9 @@ if check(r, "Video im Feed gefunden"):
     a = sh("dumpsys media.metrics 2>/dev/null | tail -3")
     check(node("abspielen", 2) is None, "Video ohne Fehlermeldung")
     back()
+else:
+    shot("kein_video")
+tap("nav|feed")
 check(find("nav|menu"), "zurück aus dem Video")
 if MODE == "full":
     # fast scrolling through everything
@@ -405,7 +422,7 @@ shot("mehr")
 tap("sheet|Link teilen")
 time.sleep(2)
 shot("teilen")
-check("MainActivity" not in top() or node("Teilen", 3), "Teilen-Dialog", top())
+check(node("Teilen", 6), "Teilen-Dialog", top())
 back()
 find("nav|feed")
 
@@ -507,9 +524,16 @@ sh("am start -W -n %s/io.github.mr3sepz.pocketfedi.MainActivity" % rel)
 time.sleep(7)
 shot("release")
 check(alive(rel), "Release-APK startet")
-cpu = [l for l in sh("top -b -n 3 -d 2 -p %s | grep pocketfedi" % (sh("pidof " + rel).strip() or "1")).splitlines()]
+def ticks():
+    f = sh("cat /proc/$(pidof %s)/stat" % rel).rsplit(")", 1)[-1].split()
+    return int(f[11]) + int(f[12])
+
+
+cpu = ""
 try:
-    load = float(cpu[-1].split()[8])
+    t0 = ticks()
+    time.sleep(10)
+    load = (ticks() - t0) / 10.0  # 100 ticks per second
     check(load < 12, "Ruhe: kaum Prozessorlast", cpu)
     print("     Prozessorlast in Ruhe: %.1f %%" % load)
 except (IndexError, ValueError):

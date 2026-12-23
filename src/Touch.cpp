@@ -85,7 +85,8 @@ void App::fingerDown(SDL_FingerID id, float x, float y) {
         downY_ = y;
         downMs_ = nowMs_;
         dragging_ = holdDone_ = multi_ = false;
-        stoppedFling_ = std::fabs(fling_) > S(60);
+        // Touching a rolling list only stops it; the bars stay usable.
+        stoppedFling_ = std::fabs(fling_) > S(60) && (viewer_ || actions_ || (y > TOP && y < H - BOT));
         fling_ = 0;
         moves_.clear();
         moves_.push_back({nowMs_, x, y});
@@ -156,6 +157,9 @@ void App::fingerMove(SDL_FingerID id, float x, float y) {
 
 void App::fingerUp(SDL_FingerID id, float x, float y, bool cancelled) {
     dirty_ = true;
+    // A fast flick may have only a few events: the last position counts, so
+    // that it is a drag and not a tap.
+    if (!cancelled && fingers_.size() == 1 && std::hypot(x - fingers_[0].x, y - fingers_[0].y) > 1) fingerMove(id, x, y);
     bool known = false;
     for (size_t i = 0; i < fingers_.size(); ++i)
         if (fingers_[i].id == id) {

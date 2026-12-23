@@ -464,6 +464,7 @@ private:
     std::deque<Move> moves_; // for the fling speed
     float downX_ = 0, downY_ = 0;
     uint32_t downMs_ = 0;
+    int downFrames_ = 0; // frames drawn since the finger went down
     bool dragging_ = false, dragVertical_ = false, holdDone_ = false, multi_ = false, stoppedFling_ = false;
     float fling_ = 0;  // pixels per second
     float pull_ = 0;   // pull to refresh

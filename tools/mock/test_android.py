@@ -114,6 +114,8 @@ def tap(name, t=15, fx=0.5, fy=0.5):
 def reveal(name, n=14):
     """scroll down until the area is comfortably visible"""
     for i in range(2 * n):  # down, then back up in smaller steps
+        if find("scrim", 0):  # a stall of the emulator was taken for a long press
+            back()
         r = find(name, 1)
         if r and r[1] > H * 0.10 and r[1] + min(r[3], 200) < H * 0.86:
             time.sleep(1.5)  # still rolling?
@@ -261,6 +263,8 @@ time.sleep(1.5)
 if find("viewer|close", 1):
     back()
 check(find("nav|feed"), "zurück aus dem Bild")
+tap("chip|Mastodon")
+time.sleep(1)
 r = reveal("media0|Kurzes Testvideo", 40)
 if check(r, "Video im Feed gefunden"):
     tap("media0|Kurzes Testvideo")
@@ -276,6 +280,7 @@ if check(r, "Video im Feed gefunden"):
 else:
     shot("kein_video")
 tap("nav|feed")
+tap("chip|Alle")
 check(find("nav|menu"), "zurück aus dem Video")
 if MODE == "full":
     # fast scrolling through everything

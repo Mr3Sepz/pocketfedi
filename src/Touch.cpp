@@ -87,6 +87,7 @@ void App::fingerDown(SDL_FingerID id, float x, float y) {
         downX_ = x;
         downY_ = y;
         downMs_ = nowMs_;
+        downFrames_ = 0;
         dragging_ = holdDone_ = multi_ = false;
         // Touching a rolling list only stops it; the bars stay usable.
         stoppedFling_ = std::fabs(fling_) > S(60) && (viewer_ || actions_ || (y > TOP && y < H - BOT));
@@ -355,8 +356,9 @@ void App::updateTouch() {
     uint32_t dt = std::min<uint32_t>(50, nowMs_ - pausedMs_);
     pausedMs_ = nowMs_;
     applyChrome();
-    // Long press
-    if (fingers_.size() == 1 && !dragging_ && !multi_ && !holdDone_ && nowMs_ - downMs_ > 450 && !viewer_ &&
+    // Long press (a hiccup of the phone does not count as holding still)
+    ++downFrames_;
+    if (fingers_.size() == 1 && !dragging_ && !multi_ && !holdDone_ && nowMs_ - downMs_ > 450 && downFrames_ > 9 && !viewer_ &&
         !SDL_HasEvent(SDL_FINGERUP) && !SDL_HasEvent(SDL_FINGERMOTION)) { // a slow frame must not turn a tap into a long press
         SDL_Point p{static_cast<int>(downX_), static_cast<int>(downY_)};
         for (size_t i = hits_.size(); i-- > 0;) {

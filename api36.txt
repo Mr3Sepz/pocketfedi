@@ -1,0 +1,49 @@
+mock server on 8123
+Android API 36 Bildschirm 1080 2400 Dichte Physical density: 420
+Performing Streamed Install
+Success
+     Last vor dem Start: ['2.85', '7.44', '3.75']
+ok   Start: Willkommen
+ok   Beispiele: Feed
+ok   zurück aus dem Bild
+ok   Video im Feed gefunden
+ok   Video öffnet sich
+ok   Video ohne Fehlermeldung
+ok   zurück aus dem Video
+ok   Beispiele beendet
+ok   Anmeldeformular
+ok   Mastodon-Anmeldung über den Browser
+ok   Mastodon-Feed geladen
+ok   Bluesky-Anmeldung
+ok   Lemmy-Anmeldung
+ok   gemeinsamer Feed
+ok   AVIF-Bild wird angezeigt
+ok   Sortierung: Top
+ok   Schreib-Ansicht
+ok   Schreiben abgebrochen
+ok   Entwurf ist noch da
+ok   Beitrag gesendet
+ok   Beitrag am Server angekommen
+ok   eigener Beitrag im Feed
+ok   Like und Upvote angekommen
+ok   Antwort gesendet
+ok   Antwort hängt am Beitrag
+ok   Suche: Community
+ok   Suche: Hashtag überall
+ok   Suche: nur Mastodon
+ok   Mitteilungen
+ok   Teilen-Dialog
+ok   Konten nach dem Neustart noch da
+ok   abgelaufene Sitzungen wurden erneuert
+ok   Bluesky ohne neues Passwort-Login erneuert
+ok   Home und zurück
+ok   Zurück-Taste schließt in den Hintergrund
+Performing Streamed Install
+Success
+ok   Release-APK startet
+ok   Ruhe: kaum Prozessorlast
+     Prozessorlast in Ruhe: 0.9 %
+Performing Streamed Install
+Success
+ok   keine Abstürze
+38 ok, 0 failed

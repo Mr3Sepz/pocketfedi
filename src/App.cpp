@@ -1399,7 +1399,12 @@ int App::run() {
                 dirty_ = true;
             }
             if (!opt_.headless && !dirty_ && !moving && nowMs_ - lastRenderMs_ < 20000) {
-                SDL_WaitEventTimeout(nullptr, 40);
+                // (SDL_WaitEventTimeout would wake up every millisecond on Android)
+                for (int i = 0; i < 4; ++i) {
+                    SDL_PumpEvents();
+                    if (SDL_HasEvents(SDL_FIRSTEVENT, SDL_LASTEVENT)) break;
+                    SDL_Delay(10);
+                }
                 continue;
             }
             dirty_ = !opt_.hitsFile.empty();

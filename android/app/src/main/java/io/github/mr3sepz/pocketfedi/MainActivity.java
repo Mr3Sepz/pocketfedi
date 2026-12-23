@@ -128,7 +128,20 @@ public class MainActivity extends SDLActivity {
     @Override
     protected void onDestroy() {
         running = false;
+        destroying = true;
         super.onDestroy();
+    }
+
+    private volatile boolean destroying;
+
+    /**
+     * When Android replaces the activity (configuration change), SDL's old thread ends and calls finish().
+     * That would close the new activity as well, because both share one token.
+     */
+    @Override
+    public void finish() {
+        if (destroying) return;
+        super.finish();
     }
 
     @Override

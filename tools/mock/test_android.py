@@ -83,6 +83,11 @@ def find(name, t=15):
 
 
 def tap(name, t=15, fx=0.5, fy=0.5):
+    # the list of areas is only current while the app is in front
+    if "MainActivity" not in top():
+        time.sleep(1)
+        if "MainActivity" not in top():
+            start()
     if name.startswith("nav|"):  # leave threads and other pages first
         for _ in range(6):
             if find(name, 2):
@@ -111,7 +116,10 @@ def reveal(name, n=14):
     for i in range(2 * n):  # down, then back up in smaller steps
         r = find(name, 1)
         if r and r[1] > H * 0.10 and r[1] + min(r[3], 200) < H * 0.86:
-            return r
+            time.sleep(1.5)  # still rolling?
+            r = find(name, 1)
+            if r and r[1] > H * 0.08 and r[1] + min(r[3], 200) < H * 0.88:
+                return r
         swipe(*((0.68, 0.45) if i < n else (0.45, 0.62)), 900)
         time.sleep(1.0)
     return find(name, 1)
@@ -262,9 +270,9 @@ if check(r, "Video im Feed gefunden"):
     shot("video")
     a = sh("dumpsys media.metrics 2>/dev/null | tail -3")
     check(node("abspielen", 2) is None, "Video ohne Fehlermeldung")
-    back()
-    if "PlayerActivity" in top():
-        back()
+    for _ in range(2):
+        if "PlayerActivity" in top():
+            back()
 else:
     shot("kein_video")
 tap("nav|feed")
@@ -522,9 +530,9 @@ if MODE == "full":
             seen = True
             shot("live_video")
             check("PlayerActivity" in top() and node("abspielen", 2) is None, "echtes Video", top())
-            back()
-            if "PlayerActivity" in top():
-                back()
+            for _ in range(2):
+                if "PlayerActivity" in top():
+                    back()
             break
         swipe(0.75, 0.3, 200)
         time.sleep(1)

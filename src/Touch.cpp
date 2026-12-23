@@ -221,12 +221,14 @@ void App::fingerUp(SDL_FingerID id, float x, float y, bool cancelled) {
         for (size_t i = hits_.size(); i-- > 0;) {
             if (!SDL_PointInRect(&p, &hits_[i].r)) continue;
             auto fn = hits_[i].tap; // the action may rebuild hits_
+            if (!opt_.hitsFile.empty()) SDL_Log("Geste: tippen %s", hits_[i].id.c_str());
             if (fn) fn();
             return;
         }
         return;
     }
     // End of a drag
+    if (!opt_.hitsFile.empty()) SDL_Log("Geste: ziehen %.0f,%.0f nach %.0f,%.0f in %u ms", downX_, downY_, x, y, nowMs_ - downMs_);
     float vx = 0, vy = 0;
     if (moves_.size() >= 2) {
         const Move &a = moves_.front(), &b = moves_.back();
@@ -369,7 +371,9 @@ void App::updateTouch() {
     applyChrome();
     // Long press (a hiccup of the phone does not count as holding still)
     ++downFrames_;
-    if (fingers_.size() == 1 && !dragging_ && !multi_ && !holdDone_ && nowMs_ - downMs_ > 450 && downFrames_ > 9 && !viewer_ &&
+    // Injected touches in a busy emulator pause up to a second after "down".
+    const uint32_t holdMs = opt_.hitsFile.empty() ? 450 : 1500;
+    if (fingers_.size() == 1 && !dragging_ && !multi_ && !holdDone_ && nowMs_ - downMs_ > holdMs && downFrames_ > 9 && !viewer_ &&
         !SDL_HasEvent(SDL_FINGERUP) && !SDL_HasEvent(SDL_FINGERMOTION)) { // a slow frame must not turn a tap into a long press
         SDL_Point p{static_cast<int>(downX_), static_cast<int>(downY_)};
         for (size_t i = hits_.size(); i-- > 0;) {
@@ -377,6 +381,7 @@ void App::updateTouch() {
             if (hits_[i].hold) {
                 auto fn = hits_[i].hold;
                 holdDone_ = true; // only now: without an action it stays a tap
+                if (!opt_.hitsFile.empty()) SDL_Log("Geste: halten %s", hits_[i].id.c_str());
                 fn();
                 dirty_ = true;
                 break;

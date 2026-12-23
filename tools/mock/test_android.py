@@ -114,8 +114,6 @@ def tap(name, t=15, fx=0.5, fy=0.5):
 def reveal(name, n=14):
     """scroll down until the area is comfortably visible"""
     for i in range(2 * n):  # down, then back up in smaller steps
-        if find("scrim", 0):  # a stall of the emulator was taken for a long press
-            back()
         r = find(name, 1)
         if r and r[1] > H * 0.10 and r[1] + min(r[3], 200) < H * 0.86:
             time.sleep(1.5)  # still rolling?
@@ -234,8 +232,16 @@ print("Android API", api, "Bildschirm", W, H, "Dichte", sh("wm density").strip()
 if api < 30:
     OFF = round(24 * int(re.findall(r"\d+", sh("wm density"))[-1]) / 160)
 srv = subprocess.Popen([sys.executable, os.path.join(here, "server.py"), "8123"])
+sh("logcat -G 16M")
 adb("logcat", "-c")
+sh("settings put global hide_error_dialogs 1")  # "Launcher isn't responding" covers the app
 print(adb("install", "-r", DEBUG, timeout=240).strip())
+for _ in range(30):  # freshly booted emulators are busy with themselves for a while
+    la = sh("cat /proc/loadavg").split()
+    if la and float(la[0]) < 3:
+        break
+    time.sleep(8)
+print("     Last vor dem Start:", la[:3])
 start()
 if not check(find("welcome|add", 60), "Start: Willkommen"):
     print(adb("logcat", "-d", "-b", "crash")[-6000:])

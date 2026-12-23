@@ -99,3 +99,20 @@ jobs:
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Testergebnisse ${{ github.sha }}"
           git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} android-test
           tail -n 3 *.txt; ! grep -h "^FAIL" *.txt
+
+  # Only if all tests passed and the commit asks for it
+  release:
+    needs: results
+    if: ${{ contains(github.event.head_commit.message, '[release]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: out }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(sed -n 's/^project(pocketfedi VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          mv out/pocketfedi.apk out/pocketfedi-$V.apk
+          (cd out && sha256sum pocketfedi-$V.apk | tee pocketfedi-$V.apk.sha256)
+          gh release create v$V out/pocketfedi-$V.apk out/pocketfedi-$V.apk.sha256 --target ${{ github.sha }} \
+            --title "pocketfedi $V für Android" --notes-file docs/releases/v$V.md

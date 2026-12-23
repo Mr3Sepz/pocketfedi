@@ -490,7 +490,7 @@ int App::card(const Post& p, int x, int y, int w, CardMode mode, bool selected, 
         meta = std::string(touch ? "" : "\xE2\x86\xA9 ") + (p.replyTo == "Antwort" ? "Antwort" : p.replyTo == "Thread" ? "Thread wird fortgesetzt" : "Antwort an " + p.replyTo);
     if (!p.notifLine.empty() && !quote) {
         if (draw) text_->drawClipped(p.notifLine, ix, cy, iw, small + S(1), FontStyle::Bold, kAccent);
-        cy += text_->lineHeight(small + S(1)) + S(2);
+        cy += text_->lineHeight(small + S(1)) + S(touch ? 8 : 2);
     }
     if (!meta.empty() && !quote) {
         if (draw) {
@@ -805,14 +805,19 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
     // Account / Community
     if (!p.notifLine.empty()) {
         if (draw) text_->drawClipped(p.notifLine, ix, cy, iw, small + S(1), FontStyle::Bold, kAccent);
-        cy += text_->lineHeight(small + S(1)) + S(4);
+        cy += text_->lineHeight(small + S(1)) + S(touch ? 8 : 4);
     }
     if (big && !p.bannerUrl.empty()) {
         int bh = S(110);
         if (draw) {
             SDL_Rect br{x + stripe, y, w - stripe, bh};
             drawImage(images_->get(p.bannerUrl, ImageClass::Preview), br, true, false);
-            if (touch) shapes_->maskCorners({br.x, br.y, br.w, br.h + S(14)}, S(14), kBg);
+            if (touch) { // only the upper two corners
+                SDL_Rect clip{br.x, br.y, br.w, S(14)};
+                SDL_RenderSetClipRect(renderer_, &clip);
+                shapes_->maskCorners(br, S(14), kBg);
+                SDL_RenderSetClipRect(renderer_, nullptr);
+            }
         }
         cy = y + bh - S(30);
     }
@@ -822,11 +827,12 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
         if (big && touch) shapes_->roundRect({ar.x - S(3), ar.y - S(3), av + S(6), av + S(6)}, av / 2 + S(3), bgc);
         else if (big) fillRect({ar.x - 2, ar.y - 2, av + 4, av + 4}, bgc);
         if (!p.author.avatarUrl.empty()) {
-            SDL_Texture* t = nullptr;
             ImageEntry* e = images_->get(p.author.avatarUrl, big && touch ? ImageClass::Preview : ImageClass::Avatar);
-            t = images_->texture(e, nowMs_);
-            (void)t;
-            drawImage(e, ar, true, false, touch ? av / 2 : 0);
+            SDL_Texture* t = big && touch ? images_->texture(e, nowMs_) : nullptr;
+            int side = t ? std::min(e->w, e->h) : 0;
+            // Over the banner the picture has to be really round.
+            if (!t || !shapes_->circleImage(t, {(e->w - side) / 2, (e->h - side) / 2, side, side}, e->w, e->h, ar))
+                drawImage(e, ar, true, false, touch ? av / 2 : 0);
         } else if (touch) shapes_->roundRect(ar, av / 2, {60, 60, 76, 255});
         else fillRect(ar, {50, 50, 62, 255});
     }

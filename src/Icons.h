@@ -20,6 +20,9 @@ public:
     void icon(Icon i, int x, int y, int size, SDL_Color c);
     void roundRect(const SDL_Rect& r, int radius, SDL_Color c);
     void roundOutline(const SDL_Rect& r, int radius, SDL_Color c, SDL_Color inside);
+    // Draws a texture cut to a circle (over any background). False if this
+    // SDL is too old for it.
+    bool circleImage(SDL_Texture* t, const SDL_Rect& src, int texW, int texH, const SDL_Rect& dst);
     // Paints the four corners outside the radius with the background colour.
     void maskCorners(const SDL_Rect& r, int radius, SDL_Color background);
 

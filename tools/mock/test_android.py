@@ -112,7 +112,7 @@ def reveal(name, n=14):
         r = find(name, 1)
         if r and r[1] > H * 0.10 and r[1] + min(r[3], 200) < H * 0.86:
             return r
-        swipe(0.68, 0.40, 350)
+        swipe(0.68, 0.42, 900)
         time.sleep(0.6)
     return find(name, 1)
 
@@ -286,12 +286,12 @@ if MODE == "full":
     shot("demo_community")
     back()
     # rotation
-    sh("settings put system user_rotation 1")
-    time.sleep(3)
+    sh("cmd window user-rotation lock 1 || wm set-user-rotation lock 1; settings put system user_rotation 1")
+    time.sleep(4)
     shot("quer")
-    x = hits()[2]
-    check(x and max(h[0] + h[2] for h in x) > W, "Querformat nutzt die Breite", x[:3])
-    sh("settings put system user_rotation 0")
+    n = find("navbar", 5)
+    check(n and n[2] > W * 1.5, "Querformat nutzt die Breite", n)
+    sh("cmd window user-rotation lock 0 || wm set-user-rotation lock 0; settings put system user_rotation 0")
     time.sleep(3)
     check(find("nav|menu"), "wieder hochkant")
 tap("nav|menu")
@@ -311,9 +311,14 @@ check(node("Mit Mastodon anmelden"), "Anmeldeformular")
 fill("Server", HOST)
 shot("mastodon_formular")
 tapui("Weiter zur Anmeldung")
-time.sleep(6)
+time.sleep(5)
+if node("JUST ONCE", 2):
+    tapui("Chrome", 3, must=False)
+    time.sleep(1)
+if tapui("JUST ONCE", 2, must=False):  # Android 8 with two browsers: first pick Chrome
+    time.sleep(6)
 shot("browser")
-for t in ("Accept & continue", "Use without an account", "No thanks", "Got it"):
+for t in ("Accept & continue", "Use without an account", "No thanks", "ACCEPT & CONTINUE", "NEXT", "NO THANKS", "Got it"):
     if node("AUTORISIEREN", 1):
         break
     tapui(t, 1, must=False)
@@ -513,10 +518,13 @@ if MODE == "full":
         if r and H * 0.1 < r[1] < H * 0.8:
             tap("video|")
             time.sleep(8)
+            tapui("Got it", 2, must=False)
             seen = True
             shot("live_video")
             check("PlayerActivity" in top() and node("abspielen", 2) is None, "echtes Video", top())
             back()
+            if "PlayerActivity" in top():
+                back()
             break
         swipe(0.75, 0.3, 200)
         time.sleep(1)

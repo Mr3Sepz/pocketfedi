@@ -229,6 +229,30 @@ SDL_Texture* Shapes::disc(int radius, bool inverse) {
     return tex_[key] = upload(r_, px, n, n);
 }
 
+bool Shapes::circleImage(SDL_Texture* t, const SDL_Rect& src, int texW, int texH, const SDL_Rect& dst) {
+    // Only on phones/PCs: older handheld firmwares may lack SDL_RenderGeometry.
+#if SDL_VERSION_ATLEAST(2, 0, 18) && (defined(__ANDROID__) || defined(__x86_64__))
+    constexpr int kN = 96;
+    std::vector<SDL_Vertex> v(kN + 1);
+    std::vector<int> idx;
+    auto set = [&](SDL_Vertex& p, float ux, float uy) { // 0..1 inside the square
+        p.position = {dst.x + ux * dst.w, dst.y + uy * dst.h};
+        p.color = {255, 255, 255, 255};
+        p.tex_coord = {(src.x + ux * src.w) / texW, (src.y + uy * src.h) / texH};
+    };
+    set(v[0], 0.5f, 0.5f);
+    for (int i = 0; i < kN; ++i) {
+        float a = static_cast<float>(i) / kN * 6.2831853f;
+        set(v[static_cast<size_t>(i) + 1], 0.5f + std::cos(a) * 0.5f, 0.5f + std::sin(a) * 0.5f);
+        idx.insert(idx.end(), {0, i + 1, (i + 1) % kN + 1});
+    }
+    return SDL_RenderGeometry(r_, t, v.data(), kN + 1, idx.data(), static_cast<int>(idx.size())) == 0;
+#else
+    (void)t, (void)src, (void)texW, (void)texH, (void)dst;
+    return false;
+#endif
+}
+
 void Shapes::maskCorners(const SDL_Rect& r, int radius, SDL_Color c) {
     radius = std::min(radius, std::min(r.w, r.h) / 2);
     if (radius <= 0) return;

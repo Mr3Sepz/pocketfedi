@@ -1,0 +1,14 @@
+name: android
+on:
+  push:
+    branches: [android]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          ls -l /dev/kvm; nproc; free -g | head -2
+          echo "$ANDROID_HOME"; ls $ANDROID_HOME/ndk $ANDROID_HOME/platforms $ANDROID_HOME/build-tools
+          for u in https://mastodon.social/api/v2/instance "https://mastodon.social/api/v1/timelines/public?local=true&limit=1" "https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?limit=1&feed=at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot" https://feddit.org/api/v3/site; do echo "$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$u") $u"; done

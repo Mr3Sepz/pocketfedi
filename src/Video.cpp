@@ -245,7 +245,9 @@ void VideoPlayer::renderFrame() {
         texH_ = h;
         std::free(buffer_);
         stride_ = (static_cast<size_t>(w) * 4 + 63) & ~static_cast<size_t>(63);
-        buffer_ = static_cast<uint8_t*>(std::aligned_alloc(64, stride_ * h));
+        void* mem = nullptr;
+        if (posix_memalign(&mem, 64, stride_ * static_cast<size_t>(h)) != 0) mem = nullptr;
+        buffer_ = static_cast<uint8_t*>(mem);
         std::memset(buffer_, 0, stride_ * h);
     }
     int size[2] = {w, h};

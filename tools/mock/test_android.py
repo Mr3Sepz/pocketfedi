@@ -108,12 +108,12 @@ def tap(name, t=15, fx=0.5, fy=0.5):
 
 def reveal(name, n=14):
     """scroll down until the area is comfortably visible"""
-    for _ in range(n):
+    for i in range(2 * n):  # down, then back up in smaller steps
         r = find(name, 1)
         if r and r[1] > H * 0.10 and r[1] + min(r[3], 200) < H * 0.86:
             return r
-        swipe(0.68, 0.42, 900)
-        time.sleep(0.6)
+        swipe(*((0.68, 0.45) if i < n else (0.45, 0.62)), 900)
+        time.sleep(1.0)
     return find(name, 1)
 
 
@@ -361,7 +361,7 @@ tap("nav|feed")
 tap("nav|write")
 tap("sheet|Mastodon")
 check(node("Was möchtest du", cls="EditText"), "Schreib-Ansicht")
-typ("Hallo aus dem Emulator")
+typ("Hallo Emulator")
 shot("schreiben")
 sh("input keyevent 111")
 back()
@@ -370,7 +370,7 @@ if "ComposeActivity" in top():
 check(find("nav|write"), "Schreiben abgebrochen", top())
 tap("nav|write")
 tap("sheet|Mastodon")
-check(node("Hallo aus dem Emulator"), "Entwurf ist noch da")
+check(node("Hallo Emulator"), "Entwurf ist noch da")
 if MODE == "full":
     # a photo with a GPS position goes through the system's picture picker
     pic = "gps.jpg"
@@ -396,13 +396,13 @@ if MODE == "full":
 tapui("Senden")
 check(toast("Gesendet", 40), "Beitrag gesendet")
 p = mock()["mine"]
-check(p and "Hallo aus dem Emulator" in p[-1]["content"], "Beitrag am Server angekommen", p)
+check(p and "Hallo Emulator" in p[-1]["content"], "Beitrag am Server angekommen", p)
 if MODE == "full" and p and p[-1]["media_attachments"]:
     m = mock()["media"][p[-1]["media_attachments"][0]["id"]]
     check(m["jpeg"] and not m["exif"] and m["size"] < 1000000 and m["alt"] == "Ein Berg", "Bild verkleinert, ohne Standort, mit Beschreibung", m)
 idle()
 tap("nav|feed")
-check(find("post|Hallo aus dem Emulator"), "eigener Beitrag im Feed")
+check(find("post|Hallo Emulator"), "eigener Beitrag im Feed")
 shot("gesendet")
 tap("chip|Lemmy")
 reveal("up|Lemmy-Test")

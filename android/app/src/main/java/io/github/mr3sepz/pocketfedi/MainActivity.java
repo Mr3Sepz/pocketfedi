@@ -109,7 +109,7 @@ public class MainActivity extends SDLActivity {
         if (Build.VERSION.SDK_INT >= 30) {
             Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             top = i.top;
-            bottom = i.bottom;
+            bottom = Ui.bottomInset(this, in);
         } else { // the system keeps the window between the bars
             top = 0;
             bottom = 0;

@@ -9,7 +9,7 @@
 
 enum class Icon {
     Home, Search, Edit, Bell, Menu, Back, Close, Reply, Boost, Heart, HeartFull, Up, Down, Bookmark, BookmarkFull,
-    Share, More, Play, Refresh, User, Users, Settings, Plus, Check, Trash, Lock, Globe, Info, Link, Save, Exit, Star, Chat
+    Share, More, Play, Refresh, User, Users, Settings, Plus, Check, Trash, Lock, Globe, Info, Link, Save, Exit, Star, Chat, Sort
 };
 
 class Shapes {

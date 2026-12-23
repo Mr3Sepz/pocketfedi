@@ -138,6 +138,15 @@ try:
     run("delete own post", "idle,tap:chip|Mastodon,tap:more|Nur einmal,shot:m20_sheet,tap:sheet|Löschen,expect:sheet|Abbrechen,tap:sheet|Löschen,idle,wait:20,toast:Gelöscht,gone:post|Nur einmal")
     check(len(mock()["mine"]) == n - 1, "post deleted on the server")
 
+    # ---- AVIF, order of the feed
+    err = run("avif picture", "idle,find:Bild im AVIF,wait:3,expect:media0|Bild im AVIF,idle,shot:m23_avif")
+    check("AVIF" not in err, "avif decoded", err[-500:])
+    run("order: hot, top, discussed, mixed", "idle,tap:order,shot:m24_order,tap:sheet|Top,idle,wait:30,idle,first:von heute,find:Mastodon-Hit,wait:3,above:5,shot:m25_top,tap:order,tap:sheet|Viel,wait:3,first:Lemmy-Streit,"
+        "tap:order,tap:sheet|Gemischt,wait:3,mixed:3,shot:m26_mix,tap:order,tap:sheet|Angesagt,wait:3,shot:m27_hot,first:von heute")
+    run("order survives a restart, reading place stays while loading", "idle,expect:order,first:von heute,scroll:1500,wait:3,keep,scroll:1,idle,wait:250,idle,kept,tap:order,tap:sheet|Neueste,idle,gone:sheet")
+    ini = open(os.path.join(work, "settings.ini")).read()
+    check("order = 0" in ini, "order saved", ini)
+
     # ---- trouble
     mock(fail={"/api/v1/timelines/home": {"times": 1, "code": 429}})
     run("429 pauses this account only", "idle,expect:error,expect:post|Lemmy-Test,shot:m21_error,tap:error,expect:row|Mastodon,shot:m22_status")

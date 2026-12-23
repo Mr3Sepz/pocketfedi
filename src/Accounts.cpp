@@ -314,6 +314,8 @@ void App::openSettingsPage() {
         f.minus = [this] { setFontSize(savedFs_ - 1); };
         f.plus = [this] { setFontSize(savedFs_ + 1); };
         rows.push_back(f);
+        Row o = item(Icon::Sort, "Reihenfolge im Feed", orderName(order_), [this] { openOrderMenu(); });
+        rows.push_back(o);
         Row s;
         s.type = Row::Toggle;
         s.label = "Sensible Bilder sofort zeigen";

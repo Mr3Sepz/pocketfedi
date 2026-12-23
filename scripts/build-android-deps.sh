@@ -12,6 +12,8 @@ get SDL release-2.32.10 https://github.com/libsdl-org/SDL.git
 get mbedtls "${MBEDTLS:-v3.6.8}" https://github.com/Mbed-TLS/mbedtls.git
 get curl "${CURL:-curl-8_24_0}" https://github.com/curl/curl.git
 get libwebp v1.6.0 https://github.com/webmproject/libwebp.git
+get dav1d 1.5.5 https://github.com/videolan/dav1d.git
+get libavif v1.4.2 https://github.com/AOMediaCodec/libavif.git
 for ABI in ${ABIS:-arm64-v8a x86_64}; do
   P=$D/$ABI
   build() { # name, options...
@@ -33,4 +35,26 @@ for ABI in ${ABIS:-arm64-v8a x86_64}; do
     -DUSE_NGHTTP2=OFF -DHTTP_ONLY=ON -DCURL_CA_BUNDLE=none -DCURL_CA_PATH=none
   build libwebp -DBUILD_SHARED_LIBS=OFF -DWEBP_BUILD_ANIM_UTILS=OFF -DWEBP_BUILD_CWEBP=OFF -DWEBP_BUILD_DWEBP=OFF -DWEBP_BUILD_GIF2WEBP=OFF \
     -DWEBP_BUILD_IMG2WEBP=OFF -DWEBP_BUILD_VWEBP=OFF -DWEBP_BUILD_WEBPINFO=OFF -DWEBP_BUILD_WEBPMUX=OFF -DWEBP_BUILD_EXTRAS=OFF
+  # AVIF pictures: dav1d (meson) + libavif
+  T=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+  case $ABI in arm64-v8a) A=aarch64; F=aarch64;; x86_64) A=x86_64; F=x86_64;; esac
+  cat > "$D/meson-$ABI.txt" <<EOF
+[binaries]
+c = '$T/$A-linux-android26-clang'
+cpp = '$T/$A-linux-android26-clang++'
+ar = '$T/llvm-ar'
+strip = '$T/llvm-strip'
+nasm = 'nasm'
+[host_machine]
+system = 'android'
+cpu_family = '$F'
+cpu = '$F'
+endian = 'little'
+EOF
+  meson setup --wipe "$SRC/build-dav1d-$ABI" "$SRC/dav1d" --cross-file "$D/meson-$ABI.txt" --prefix "$P" --libdir lib --buildtype release \
+    --default-library static -Denable_tools=false -Denable_tests=false > "$D/dav1d-$ABI.log" 2>&1 \
+    && ninja -C "$SRC/build-dav1d-$ABI" install >> "$D/dav1d-$ABI.log" 2>&1 || { tail -40 "$D/dav1d-$ABI.log"; exit 1; }
+  echo "dav1d $ABI ok"
+  build libavif -DBUILD_SHARED_LIBS=OFF -DAVIF_CODEC_DAV1D=SYSTEM -DAVIF_LIBYUV=OFF -DAVIF_LIBSHARPYUV=OFF -DAVIF_BUILD_APPS=OFF -DAVIF_BUILD_TESTS=OFF \
+    -DDAV1D_INCLUDE_DIR="$P/include" -DDAV1D_LIBRARY="$P/lib/libdav1d.a"
 done

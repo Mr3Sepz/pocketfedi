@@ -17,6 +17,9 @@
 #include <webp/decode.h>
 #include <webp/demux.h>
 #endif
+#ifdef POCKETFEDI_AVIF
+#include <avif/avif.h>
+#endif
 
 void fitInto(int w, int h, int maxW, int maxH, int& outW, int& outH) {
     if (w <= 0 || h <= 0) {
@@ -205,6 +208,78 @@ void decodeWebp(const std::string& bytes, int maxW, int maxH, size_t maxBytes, D
 }
 #endif
 
+#ifdef POCKETFEDI_AVIF
+// Rotation / mirroring stored beside the picture (phone photos).
+Rgba transformed(const Rgba& s, int quarterTurnsLeft, bool flipX, bool flipY) {
+    if (quarterTurnsLeft == 0 && !flipX && !flipY) return s;
+    Rgba d;
+    bool swap = quarterTurnsLeft % 2 != 0;
+    d.w = swap ? s.h : s.w;
+    d.h = swap ? s.w : s.h;
+    d.px.resize(static_cast<size_t>(d.w) * d.h * 4);
+    for (int y = 0; y < s.h; ++y)
+        for (int x = 0; x < s.w; ++x) {
+            int dx = x, dy = y;
+            if (quarterTurnsLeft == 1) dx = y, dy = s.w - 1 - x;
+            else if (quarterTurnsLeft == 2) dx = s.w - 1 - x, dy = s.h - 1 - y;
+            else if (quarterTurnsLeft == 3) dx = s.h - 1 - y, dy = x;
+            if (flipX) dx = d.w - 1 - dx;
+            if (flipY) dy = d.h - 1 - dy;
+            std::memcpy(&d.px[(static_cast<size_t>(dy) * d.w + dx) * 4], &s.px[(static_cast<size_t>(y) * s.w + x) * 4], 4);
+        }
+    return d;
+}
+
+void decodeAvif(const std::string& bytes, int maxW, int maxH, size_t maxBytes, DecodedImage& out) {
+    avifDecoder* dec = avifDecoderCreate();
+    if (!dec) {
+        out.error = "kein Speicher";
+        return;
+    }
+    dec->maxThreads = 2;
+    dec->imageSizeLimit = 64u << 20; // pixels
+    dec->imageCountLimit = 2000;
+    dec->ignoreExif = dec->ignoreXMP = AVIF_TRUE;
+    dec->strictFlags = AVIF_STRICT_DISABLED; // many files in the wild are slightly off
+    avifResult res = avifDecoderSetIOMemory(dec, reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
+    if (res == AVIF_RESULT_OK) res = avifDecoderParse(dec);
+    if (res == AVIF_RESULT_OK) {
+        const avifImage* im = dec->image;
+        int w = static_cast<int>(im->width), h = static_cast<int>(im->height);
+        int turns = (im->transformFlags & AVIF_TRANSFORM_IROT) ? im->irot.angle % 4 : 0;
+        bool mirror = (im->transformFlags & AVIF_TRANSFORM_IMIR) != 0;
+        bool flipY = mirror && im->imir.axis == 0, flipX = mirror && im->imir.axis == 1;
+        bool swap = turns % 2 != 0;
+        out.sourceW = swap ? h : w;
+        out.sourceH = swap ? w : h;
+        int tw = 0, th = 0; // target before turning
+        animTarget(w, h, swap ? maxH : maxW, swap ? maxW : maxH, maxBytes, dec->imageCount, tw, th);
+        size_t used = 0;
+        std::vector<uint8_t> px;
+        while ((res = avifDecoderNextImage(dec)) == AVIF_RESULT_OK) {
+            avifRGBImage rgb;
+            avifRGBImageSetDefaults(&rgb, dec->image);
+            rgb.format = AVIF_RGB_FORMAT_RGBA;
+            rgb.depth = 8;
+            rgb.rowBytes = rgb.width * 4;
+            if (static_cast<int>(rgb.width) != w || static_cast<int>(rgb.height) != h) break;
+            px.resize(static_cast<size_t>(w) * h * 4);
+            rgb.pixels = px.data();
+            if ((res = avifImageYUVToRGB(dec->image, &rgb)) != AVIF_RESULT_OK) break;
+            size_t frameBytes = static_cast<size_t>(tw) * th * 4;
+            if (used + frameBytes > maxBytes && !out.frames.empty()) break;
+            out.frames.push_back(transformed(scaledFrame(px.data(), w, h, tw, th), turns, flipX, flipY));
+            out.delaysMs.push_back(std::max(20, static_cast<int>(dec->imageTiming.duration * 1000 + 0.5)));
+            used += frameBytes;
+            if (dec->imageCount <= 1) break;
+        }
+    }
+    if (out.frames.empty()) out.error = std::string("AVIF: ") + avifResultToString(res);
+    if (out.frames.size() == 1) out.delaysMs.clear();
+    avifDecoderDestroy(dec);
+}
+#endif
+
 } // namespace
 
 Rgba resize(const Rgba& src, int w, int h) {
@@ -234,7 +309,17 @@ DecodedImage decodeImage(const std::string& bytes, int maxW, int maxH, size_t ma
         return out;
     }
     if (std::memcmp(b + 4, "ftyp", 4) == 0) {
+        // Brands: avif (picture), avis (animation), mif1/msf1 (either AVIF or HEIC).
+        std::string head = bytes.substr(8, std::min<size_t>(bytes.size() - 8, 64));
+#ifdef POCKETFEDI_AVIF
+        if (head.find("avi") != std::string::npos || head.find("hei") == std::string::npos) {
+            decodeAvif(bytes, maxW, maxH, maxBytes, out);
+            return out;
+        }
+        out.error = "HEIC nicht unterstützt";
+#else
         out.error = "AVIF/HEIC nicht unterstützt";
+#endif
         return out;
     }
     int w = 0, h = 0, comp = 0;

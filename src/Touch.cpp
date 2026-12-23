@@ -472,6 +472,19 @@ void App::drawTouchTop() {
     const int ch = S(34), ts = S(14);
     int x = S(10) - static_cast<int>(chipsX_);
     const int x0 = x;
+    // Order of the feed
+    {
+        const bool on = order_ != Order::New;
+        const int is = S(18);
+        std::string label = on ? orderName(order_) : "";
+        int w = S(12) + is + (on ? S(7) + static_cast<int>(text_->measure(label, ts, FontStyle::Bold)) : 0) + S(12);
+        SDL_Rect r{x, y + (h - ch) / 2, w, ch};
+        shapes_->roundRect(r, ch / 2, on ? dim(kAccent, 45) : kChip);
+        shapes_->icon(Icon::Sort, x + S(12), r.y + (ch - is) / 2, is, on ? kText : kDim);
+        if (on) text_->draw(label, x + S(19) + is, r.y + (ch - text_->lineHeight(ts)) / 2, ts, FontStyle::Bold, kText);
+        addHit({x - S(3), y, w + S(6), h}, "order", [this] { openOrderMenu(); });
+        x += w + S(7);
+    }
     for (size_t i = 0; i < filters_.size(); ++i) {
         const FilterOption& f = filters_[i];
         bool on = static_cast<int>(i) == filter_;
@@ -889,7 +902,7 @@ void App::renderTouch() {
             shapes_->icon(Icon::Refresh, (W - d) / 2, LIST_TOP + static_cast<int>(pull_) - d - S(6), d, c);
         }
         // new posts above
-        if (views_.empty() && feed_.sel > 0 && !feed_.items.empty()) {
+        if (views_.empty() && order_ == Order::New && feed_.sel > 0 && !feed_.items.empty()) {
             int n = 0;
             for (int i = 0; i < feed_.sel; ++i)
                 if (seenTime_ > 0 && feed_.items[static_cast<size_t>(i)]->sortTime > seenTime_) ++n;
@@ -1036,6 +1049,29 @@ bool App::scriptTouch(const std::string& t) {
     if (const char* a = arg("called:")) {
         std::string l = platform::lastCall().dump();
         if (l.find(a) == std::string::npos) fail("letzter Aufruf: " + l);
+        return true;
+    }
+    if (const char* a = arg("first:")) { // the first post of the feed contains this text
+        std::string f = feed_.items.empty() ? "" : feed_.items[0]->title + feed_.items[0]->body.plain();
+        if (f.find(a) == std::string::npos) fail("erster Beitrag ist: " + f);
+        return true;
+    }
+    if (const char* a = arg("mixed:")) { // the first N posts come from N accounts
+        std::set<int> from;
+        for (size_t i = 0; i < std::min<size_t>(feed_.items.size(), static_cast<size_t>(std::atoi(a))); ++i) from.insert(feed_.items[i]->source);
+        if (static_cast<int>(from.size()) != std::atoi(a)) fail("nur " + std::to_string(from.size()) + " Konten");
+        return true;
+    }
+    if (const char* a = arg("above:")) { // the current post is among the first N
+        if (feed_.sel >= std::atoi(a) || feed_.items.empty()) fail("Platz " + std::to_string(feed_.sel + 1));
+        return true;
+    }
+    if (t == "keep" || t == "kept") { // the posts up to the end of the screen do not move
+        static std::vector<std::string> keys;
+        std::vector<std::string> now;
+        for (int i = 0; i <= lastVisible_ && i < static_cast<int>(feed_.items.size()); ++i) now.push_back(feed_.items[static_cast<size_t>(i)]->key());
+        if (t == "keep") keys = now;
+        else if (now.size() < keys.size() || !std::equal(keys.begin(), keys.end(), now.begin())) fail("Reihenfolge ge\xC3\xA4ndert");
         return true;
     }
     if (const char* a = arg("scroll:")) {

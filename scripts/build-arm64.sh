@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds pocketfedi for 64-bit ARM handhelds (H700, RK3326, RK3566 ...).
 #
-# Needs: cmake, git, python3 with `pip install ziglang`.
+# Needs: cmake, git, python3 with `pip install ziglang meson`, ninja.
 # Zig targets glibc 2.28, so the binary also runs on older firmwares.
 # SDL2 is only built as a link target: on the device the firmware's own
 # libSDL2-2.0.so.0 is used. mbedTLS and libcurl are linked statically, so the
@@ -14,6 +14,8 @@ SDL_VERSION=release-2.28.5
 MBEDTLS_VERSION=v3.6.2
 CURL_VERSION=curl-8_11_1
 WEBP_VERSION=v1.4.0
+DAV1D_VERSION=1.5.5
+AVIF_VERSION=v1.4.2
 TC="$ROOT/cmake/aarch64-zig.cmake"
 J=$(nproc)
 mkdir -p "$WORK" "$PREFIX"
@@ -71,6 +73,32 @@ if [ ! -f "$PREFIX/lib/libwebp.a" ]; then
     -DWEBP_BUILD_LIBWEBPMUX=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON
   cmake --build "$WORK/libwebp/build-arm64" -j"$J"
   cmake --install "$WORK/libwebp/build-arm64"
+fi
+
+if [ ! -f "$PREFIX/lib/libavif.a" ]; then
+  [ -d "$WORK/dav1d" ] || git clone --depth 1 --branch $DAV1D_VERSION https://github.com/videolan/dav1d.git "$WORK/dav1d"
+  [ -d "$WORK/libavif" ] || git clone --depth 1 --branch $AVIF_VERSION https://github.com/AOMediaCodec/libavif.git "$WORK/libavif"
+  cat > "$WORK/meson-arm64.txt" <<EOF
+[binaries]
+c = '$ROOT/cmake/zig/cc'
+cpp = '$ROOT/cmake/zig/c++'
+ar = 'ar'
+strip = 'true'
+[host_machine]
+system = 'linux'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+EOF
+  meson setup --wipe "$WORK/dav1d/build-arm64" "$WORK/dav1d" --cross-file "$WORK/meson-arm64.txt" --prefix "$PREFIX" --libdir lib \
+    --buildtype release --default-library static -Denable_tools=false -Denable_tests=false
+  ninja -C "$WORK/dav1d/build-arm64" install
+  cmake -S "$WORK/libavif" -B "$WORK/libavif/build-arm64" -DCMAKE_TOOLCHAIN_FILE="$TC" -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DAVIF_CODEC_DAV1D=SYSTEM -DAVIF_LIBYUV=OFF \
+    -DAVIF_LIBSHARPYUV=OFF -DAVIF_BUILD_APPS=OFF -DAVIF_BUILD_TESTS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    -DDAV1D_INCLUDE_DIR="$PREFIX/include" -DDAV1D_LIBRARY="$PREFIX/lib/libdav1d.a"
+  cmake --build "$WORK/libavif/build-arm64" -j"$J"
+  cmake --install "$WORK/libavif/build-arm64"
 fi
 
 cmake -S "$ROOT" -B "$ROOT/build-arm64" -DCMAKE_TOOLCHAIN_FILE="$TC" \

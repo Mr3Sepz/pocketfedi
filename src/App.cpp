@@ -118,6 +118,7 @@ void App::startSources() {
     if (saved.load(opt_.baseDir + "/settings.ini", ignored)) {
         fs_ = std::clamp(saved.getInt("display", "font_size", fs_), 12, 26);
         showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
+        order_ = static_cast<Order>(std::clamp(saved.getInt("display", "order", 0), 0, 4));
         volume_ = std::clamp(saved.getInt("display", "volume", volume_), 0, 130);
         recent_.clear();
         for (int i = 0; i < 12; ++i) {
@@ -157,20 +158,43 @@ void App::refresh() {
     }
     lastRefreshMs_ = nowMs_ == 0 ? 1 : nowMs_;
     limitToastShown_ = false;
-    for (size_t i = 0; i < sources_.size(); ++i) {
+    pinned_.clear();
+    for (size_t i = 0; i < sources_.size(); ++i) refreshSource(i);
+}
+
+void App::refreshSource(size_t i) {
+    // Popularity needs a selection to choose from: up to 3 pages per account.
+    const int pages = order_ == Order::New || order_ == Order::Mix ? 1 : 3;
+    {
         SourceState& s = sources_[i];
-        if (s.loading) continue;
+        if (s.loading) { // a page is on its way: reload right after it
+            s.again = true;
+            return;
+        }
         s.loading = true;
         s.lastRequestMs = nowMs_;
         s.everRequested = true;
         auto src = s.src;
         Platform plat = src->platform();
-        jobs_->api(static_cast<int>(i), [this, ep = epoch_, src, plat, i]() {
-            auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] { return src->fetch(true); }));
+        jobs_->api(static_cast<int>(i), [this, ep = epoch_, src, plat, i, pages]() {
+            auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] {
+                FetchResult r = src->fetch(true);
+                for (int k = 1; k < pages && r.error.empty() && !r.end && !r.posts.empty(); ++k) {
+                    FetchResult more = src->fetch(false);
+                    if (!more.error.empty()) break; // the first page is enough
+                    r.end = more.end;
+                    r.posts.insert(r.posts.end(), more.posts.begin(), more.posts.end());
+                }
+                return r;
+            }));
             jobs_->runOnMain([this, ep, res, plat, i]() {
                 if (ep != epoch_) return;
                 SourceState& st = sources_[i];
                 st.loading = false;
+                if (st.again) {
+                    st.again = false;
+                    refreshSource(i);
+                }
                 st.error = res->error;
                 st.end = res->end;
                 if (!res->error.empty()) {
@@ -223,6 +247,10 @@ void App::loadMore() {
                 if (ep != epoch_) return;
                 SourceState& st = sources_[i];
                 st.loading = false;
+                if (st.again) {
+                    st.again = false;
+                    refreshSource(i);
+                }
                 st.end = res->end || res->posts.empty();
                 if (!res->error.empty()) {
                     st.error = res->error;
@@ -312,6 +340,7 @@ void App::saveState() {
 // After the first pages arrived: jump to the post read last time (or the
 // first one older than what was seen). Stops as soon as the user moves.
 void App::tryRestore() {
+    if (order_ != Order::New) restorePending_ = false; // a position in time only makes sense there
     if (!restorePending_ || userMoved_ || feed_.items.empty()) return;
     int target = -1;
     for (size_t i = 0; i < feed_.items.size(); ++i)
@@ -333,7 +362,7 @@ void App::tryRestore() {
 }
 
 int App::newCount() const {
-    if (seenTime_ <= 0) return 0;
+    if (seenTime_ <= 0 || order_ != Order::New) return 0;
     int n = 0;
     for (const PostPtr& p : feed_.items)
         if (p->sortTime > seenTime_) ++n;
@@ -381,14 +410,128 @@ void App::cycleFilter(int d) {
     int n = static_cast<int>(filters_.size());
     if (n == 0) return;
     filter_ = (filter_ + d + n) % n;
+    feed_.items.clear(); // nothing keeps its place
+    feed_.sel = 0;
     rebuildVisible();
     feed_.sel = 0;
     feed_.y = feed_.target = LIST_TOP;
     views_.clear();
 }
 
+const char* App::orderName(Order o) {
+    switch (o) {
+    case Order::New: return "Neueste";
+    case Order::Hot: return "Angesagt";
+    case Order::Top: return "Top 24 Std.";
+    case Order::Talk: return "Viel diskutiert";
+    case Order::Mix: return "Gemischt";
+    }
+    return "";
+}
+
+void App::setOrder(Order o) {
+    if (o == order_) return;
+    bool morePages = o != Order::New && o != Order::Mix && (order_ == Order::New || order_ == Order::Mix);
+    order_ = o;
+    pinned_.clear();
+    feed_.items.clear();
+    feed_.sel = 0;
+    restorePending_ = false;
+    rebuildVisible();
+    feed_.y = feed_.target = LIST_TOP;
+    views_.clear();
+    saveSettings();
+    // Choosing the best posts needs more than one page per account.
+    if (morePages) {
+        lastRefreshMs_ = 0;
+        refresh();
+    }
+}
+
+// items are sorted by time (newest first); [0, frozen) stays as it is.
+void App::orderFeed(std::vector<PostPtr>& items, size_t frozen) const {
+    if (order_ == Order::New || items.size() <= frozen) return;
+    if (order_ == Order::Mix) {
+        // One post of each account in turn, newest first.
+        std::map<int, std::deque<PostPtr>> queues;
+        std::vector<int> turn;
+        for (size_t i = frozen; i < items.size(); ++i) {
+            if (!queues.count(items[i]->source)) turn.push_back(items[i]->source);
+            queues[items[i]->source].push_back(items[i]);
+        }
+        size_t at = frozen;
+        while (at < items.size())
+            for (int s : turn) {
+                auto& q = queues[s];
+                if (q.empty()) continue;
+                items[at++] = q.front();
+                q.pop_front();
+            }
+    } else {
+        // Numbers differ a lot between the networks (thousands of likes on
+        // Bluesky, a dozen on a small server): compare every post with what
+        // is usual in its own network (standard score of the logarithm).
+        auto weight = [&](const Post& p) {
+            double e = order_ == Order::Talk ? p.replies
+                       : p.hasScore          ? std::max(0, p.score) + p.replies
+                                             : p.likes + 2.0 * p.boosts + p.replies;
+            return std::log2(1 + std::max(0.0, e));
+        };
+        struct Stat {
+            double n = 0, sum = 0, sq = 0;
+        };
+        std::map<Platform, Stat> stats;
+        for (const PostPtr& p : items) {
+            Stat& st = stats[p->platform];
+            double w = weight(*p);
+            st.n += 1;
+            st.sum += w;
+            st.sq += w * w;
+        }
+        std::time_t now = std::time(nullptr) + http::clockOffset();
+        std::unordered_map<const Post*, double> score;
+        for (const PostPtr& p : items) {
+            const Stat& st = stats[p->platform];
+            double mean = st.sum / st.n, dev = std::sqrt(std::max(0.0, st.sq / st.n - mean * mean));
+            double hours = std::max(0.0, static_cast<double>(now - p->sortTime) / 3600);
+            double v = (weight(*p) - mean) / std::max(dev, 0.7);
+            if (order_ == Order::Top) v -= hours > 24 ? 100 + hours : 0; // older ones follow after the day's best
+            else v -= hours / (order_ == Order::Hot ? 8 : 16);
+            score[p.get()] = v;
+        }
+        std::stable_sort(items.begin() + static_cast<long>(frozen), items.end(),
+                         [&](const PostPtr& a, const PostPtr& b) { return score[a.get()] > score[b.get()]; });
+    }
+    if (!pinned_.empty())
+        for (size_t i = frozen; i < items.size(); ++i)
+            if (items[i]->key() == pinned_) {
+                std::rotate(items.begin() + static_cast<long>(frozen), items.begin() + static_cast<long>(i), items.begin() + static_cast<long>(i) + 1);
+                break;
+            }
+}
+
+void App::openOrderMenu() {
+    auto m = std::make_unique<ActionMenu>();
+    m->title = "Reihenfolge im Feed";
+    const std::pair<Order, const char*> all[] = {{Order::New, "Neueste zuerst"},
+                                                 {Order::Hot, "Angesagt: beliebt und frisch"},
+                                                 {Order::Top, "Top: das Beste aus 24 Stunden"},
+                                                 {Order::Talk, "Viel diskutiert"},
+                                                 {Order::Mix, "Gemischt: Konten im Wechsel"}};
+    for (const auto& o : all) {
+        Order v = o.first;
+        ActionItem it;
+        it.label = (v == order_ ? "\xE2\x9C\x93 " : "") + std::string(o.second);
+        it.run = [this, v] { setOrder(v); };
+        if (v == order_) m->sel = static_cast<int>(m->items.size());
+        m->items.push_back(std::move(it));
+    }
+    actions_ = std::move(m);
+}
+
 void App::rebuildVisible() {
     // Keep the reading position when rows come and go.
+    std::vector<PostPtr> before = feed_.items;
     PostPtr cur = feed_.sel >= 0 && feed_.sel < static_cast<int>(feed_.items.size()) ? feed_.items[static_cast<size_t>(feed_.sel)] : nullptr;
     feed_.items.clear();
     // The same public post can arrive through two accounts: show it once.
@@ -400,6 +543,22 @@ void App::rebuildVisible() {
             if (!it.second && it.first->second != p->source) continue;
         }
         feed_.items.push_back(p);
+    }
+    if (order_ != Order::New) {
+        // What the user has already scrolled past keeps its place; only the
+        // rest is sorted. At the top everything may move.
+        size_t frozen = 0;
+        if (feed_.sel > 0) {
+            size_t want = static_cast<size_t>(std::max(touch ? lastVisible_ : 0, feed_.sel + 3)) + 1;
+            std::unordered_map<std::string, size_t> pos;
+            for (size_t i = 0; i < std::min(want, before.size()); ++i) pos[before[i]->key()] = i;
+            std::stable_sort(feed_.items.begin(), feed_.items.end(), [&](const PostPtr& a, const PostPtr& b) {
+                auto x = pos.find(a->key()), y = pos.find(b->key());
+                return (x == pos.end() ? SIZE_MAX : x->second) < (y == pos.end() ? SIZE_MAX : y->second);
+            });
+            for (const PostPtr& p : feed_.items) frozen += pos.count(p->key());
+        }
+        orderFeed(feed_.items, frozen);
     }
     if (cur)
         for (size_t i = 0; i < feed_.items.size(); ++i)
@@ -866,8 +1025,8 @@ void App::saveSettings() {
         return;
     }
     std::fprintf(f, "; written by pocketfedi (menu). Delete to use config.ini values again.\n[display]\n");
-    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\n", savedFs_, showSensitive_ ? "true" : "false",
-                 volume_);
+    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\norder = %d\n", savedFs_, showSensitive_ ? "true" : "false",
+                 volume_, static_cast<int>(order_));
     if (!recent_.empty()) {
         std::fprintf(f, "[search]\n");
         for (size_t i = 0; i < recent_.size(); ++i) std::fprintf(f, "q%zu = %s\n", i, recent_[i].c_str());
@@ -876,7 +1035,7 @@ void App::saveSettings() {
 }
 
 void App::updateMenu() {
-    const int items = 10;
+    const int items = 11;
     if (repeat(Btn::Down)) menuSel_ = (menuSel_ + 1) % items;
     if (repeat(Btn::Up)) menuSel_ = (menuSel_ + items - 1) % items;
     if (menuSel_ == 5 && pressed(Btn::Left)) cycleFilter(-1);
@@ -917,7 +1076,11 @@ void App::updateMenu() {
             infoOpen_ = true;
             menuOpen_ = false;
             break;
-        case 9: quit_ = true; break;
+        case 9:
+            menuOpen_ = false;
+            openOrderMenu();
+            break;
+        case 10: quit_ = true; break;
         }
     }
     if (pressed(Btn::B) || pressed(Btn::Start)) menuOpen_ = false;
@@ -1081,7 +1244,7 @@ void App::drawTopBar() {
     if (views_.empty()) {
         int n = 0;
         for (int i = 0; i < feed_.sel && i < static_cast<int>(feed_.items.size()); ++i)
-            if (feed_.items[i]->sortTime > seenTime_ && seenTime_ > 0) ++n;
+            if (feed_.items[i]->sortTime > seenTime_ && seenTime_ > 0 && order_ == Order::New) ++n;
         if (n > 0) text_->draw("  \xE2\x96\xB2 " + std::to_string(n) + " neu", x, 4, 14, FontStyle::Bold, kAccent);
     }
 
@@ -1188,7 +1351,7 @@ void App::drawViewer() {
 void App::drawMenu() {
     fillRect({0, 0, W, H}, {0, 0, 0, 160});
     // Fixed sizes: the menu must stay usable at any font size.
-    SDL_Rect box{W / 2 - 180, 28, 360, 418};
+    SDL_Rect box{W / 2 - 180, 28, 360, 424};
     fillRect(box, {30, 30, 40, 255});
     rectOutline(box, {70, 70, 90, 255});
     text_->draw("Men\xC3\xBC", box.x + 16, box.y + 10, 20, FontStyle::Bold, kText);
@@ -1202,12 +1365,13 @@ void App::drawMenu() {
         "Schriftgr\xC3\xB6\xC3\x9F" "e: \xE2\x97\x80 " + std::to_string(fs_) + " \xE2\x96\xB6",
         std::string("Sensible Medien: ") + (showSensitive_ ? "anzeigen" : "verbergen"),
         "Quellen & Status",
+        std::string("Reihenfolge: ") + orderName(order_) + " \xE2\x80\xA6",
         "Beenden",
     };
     for (size_t i = 0; i < items.size(); ++i) {
-        SDL_Rect r{box.x + 10, box.y + 44 + static_cast<int>(i) * 37, box.w - 20, 34};
+        SDL_Rect r{box.x + 10, box.y + 42 + static_cast<int>(i) * 34, box.w - 20, 32};
         if (static_cast<int>(i) == menuSel_) fillRect(r, {54, 54, 74, 255});
-        text_->draw(items[i], r.x + 10, r.y + 6, 18, FontStyle::Regular, kText);
+        text_->draw(items[i], r.x + 10, r.y + 5, 17, FontStyle::Regular, kText);
     }
 }
 

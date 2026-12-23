@@ -29,7 +29,7 @@ jobs:
       - name: Libraries
         if: steps.deps.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get install -y -qq ninja-build >/dev/null
+          sudo apt-get install -y -qq ninja-build nasm >/dev/null; pip install -q meson
           ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724 scripts/build-android-deps.sh
       - uses: actions/cache/save@v4
         if: steps.deps.outputs.cache-hit != 'true'

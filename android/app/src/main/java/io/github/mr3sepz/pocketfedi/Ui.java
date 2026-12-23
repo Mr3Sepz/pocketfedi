@@ -85,6 +85,17 @@ final class Ui {
         return l;
     }
 
+    /**
+     * Height of the system's bar at the bottom. Samsung's gesture hints ("swipe from the bottom") lie over the app
+     * but are reported as 0; there, some space is kept free for them.
+     */
+    static int bottomInset(Activity a, WindowInsets in) {
+        if (Build.VERSION.SDK_INT < 30) return 0;
+        int bar = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).bottom;
+        int gestures = in.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom;
+        return Math.max(bar, Math.min(gestures, dp(a, 16)));
+    }
+
     /** Sets the content and keeps it clear of system bars and keyboard. */
     static void content(Activity a, View root) {
         root.setBackgroundColor(BG);
@@ -93,7 +104,7 @@ final class Ui {
             a.getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v, in) -> {
                 Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(i.left, i.top, i.right, i.bottom);
+                v.setPadding(i.left, i.top, i.right, Math.max(i.bottom, bottomInset(a, in)));
                 return WindowInsets.CONSUMED;
             });
         } else {

@@ -202,6 +202,7 @@ private:
 
     // feed data
     void refresh();
+    void refreshSource(size_t i);
     void loadMore();
     void mergePosts(Platform p, std::vector<PostPtr> posts, bool reset, int sourceIndex);
     void rebuildVisible();
@@ -372,6 +373,7 @@ private:
     struct SourceState {
         std::shared_ptr<Source> src;
         bool loading = false;
+        bool again = false; // reload wanted while a page was loading
         bool end = false;
         std::string error;
         int count = 0;
@@ -390,6 +392,14 @@ private:
         int source = -1;   // one account (if a platform has several)
     };
     std::vector<FilterOption> filters_;
+    // Order of the common feed (saved in settings.ini).
+    enum class Order { New, Hot, Top, Talk, Mix };
+    Order order_ = Order::New;
+    std::string pinned_; // key of a post just written: stays on top
+    void orderFeed(std::vector<PostPtr>& items, size_t frozen) const;
+    void setOrder(Order o);
+    void openOrderMenu();
+    static const char* orderName(Order o);
     int filter_ = 0; // index into filters_ (0 = all)
     void buildFilters();
     bool filterMatches(const Post& p) const;

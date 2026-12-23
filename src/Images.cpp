@@ -158,6 +158,11 @@ void ImageCache::reset() {
     }
 }
 
+bool ImageCache::failed(const std::string& url, ImageClass cls) const {
+    auto it = entries_.find(url + suffix(cls));
+    return it != entries_.end() && it->second->state == ImageEntry::Failed;
+}
+
 void ImageCache::forgetFailed() {
     for (auto it = entries_.begin(); it != entries_.end();) {
         if (it->second->state == ImageEntry::Failed) it = entries_.erase(it);

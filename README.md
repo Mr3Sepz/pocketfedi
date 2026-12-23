@@ -28,7 +28,9 @@ Die APK liegt unter [Releases](https://github.com/Mr3Sepz/pocketfedi/releases)
 - **Unicode:** Latein, Griechisch, Kyrillisch, Chinesisch, Japanisch und Koreanisch
   (WenQuanYi) sowie **farbige Emojis** (Noto Color Emoji, direkt aus den
   CBDT-Bitmaps gelesen).
-- **Bilder:** JPEG, PNG, **WebP** (auch animiert) und **animierte GIFs**.
+- **Reihenfolge wählbar:** Neueste, Angesagt, Top 24 Stunden, Viel diskutiert, Gemischt (Konten im
+  Wechsel). Beliebtheit zählt im Vergleich zum jeweiligen Netzwerk.
+- **Bilder:** JPEG, PNG, **WebP**, **AVIF** (beide auch animiert) und **animierte GIFs**.
   - Im Feed wird ein einzelnes Bild ganz gezeigt. Erst sehr lange Bilder (Comics)
     werden abgeschnitten und mit „▼ langes Bild“ markiert. Mehrere Bilder erscheinen
     als Raster.

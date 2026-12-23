@@ -56,6 +56,7 @@ public:
     // pictures after a reload).
     void reset();
     void forgetFailed();
+    bool failed(const std::string& url, ImageClass cls) const;
     // Bump when a size became known (layouts depending on it are stale).
     int sizeVersion() const { return sizeVersion_; }
 

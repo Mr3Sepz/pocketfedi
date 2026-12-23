@@ -7,6 +7,7 @@ pocketfedi itself is GPLv3. It bundles or links:
 | [libcurl](https://curl.se) 8.11 (handheld), 8.24 (Android) | HTTP(S) | curl license (MIT-style) |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6 | TLS for libcurl | Apache 2.0 |
 | [libwebp](https://chromium.googlesource.com/webm/libwebp) 1.4 / 1.6 | WebP decoding | BSD 3-clause |
+| [libavif](https://github.com/AOMediaCodec/libavif) 1.4, [dav1d](https://code.videolan.org/videolan/dav1d) 1.5 | AVIF decoding | BSD 2-clause |
 | [SDL2](https://libsdl.org) | window, input, rendering (handheld: firmware's copy at runtime; Android: 2.32, bundled) | zlib |
 | [stb_image, stb_truetype, stb_image_write](https://github.com/nothings/stb) | image decoding, font rasterising | public domain / MIT |
 | libmpv headers (`third_party/mpv`) | video playback API; libmpv itself is the firmware's, loaded at runtime | ISC |

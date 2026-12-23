@@ -332,6 +332,7 @@ void App::insertCreated(const PostPtr& created, const PostPtr& replyTo, const Po
     } else {
         created->sortTime = std::time(nullptr) + 1;
         all_.insert(all_.begin(), created);
+        pinned_ = created->key();
         rebuildVisible();
         if (views_.empty()) {
             feed_.sel = 0;

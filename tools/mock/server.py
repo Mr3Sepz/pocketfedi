@@ -8,7 +8,7 @@ three systems do not overlap.
 
   server.py [PORT]      control: POST /_mock {"expire": true, ...}, GET /_mock
 """
-import json, re, sys, threading, time, urllib.parse
+import json, os, re, sys, threading, time, urllib.parse
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -83,6 +83,18 @@ def seed():
         status(BEN, "&Auml;lterer Beitrag %d" % n, 100 + n)
     bpost("did:plc:tom", "tom.mock", "Tom Mock", "Bluesky-Testbeitrag", 15)
     lpost("Lemmy-Testbeitrag", "Etwas **Text**", ago=12)
+    S["media"]["avif"] = {"raw": open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "fixtures", "avif", "bild.avif"), "rb").read(), "alt": ""}
+    lpost("Bild im AVIF-Format", url="http://MOCK/files/avif.avif", ago=11)
+    # for the feed orders: old but popular, popular yesterday, much discussed
+    v = lpost("Lemmy-Hit von heute", ago=300)
+    v["counts"].update(score=900, comments=3)
+    v = lpost("Lemmy-Hit von vorgestern", ago=3000)
+    v["counts"].update(score=5000, comments=10)
+    v = lpost("Lemmy-Streit", ago=200)
+    v["counts"].update(score=1, comments=800)
+    x = bpost("did:plc:tom", "tom.mock", "Tom Mock", "Bluesky-Hit von heute", 280)
+    x["likeCount"] = 90000
+    status(BEN, "Mastodon-Hit von heute", 260, favourites_count=40, reblogs_count=20)
     t = S["order"]
     t.sort(key=lambda i: S["statuses"][i]["created_at"])
 
@@ -164,7 +176,7 @@ class H(BaseHTTPRequestHandler):
                                   "lemmy": [v for v in S["lemmy_posts"].values() if v["creator"]["id"] == 1],
                                   "comments": list(S["lemmy_comments"].values()), "sub": sorted(S["lemmy_sub"]), "bsky_follow": S["bsky_follow"]})
         if p.startswith("/files/"):
-            x = S["media"].get(p[7:])
+            x = S["media"].get(p[7:].split(".")[0])
             return self.out(200, raw=x["raw"], ctype="image/jpeg") if x else self.out(404)
         if p.startswith("/oauth/authorize"):
             if self.q.get("client_id") != "client%d" % S["apps"]:

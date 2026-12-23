@@ -253,6 +253,34 @@ int runTests(const std::string& fixtures) {
         check(p->poll && p->poll->options.size() == 2 && p->poll->options[1].mine && p->poll->voted, "poll");
     }
 
+#ifdef POCKETFEDI_AVIF
+    // --- AVIF: colours of the four quarters (red, green / blue, yellow)
+    {
+        auto quarter = [](const Rgba& r, int qx, int qy) {
+            const uint8_t* p = &r.px[(static_cast<size_t>(r.h * (1 + 2 * qy) / 4) * r.w + r.w * (1 + 2 * qx) / 4) * 4];
+            return p[0] > 150 ? (p[1] > 150 ? 'Y' : 'R') : p[1] > 150 ? 'G' : p[2] > 150 ? 'B' : '?';
+        };
+        auto look = [&](const Rgba& r) {
+            return std::string{quarter(r, 0, 0), quarter(r, 1, 0), quarter(r, 0, 1), quarter(r, 1, 1)};
+        };
+        DecodedImage a = decodeImage(readFile(fixtures + "/avif/bild.avif"), 4000, 4000, 1 << 24);
+        check(a.ok() && a.sourceW == 160 && a.sourceH == 96, "avif decode", a.error);
+        if (a.ok()) eq(look(a.frames[0]), "RGBY", "avif colours");
+        a = decodeImage(readFile(fixtures + "/avif/gedreht.avif"), 48, 4000, 1 << 24);
+        check(a.ok() && a.sourceW == 96 && a.sourceH == 160 && a.frames[0].w == 48 && a.frames[0].h == 80, "avif rotated and scaled", a.error);
+        if (a.ok()) eq(look(a.frames[0]), "GYRB", "avif rotation direction");
+        a = decodeImage(readFile(fixtures + "/avif/spiegel10bit.avif"), 4000, 4000, 1 << 24);
+        check(a.ok(), "avif 10 bit", a.error);
+        if (a.ok()) eq(look(a.frames[0]), "GRYB", "avif mirrored");
+        a = decodeImage(readFile(fixtures + "/avif/animation.avif"), 4000, 4000, 1 << 24);
+        check(a.frames.size() == 3 && a.delaysMs.size() == 3 && a.delaysMs[0] == 200, "avif animation", a.error);
+        if (a.frames.size() == 3) eq(look(a.frames[2]), "BYRG", "avif third frame");
+        std::string broken = readFile(fixtures + "/avif/bild.avif");
+        broken.resize(broken.size() / 2);
+        check(!decodeImage(broken, 4000, 4000, 1 << 24).ok(), "avif cut off: error, no crash");
+    }
+#endif
+
     std::printf("%d ok, %d failed\n", g_ok, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -31,14 +31,15 @@
 - Folgen/Entfolgen, Follower-/Folgt-Listen, Lemmy-Communities abonnieren
 - Mein Profil, Benachrichtigungen
 
-## Danach
-- Eigene Emojis bei Mastodon (:shortcode:) als Bilder
-- Bilder an eigene Beiträge anhängen (z. B. Screenshots vom Gerät)
-- Release auf GitHub / PortMaster
+## Android-App 0.2 (Dezember 2026)
+- Touch-Oberfläche im selben Programm (`src/Touch.cpp`, `src/Accounts.cpp`), dazu Android-Bildschirme
+  für Texteingabe, Video und Anmeldung (`android/`)
+- Anmeldung in der App (Mastodon/Pixelfed über den Browser), gespeicherte Sitzungen,
+  automatische Erneuerung bei Bluesky und Lemmy
+- Bilder anhängen, Umfragen, gespeicherte Beiträge, eigene Beiträge löschen, eigene Emojis
 
-## Stufe 3 – Einfache Aktionen
-- Liken/Favorisieren, Boosten/Reposten, Up-/Downvoten
-- Lesezeichen, Link als QR-Code anzeigen (zum Öffnen am Handy)
-
-## Später / offen
-- Antworten über die Bildschirmtastatur
+## Als Nächstes: Übernahme auf den Handheld
+Bereits im gemeinsamen Code und damit auch auf dem Handheld: gespeicherte und erneuerte Sitzungen,
+ein Netzwerk-Thread pro Konto (ein langsamer Server hält die anderen nicht mehr auf), Speichern,
+Löschen, Umfragen, Schutz vor doppeltem Senden, Sichtbarkeit von Antworten, eigene Emojis.
+Offen: Gerätetest, Anmeldung auf dem Gerät ohne config.ini, PortMaster-Release.

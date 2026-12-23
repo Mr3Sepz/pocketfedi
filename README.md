@@ -1,7 +1,8 @@
 # pocketfedi
 
-Ein Fediverse-Reader für 640×480-Linux-Handhelds (getestet wird auf dem
-Anbernic RG35XX SP mit muOS). **Mastodon, Pixelfed, Bluesky und Lemmy** erscheinen
+Eine Fediverse-App für **Android** und für 640×480-Linux-Handhelds (Anbernic
+RG35XX SP mit muOS). Beide Versionen sind dasselbe Programm mit zwei Bedienungen:
+Touch auf dem Handy, Tasten auf dem Handheld. **Mastodon, Pixelfed, Bluesky und Lemmy** erscheinen
 in einem gemeinsamen, nach Zeit sortierten Feed. Der Schwerpunkt liegt auf dem
 Lesen und Ansehen, besonders von Bildern und Memes.
 
@@ -9,7 +10,14 @@ Stand: **Stufe 5**. Lesen, Threads, Bilder, Videos, Liken/Teilen/Voten, Profile,
 Hashtags, Communities, Suche, Antworten, eigene Beiträge, Folgen und
 Benachrichtigungen.
 
+## Android-App
+
+Die APK liegt unter [Releases](https://github.com/Mr3Sepz/pocketfedi/releases)
+(ab Android 8, für 64-Bit-Handys). Anleitung und Technik: [docs/ANDROID.md](docs/ANDROID.md).
+
 ## Was es kann
+
+(Tastenangaben beziehen sich auf den Handheld; auf dem Handy tippst du die Dinge an.)
 
 - **Gemeinsamer Feed** aus allen eingerichteten Konten, sortiert nach Zeit.
   Geteilte Beiträge (Boosts und Reposts) werden zum Zeitpunkt des Teilens einsortiert.

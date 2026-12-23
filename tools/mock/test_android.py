@@ -208,7 +208,12 @@ srv = subprocess.Popen([sys.executable, os.path.join(here, "server.py"), "8123"]
 adb("logcat", "-c")
 print(adb("install", "-r", DEBUG, timeout=240).strip())
 start()
-check(find("welcome|add", 60), "Start: Willkommen", adb("logcat", "-d", "-t", "60"))
+if not check(find("welcome|add", 60), "Start: Willkommen"):
+    print(adb("logcat", "-d", "-b", "crash")[-6000:])
+    print("\n".join(l for l in adb("logcat", "-d").splitlines() if "SDL" in l or "pocketfedi" in l)[-6000:])
+    print("Abbruch: App startet nicht")
+    srv.kill()
+    sys.exit(1)
 shot("willkommen")
 
 # ---------------------------------------------------------------- demo
@@ -514,6 +519,8 @@ print(adb("install", "-r", RELEASE, timeout=240).strip())
 lc = adb("logcat", "-d", timeout=120)
 crash = [l for l in lc.splitlines() if re.search(r"FATAL EXCEPTION|Fatal signal|beginning of crash|ANR in io.github.mr3sepz|pocketfedi: action", l)]
 check(not crash, "keine Abstürze", "\n".join(crash[:8]))
+if crash:
+    print(adb("logcat", "-d", "-b", "crash")[-6000:])
 with open(OUT + "/logcat.txt", "w") as f:
     f.write("\n".join(l for l in lc.splitlines() if re.search("pocketfedi|SDL|DEBUG|AndroidRuntime|libc  ", l))[-200000:])
 srv.kill()

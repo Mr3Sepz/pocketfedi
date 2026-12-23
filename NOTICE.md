@@ -4,13 +4,15 @@ pocketfedi itself is GPLv3. It bundles or links:
 
 | Component | Use | License |
 |---|---|---|
-| [libcurl](https://curl.se) 8.11 | HTTP(S) | curl license (MIT-style) |
+| [libcurl](https://curl.se) 8.11 (handheld), 8.24 (Android) | HTTP(S) | curl license (MIT-style) |
 | [Mbed TLS](https://github.com/Mbed-TLS/mbedtls) 3.6 | TLS for libcurl | Apache 2.0 |
-| [libwebp](https://chromium.googlesource.com/webm/libwebp) 1.4 | WebP decoding | BSD 3-clause |
-| [SDL2](https://libsdl.org) | window, input, rendering (firmware's copy at runtime) | zlib |
+| [libwebp](https://chromium.googlesource.com/webm/libwebp) 1.4 / 1.6 | WebP decoding | BSD 3-clause |
+| [SDL2](https://libsdl.org) | window, input, rendering (handheld: firmware's copy at runtime; Android: 2.32, bundled) | zlib |
 | [stb_image, stb_truetype, stb_image_write](https://github.com/nothings/stb) | image decoding, font rasterising | public domain / MIT |
 | libmpv headers (`third_party/mpv`) | video playback API; libmpv itself is the firmware's, loaded at runtime | ISC |
 | [nlohmann/json](https://github.com/nlohmann/json) | JSON | MIT |
+| [AndroidX Core](https://developer.android.com/jetpack/androidx) and [Media3 ExoPlayer](https://github.com/androidx/media) | Android app: file sharing, video player | Apache 2.0 |
+| [Inter](https://rsms.me/inter/) (`fonts/ui-*.otf`, Android app) | interface font | SIL Open Font License 1.1 |
 | DejaVu Sans / Sans Mono (`fonts/DejaVu*.ttf`) | text | Bitstream Vera / DejaVu license (free) |
 | Noto Color Emoji (`fonts/emoji.ttf`) | emoji | SIL Open Font License 1.1 |
 | WenQuanYi Zen Hei (`fonts/cjk.ttc`) | Chinese, Japanese, Korean | GPLv2 with font embedding exception |

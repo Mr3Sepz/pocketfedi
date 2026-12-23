@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "8.11.1" }
+        with: { gradle-version: "8.11.1", cache-read-only: false }
       - id: deps
         uses: actions/cache/restore@v4
         with:
@@ -40,7 +40,10 @@ jobs:
             android/deps/src/SDL/android-project
           key: ${{ steps.deps.outputs.cache-primary-key }}
       - name: App
-        run: cd android && gradle --no-daemon -q assembleDebug assembleRelease
+        run: |
+          cd android
+          # Maven sometimes answers "too many requests": try again
+          for i in 1 2 3 4; do gradle --no-daemon -q assembleDebug assembleRelease && exit 0; sleep $((i * 60)); done; exit 1
       - name: Result
         run: |
           mkdir -p out && cp android/app/build/outputs/apk/debug/app-debug.apk out/pocketfedi-test.apk

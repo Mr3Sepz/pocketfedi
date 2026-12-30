@@ -246,6 +246,7 @@ if api < 30:
 srv = subprocess.Popen([sys.executable, os.path.join(here, "server.py"), "8123"])
 sh("logcat -G 16M")
 adb("logcat", "-c")
+sh("settings put secure immersive_mode_confirmations confirmed")  # no "Viewing full screen" over the video
 sh("settings put global hide_error_dialogs 1")  # "Launcher isn't responding" covers the app
 print(adb("install", "-r", DEBUG, timeout=240).strip())
 for _ in range(30):  # freshly booted emulators are busy with themselves for a while
@@ -300,9 +301,11 @@ if check(r, "Video im Feed gefunden"):
     shot("video")
     a = sh("dumpsys media.metrics 2>/dev/null | tail -3")
     check(node("abspielen", 2) is None, "Video ohne Fehlermeldung")
-    for _ in range(2):
+    for _ in range(4):
         if "PlayerActivity" in top():
+            tapui("Got it", 2, must=False)
             back()
+            time.sleep(1)
 else:
     shot("kein_video")
 tap("nav|feed")

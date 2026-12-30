@@ -120,6 +120,7 @@ struct SearchBox {
     struct Tab {
         std::vector<Pager> pagers;
         std::vector<PostPtr> all;
+        std::vector<PostPtr> heads; // hashtag: one row per account to follow it
     };
     std::map<int, Tab> tabs; // by WHAT
     float scroll[2] = {0, 0}; // the two rows of choices
@@ -244,6 +245,7 @@ private:
     void openNotifications();
     void openFollows(int source, const std::string& ref, bool followers, const std::string& title);
     void runFollow(const PostPtr& account, bool on);
+    void tagFollowed(const Post& tag, bool on);
     void updateCompose();
     void drawCompose();
     void sendCompose();
@@ -388,6 +390,7 @@ private:
     static const char* placeholder(Find what);
     void openCommunityList(int source, const std::string& listing);
     void openTrends(int source);
+    void openFollowedTags();
     void drawSearchTop(ListView& v);
 
     struct CardCache {
@@ -422,6 +425,8 @@ private:
         std::string error;
         int count = 0;
         std::time_t lastOk = 0;
+        bool tagsLoading = false;   // posts of hashtags followed in this app only
+        std::time_t tagUntil = 0;   // their posts are known from here on
         uint32_t loadingSince = 0;  // for the loading screen, 0 = not loading
         uint32_t lastRequestMs = 0; // throttling: earliest next page request
         bool everRequested = false;
@@ -466,6 +471,8 @@ private:
     int livePages_ = 0;         // pages per account at the last normal reload
     void switchPool(int from);
     void startDeep(size_t i);
+    void loadLocalTags(size_t i, std::time_t since, std::time_t until);
+    bool anyLoading() const;
     void deepStep(size_t i);
     std::time_t periodStart() const;
     std::string coverageNote() const;

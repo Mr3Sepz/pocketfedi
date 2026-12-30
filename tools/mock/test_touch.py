@@ -148,6 +148,16 @@ try:
              "mastodon tag handheld", "bluesky posts #handheld", never=("lemmy",))
     # the last choice (hashtags, Mastodon only) is still there after a restart of the page
     searched("hashtag only on Mastodon", OPEN + "tap:what|Hashtags,tap:where|Mastodon,tap:searchfield,form:q=retro gaming,idle,wait:20,expect:post|Hallo", "mastodon tag retrogaming", never=("lemmy", "bluesky"))
+    FOLLOW = OPEN + "tap:what|Hashtags,tap:where|Alle,tap:searchfield,form:q=RetroTag,idle,wait:20,"
+    run("follow any hashtag", FOLLOW + "expect:tagfollow|Mastodon|RetroTag,expect:tagfollow|Bluesky|RetroTag,shot:m50_tag,tap:tagfollow|Mastodon,idle,wait:5,toast:Du folgst #RetroTag,tap:tagfollow|Bluesky,idle,wait:5,"
+        "toast:mischt die,shot:m51_followed,tap:nav|feed,idle,wait:5,expect:post|Fremder Fund,gone:post|Alter Fund,shot:m52_feed")
+    check(mock()["tags"] == ["retrotag"], "followed on the Mastodon server", mock()["tags"])
+    run("followed hashtags after a restart", "idle,wait:5,find:Fremder Fund,tap:order,tap:sheet|Top,tap:sheet|Letzte 7,idle,wait:10,find:Alter Fund,tap:order,tap:sheet|Neueste,idle,"
+        "tap:nav|search,tap:what|Hashtags,tap:row|Meine Hashtags,idle,wait:5,expect:tagfollow|Mastodon|retrotag,shot:m53_mine,tap:tagfollow|Bluesky,idle,wait:5,toast:entfolgt,tap:tagfollow|Mastodon,idle,wait:5,"
+        "back,tap:nav|feed,idle,gone:post|Fremder Fund")
+    check(mock()["tags"] == [], "unfollowed on the Mastodon server", mock()["tags"])
+    run("unfollowed stays unfollowed", "idle,wait:10,gone:post|Fremder Fund")
+    run("hashtag nobody suggests, from the general search", OPEN + "tap:what|Alles,tap:searchfield,form:q=gibtesnichtzz,idle,wait:20,shot:m54_all,expect:tag|gibtesnichtzz,tap:tag|gibtesnichtzz,idle,wait:20,expect:tagfollow|Mastodon|gibtesnichtzz,shot:m55_rare")
     searched("Lemmy has no hashtags", OPEN + "tap:what|Hashtags,tap:where|Lemmy,toast:Lemmy hat keine Hashtags,tap:what|Communities,tap:where|Mastodon,toast:nur bei Lemmy")
     searched("community by name", OPEN + "tap:searchfield,form:q=!testcom@example.org,idle,wait:20,expect:account|Test-Community,tap:account|Test-Community,idle,expect:post|Lemmy-Test,back,expect:searchfield",
              "lemmy resolve !testcom@example.org", "lemmy Communities testcom", never=("mastodon", "bluesky"))

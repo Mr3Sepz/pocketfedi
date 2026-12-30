@@ -634,6 +634,38 @@ void App::openFollows(int source, const std::string& ref, bool followers, const 
     loadView(raw, false);
 }
 
+void App::tagFollowed(const Post& tag, bool on) {
+    const int si = tag.source;
+    const std::string name = "#" + tag.tagName;
+    if (tag.platform != Platform::Bluesky) {
+        toast(on ? "\xE2\x9C\x93 Du folgst " + name + ". Neue Beitr\xC3\xA4ge damit kommen ab jetzt in deinen Feed." : name + " entfolgt", on ? 4500 : 2000);
+        return;
+    }
+    for (auto& pool : pools_) pool.second.complete = false; // load again when chosen
+    if (on) {
+        std::time_t since = 0;
+        for (const PostPtr& p : all_)
+            if (p->source == si) since = p->sortTime; // newest first
+        if (ranged()) since = periodStart();
+        else if (!since) since = std::time(nullptr) - 7 * 86400;
+        loadLocalTags(static_cast<size_t>(si), since, 0);
+        toast("\xE2\x9C\x93 Du folgst " + name + ". Bluesky selbst kennt das nicht, pocketfedi mischt die Beitr\xC3\xA4ge in deinen Feed.", 6000);
+        return;
+    }
+    auto low = [](std::string s) {
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s;
+    };
+    auto gone = [&](const PostPtr& p) { return p->source == si && !p->viaTag.empty() && low(p->viaTag) == low(tag.tagName); };
+    all_.erase(std::remove_if(all_.begin(), all_.end(), gone), all_.end());
+    for (auto& pool : pools_) {
+        auto& list = pool.second.all;
+        list.erase(std::remove_if(list.begin(), list.end(), gone), list.end());
+    }
+    rebuildVisible();
+    toast(name + " entfolgt", 2000);
+}
+
 void App::runFollow(const PostPtr& account, bool on) {
     int si = sourceFor(*account);
     if (si < 0) return;
@@ -655,15 +687,19 @@ void App::runFollow(const PostPtr& account, bool on) {
             std::string key = account->key();
             auto apply = [&](const PostPtr& x) {
                 if (!x || x->key() != key) return;
+                if (x->kind == ItemKind::Tag && x->source != account->source) return; // each account follows for itself
                 x->iFollow = result->iFollow;
                 x->followRef = result->followRef;
-                if (x->kind == ItemKind::Community && on != x->iFollow) return;
             };
             apply(account);
             for (const auto& v : views_)
                 for (const PostPtr& x : v->list.items) apply(x);
             cardCache_.clear();
             bool community = account->kind == ItemKind::Community;
+            if (account->kind == ItemKind::Tag) {
+                tagFollowed(*account, on);
+                return;
+            }
             if (result->followRef == "requested") toast("Anfrage gesendet", 2000);
             else if (community) toast(on ? "\xE2\x9C\x93 Abonniert" : "Abo beendet", 2000);
             else toast(on ? "\xE2\x9C\x93 Du folgst jetzt" : "Entfolgt", 2000);

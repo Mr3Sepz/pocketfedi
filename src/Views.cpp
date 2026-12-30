@@ -184,7 +184,13 @@ void App::openTag(const std::string& tagIn) {
         if (!sources_[i].src->supportsTags()) continue;
         Pager pg;
         pg.source = static_cast<int>(i);
-        pg.fetch = [tag](Source& s, PageCursor& c) { return s.tag(tag, c); };
+        pg.fetch = [tag](Source& s, PageCursor& c) {
+            const bool first = !c.started;
+            FetchResult r = s.tag(tag, c);
+            if (first && s.canFollowTags())
+                if (PostPtr h = s.tagInfo(tag)) r.posts.insert(r.posts.begin(), h);
+            return r;
+        };
         v->pagers.push_back(pg);
     }
     if (v->pagers.empty()) {
@@ -255,7 +261,10 @@ void App::activate(const PostPtr& p) {
         openProfile(sourceFor(*p), p->author.id, p->author.displayName);
         break;
     }
-    case ItemKind::Tag: openTag(p->tagName); break;
+    case ItemKind::Tag:
+        if (ListView* v = touch ? searchView() : nullptr; v && v->box->what == Find::Tags && v->box->q == p->tagName) break; // is open already
+        openTag(p->tagName);
+        break;
     case ItemKind::Community:
         if (!views_.empty() && views_.back()->kind == ViewKind::Community && !views_.back()->list.items.empty() &&
             views_.back()->list.items[0] == p) {
@@ -495,6 +504,8 @@ void App::openActions(const PostPtr& p) {
         m->title = p->kind == ItemKind::Tag ? "#" + p->tagName : "!" + p->tagName;
         bool isHeader = !views_.empty() && !views_.back()->list.items.empty() && views_.back()->list.items[0] == p;
         if (!isHeader) add("\xC3\x96" "ffnen", [this, p] { activate(p); });
+        if (p->kind == ItemKind::Tag && si >= 0 && sources_[si].src->canFollowTags() && p->followRef.empty())
+            add(p->iFollow ? "\xE2\x9E\x96 Entfolgen" : "\xE2\x9E\x95 Folgen", [this, p] { runFollow(p, !p->iFollow); }, canAct);
         if (p->kind == ItemKind::Community && si >= 0) {
             add(p->iFollow ? "\xE2\x9E\x96 Abo beenden" : "\xE2\x9E\x95 Abonnieren",
                 [this, p] { runFollow(p, !p->iFollow); }, canAct);

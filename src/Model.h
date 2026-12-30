@@ -108,6 +108,7 @@ struct Post : std::enable_shared_from_this<Post> {
     std::string boostedById;     // profile reference of the booster
     std::string cursorId;        // Mastodon: id of the outer (boost) status, for paging
     std::string replyTo;         // "Antwort an @x"
+    std::string viaTag;          // in the feed because of this followed hashtag (Bluesky)
 
     // Lemmy
     std::string title;
@@ -145,7 +146,7 @@ struct Post : std::enable_shared_from_this<Post> {
     bool iFollow = false;       // I follow this account / subscribed to the community
     bool followedBy = false;    // the account follows me
     bool isSelf = false;        // own profile / own post
-    std::string followRef;      // Bluesky follow record URI; Mastodon: "requested"
+    std::string followRef;      // Bluesky follow record URI; Mastodon: "requested"; Tag: "?" = being asked, "-" = unknown
     std::string numericId;      // Lemmy community id (subscribe, new posts)
     int followers = 0, following = 0, postsCount = 0;
     std::string tagName;         // Tag: without '#'; Community: name@host

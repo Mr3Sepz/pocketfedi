@@ -489,7 +489,9 @@ int App::card(const Post& p, int x, int y, int w, CardMode mode, bool selected, 
     // Boost / reply line
     std::string meta;
     const bool boosted = !p.boostedBy.empty();
+    const bool viaTag = !boosted && !p.viaTag.empty();
     if (boosted) meta = (touch ? "" : "\xE2\x86\xBB ") + p.boostedBy + " hat geteilt";
+    else if (viaTag) meta = "Du folgst #" + p.viaTag;
     else if (!p.replyTo.empty() && !quote)
         meta = std::string(touch ? "" : "\xE2\x86\xA9 ") + (p.replyTo == "Antwort" ? "Antwort" : p.replyTo == "Thread" ? "Thread wird fortgesetzt" : "Antwort an " + p.replyTo);
     if (!p.notifLine.empty() && !quote) {
@@ -499,7 +501,7 @@ int App::card(const Post& p, int x, int y, int w, CardMode mode, bool selected, 
     if (!meta.empty() && !quote) {
         if (draw) {
             int mx = ix;
-            if (touch) {
+            if (touch && !viaTag) {
                 shapes_->icon(boosted ? Icon::Boost : Icon::Reply, ix, cy + (smallLh - small) / 2, small, kDim);
                 mx += small + S(6);
                 if (boosted && !p.boostedById.empty())
@@ -805,10 +807,32 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
 
     if (p.kind == ItemKind::Tag) {
         if (draw) {
-            text_->drawClipped("#" + p.tagName, ix, cy, iw, fs_ + S(2), FontStyle::Bold, kAccent);
-            std::string info = std::string(platformName(p.platform));
-            if (p.postsCount > 0) info += "  \xC2\xB7  " + fmtCount(p.postsCount) + " Beitr\xC3\xA4ge in 7 Tagen";
-            text_->draw(info, ix, cy + text_->lineHeight(fs_ + S(2)), small, FontStyle::Regular, kDim);
+            const int si = sourceFor(p);
+            int tw = iw;
+            const bool can = si >= 0 && sources_[si].src->canFollowTags() && p.followRef != "-";
+            if (touch && can) {
+                const bool known = p.followRef != "?", on = p.iFollow;
+                const std::string label = !known ? "\xE2\x80\xA6" : on ? "Entfolgen" : "Folgen";
+                const int ts = fs_ - S(2), bh = S(36), bw = S(104);
+                SDL_Rect r{ix + iw - bw, y + (specialCard(p, x, y, w, mode, selected, false) - bh) / 2, bw, bh};
+                if (known && !on) shapes_->roundRect(r, bh / 2, kAccent);
+                else shapes_->roundOutline(r, bh / 2, {92, 92, 112, 255}, kCard);
+                text_->draw(label, r.x + (bw - text_->measure(label, ts, FontStyle::Bold)) / 2, r.y + (bh - text_->lineHeight(ts)) / 2, ts, FontStyle::Bold,
+                            known && !on ? kBg : kText);
+                if (known) addHit({r.x - S(6), r.y - S(6), bw + S(12), bh + S(12)}, "tagfollow|" + std::string(platformName(p.platform)) + "|" + p.tagName, [this, pp, on] { runFollow(pp, !on); });
+                tw -= bw + S(10);
+            } else if (!touch && can && p.iFollow) {
+                const char* f = "\xE2\x9C\x93 du folgst";
+                text_->draw(f, ix + iw - text_->measure(f, small, FontStyle::Bold), cy, small, FontStyle::Bold, kAccent);
+            }
+            text_->drawClipped("#" + p.tagName, ix, cy, tw, fs_ + S(2), FontStyle::Bold, kAccent);
+            std::string info = p.notifLine;
+            if (info.empty()) {
+                info = platformName(p.platform);
+                if (can) info += "  \xC2\xB7  " + sources_[si].src->displayName();
+                if (p.postsCount > 0) info += "  \xC2\xB7  " + fmtCount(p.postsCount) + " in 7 Tagen";
+            }
+            text_->drawClipped(info, ix, cy + text_->lineHeight(fs_ + S(2)), tw, small, FontStyle::Regular, kDim);
         }
         return text_->lineHeight(fs_ + S(2)) + smallLh + 2 * pad;
     }

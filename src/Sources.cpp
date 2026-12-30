@@ -554,15 +554,7 @@ public:
         if (!parseJson(http::get(url, auth()), j, r.error)) return r;
         for (const auto& a : obj(j, "accounts"))
             if (PostPtr p = parseMastodonAccount(a, platform_, host_)) r.posts.push_back(p);
-        for (const auto& t : obj(j, "hashtags")) {
-            PostPtr h = header(ItemKind::Tag, platform_);
-            h->tagName = str(t, "name");
-            h->id = "#" + h->tagName;
-            int uses = 0;
-            for (const auto& day : obj(t, "history")) uses += static_cast<int>(num(day, "uses"));
-            h->postsCount = uses;
-            r.posts.push_back(h);
-        }
+        for (const auto& t : obj(j, "hashtags")) r.posts.push_back(tagRow(t));
         for (const auto& st : obj(j, "statuses"))
             if (PostPtr p = parseMastodon(st, platform_, host_)) r.posts.push_back(p);
         r.end = true;
@@ -576,7 +568,57 @@ public:
         int uses = 0;
         for (const auto& day : obj(t, "history")) uses += static_cast<int>(num(day, "uses"));
         h->postsCount = uses;
+        // Only sent to those who are logged in, Mastodon 4 and later.
+        if (t.is_object() && t.contains("following")) h->iFollow = flag(t, "following");
+        else h->followRef = "-";
         return h;
+    }
+
+    bool canFollowTags() const override { return !token_.empty(); }
+
+    PostPtr tagInfo(const std::string& tag) override {
+        json j;
+        std::string error;
+        if (!parseJson(http::get(base_ + "/api/v1/tags/" + http::urlEncode(tag), auth()), j, error)) j = json::object();
+        PostPtr h = tagRow(j);
+        h->tagName = tag;
+        h->id = "#" + tag;
+        h->followRef.clear(); // can be tried in any case
+        return h;
+    }
+
+    FetchResult followedTags(PageCursor& c) override {
+        FetchResult r;
+        std::string url = base_ + "/api/v1/followed_tags?limit=100";
+        if (!c.value.empty()) url += "&max_id=" + c.value;
+        c.started = true;
+        HttpResponse resp = http::get(url, auth());
+        json j;
+        if (!parseJson(resp, j, r.error)) return r;
+        if (j.is_array())
+            for (const auto& t : j) {
+                PostPtr h = tagRow(t);
+                h->iFollow = true;
+                h->followRef.clear();
+                h->sortTime -= c.page++;
+                r.posts.push_back(h);
+            }
+        c.value = linkNextMaxId(resp.link);
+        r.end = c.value.empty() || r.posts.empty();
+        return r;
+    }
+
+    std::string followTag(Post& t, bool on) {
+        json j;
+        std::string error;
+        HttpResponse resp = http::postJson(base_ + "/api/v1/tags/" + http::urlEncode(t.tagName) + (on ? "/follow" : "/unfollow"), "{}", auth());
+        // Before Mastodon 4.1: "Duplicate record" when it is followed already.
+        if (!(on && resp.status == 422 && resp.body.find("uplicate") != std::string::npos)) {
+            if (resp.status == 404) return "Dieser Server kann Hashtags nicht folgen";
+            if (!parseJson(resp, j, error)) return error;
+        }
+        t.iFollow = j.is_object() && j.contains("following") ? flag(j, "following") : on;
+        return "";
     }
 
     FetchResult find(const std::string& q, Find what, PageCursor& c) override {
@@ -721,6 +763,7 @@ public:
     }
 
     std::string follow(Post& a, bool on) override {
+        if (a.kind == ItemKind::Tag) return followTag(a, on);
         if (a.kind != ItemKind::Account) return "nicht unterst\xC3\xBCtzt";
         json j;
         std::string error;
@@ -1322,7 +1365,84 @@ public:
         return r;
     }
 
+    // --- Followed hashtags: unknown to Bluesky, kept in sessions.ini
+    std::string tagSection() const { return "hashtags " + handle_; }
+    bool canFollowTags() const override { return canAct() && sessions; }
+    std::vector<std::string> localTags() const override {
+        std::vector<std::string> out;
+        if (!canFollowTags()) return out;
+        std::istringstream in(sessions->get(tagSection(), "list"));
+        for (std::string t; in >> t;) out.push_back(t);
+        return out;
+    }
+    static std::string lowTag(std::string t) {
+        for (char& c : t) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return t;
+    }
+    PostPtr tagInfo(const std::string& tag) override {
+        PostPtr h = header(ItemKind::Tag, Platform::Bluesky);
+        h->tagName = tag;
+        h->id = "#" + tag;
+        for (const std::string& t : localTags()) h->iFollow |= lowTag(t) == lowTag(tag);
+        return h;
+    }
+    FetchResult followedTags(PageCursor& c) override {
+        FetchResult r;
+        c.started = r.end = true;
+        int n = 0;
+        for (const std::string& t : localTags()) {
+            PostPtr h = tagInfo(t);
+            h->sortTime -= n++;
+            r.posts.push_back(h);
+        }
+        return r;
+    }
+    static constexpr size_t kMaxTags = 20; // one request each per reload
+    std::string followTag(Post& t, bool on) {
+        std::vector<std::string> tags = localTags();
+        tags.erase(std::remove_if(tags.begin(), tags.end(), [&](const std::string& x) { return lowTag(x) == lowTag(t.tagName); }), tags.end());
+        if (on && tags.size() >= kMaxTags) return "Auf Bluesky sind h\xC3\xB6" "chstens 20 Hashtags m\xC3\xB6glich";
+        if (on) tags.push_back(t.tagName);
+        std::string list;
+        for (const std::string& x : tags) list += (list.empty() ? "" : " ") + x;
+        sessions->put(tagSection(), {{"list", list}});
+        t.iFollow = on;
+        return "";
+    }
+    FetchResult tagPosts(std::time_t since, std::time_t until, bool top) override {
+        FetchResult r;
+        r.end = true;
+        if (!ensureSession(r.error)) return r;
+        auto iso = [](std::time_t t) {
+            std::tm tm{};
+            gmtime_r(&t, &tm);
+            char buf[32];
+            std::strftime(buf, sizeof buf, "%Y-%m-%dT%H:%M:%SZ", &tm);
+            return std::string(buf);
+        };
+        std::set<std::string> have;
+        for (const std::string& t : localTags()) {
+            std::string url = pds_ + "/xrpc/app.bsky.feed.searchPosts?limit=" + (top ? "50" : "20") + "&sort=" + (top ? "top" : "latest") + "&q=" + http::urlEncode("#" + t);
+            if (since > 0) url += "&since=" + http::urlEncode(iso(since));
+            if (until > 0) url += "&until=" + http::urlEncode(iso(until));
+            json j;
+            std::string error;
+            if (!call(url, j, error)) { // the feed itself is complete, only this part is missing
+                r.error = error;
+                continue;
+            }
+            for (const auto& pv : obj(j, "posts"))
+                if (PostPtr p = parseBskyPost(pv)) {
+                    if (!have.insert(p->id).second || p->isSelf) continue;
+                    p->viaTag = t;
+                    r.posts.push_back(p);
+                }
+        }
+        return r;
+    }
+
     std::string follow(Post& a, bool on) override {
+        if (a.kind == ItemKind::Tag) return followTag(a, on);
         if (a.kind != ItemKind::Account) return "nicht unterst\xC3\xBCtzt";
         std::string error;
         if (!ensureSession(error)) return error;

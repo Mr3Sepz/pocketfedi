@@ -230,6 +230,11 @@ void App::refreshSource(size_t i) {
                     toast(std::string(platformName(plat)) + ": Timeline leer" + hint);
                     std::fprintf(stderr, "%s: Timeline leer%s\n", platformName(plat), hint.c_str());
                 }
+                // Posts of hashtags come separately, the timeline does not wait for them.
+                st.tagUntil = 0;
+                for (const PostPtr& p : res->posts) st.tagUntil = st.tagUntil ? std::min(st.tagUntil, p->sortTime) : p->sortTime;
+                if (!st.tagUntil) st.tagUntil = std::time(nullptr) + http::clockOffset() - 7 * 86400;
+                loadLocalTags(i, st.tagUntil, 0);
                 mergePosts(plat, std::move(res->posts), true, static_cast<int>(i));
             });
         });
@@ -291,6 +296,12 @@ void App::loadMore() {
                     toast(std::string(platformName(plat)) + ": " + res->error);
                     return;
                 }
+                std::time_t oldest = st.tagUntil;
+                for (const PostPtr& p : res->posts) oldest = std::min(oldest, p->sortTime);
+                if (oldest < st.tagUntil) {
+                    loadLocalTags(i, oldest, st.tagUntil);
+                    st.tagUntil = oldest;
+                }
                 mergePosts(plat, std::move(res->posts), false, static_cast<int>(i));
             });
         });
@@ -342,9 +353,7 @@ void App::mergePosts(Platform, std::vector<PostPtr> posts, bool reset, int sourc
         feed_.y = feed_.target = LIST_TOP;
     }
     tryRestore();
-    bool loading = false;
-    for (const SourceState& st : sources_) loading |= st.loading;
-    if (!loading) initialPhase_ = false;
+    if (!anyLoading()) initialPhase_ = false;
 }
 
 void App::loadState() {

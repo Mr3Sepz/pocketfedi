@@ -236,6 +236,37 @@ void App::loadSearch(ListView* v, bool more) {
             pg.source = s;
             tab.pagers.push_back(pg);
         }
+    // One row per account on top: any hashtag can be followed, known or not.
+    if (b.what == Find::Tags && tab.heads.empty())
+        for (size_t i = 0; i < sources_.size(); ++i) {
+            auto src = sources_[i].src;
+            if (!src->canFollowTags()) continue;
+            auto h = std::make_shared<Post>();
+            h->kind = ItemKind::Tag;
+            h->platform = src->platform();
+            h->tagName = b.q;
+            h->id = "#" + b.q;
+            h->followRef = "?";
+            h->sortTime = static_cast<std::time_t>(4102444800LL) + 2000000 - static_cast<std::time_t>(i);
+            stamp(h, static_cast<int>(i));
+            tab.heads.push_back(h);
+            jobs_->api(static_cast<int>(i), [this, ep = epoch_, src, h, q = b.q] {
+                auto info = std::make_shared<PostPtr>();
+                guardedText([&] {
+                    *info = src->tagInfo(q);
+                    return std::string();
+                });
+                jobs_->runOnMain([this, ep, h, info] {
+                    if (ep != epoch_) return;
+                    h->followRef.clear();
+                    if (*info) {
+                        h->iFollow = (*info)->iFollow;
+                        h->postsCount = (*info)->postsCount;
+                    }
+                    dirty_ = true;
+                });
+            });
+        }
     for (size_t i = 0; i < tab.pagers.size(); ++i) {
         Pager& pg = tab.pagers[i];
         if (b.where >= 0 && static_cast<int>(sources_[static_cast<size_t>(pg.source)].src->platform()) != b.where) continue;
@@ -327,6 +358,10 @@ void App::rebuildSearch(ListView* v) {
         }
         v->all.push_back(p);
     }
+    const bool content = !v->all.empty();
+    if (b.what == Find::Tags)
+        for (const PostPtr& h : tab.heads)
+            if (b.where < 0 || static_cast<int>(h->platform) == b.where) v->all.push_back(h);
     bool loading = false;
     int failed = 0, asked = 0;
     std::string error;
@@ -340,14 +375,40 @@ void App::rebuildSearch(ListView* v) {
             error += (error.empty() ? "" : "\n") + std::string(platformName(pl)) + ": " + pg.error;
         }
     }
+    // "Alles": what was typed can always be opened as a hashtag, even when no
+    // server suggests it.
+    if (b.what == Find::All && (content || !loading) && !tagOf(b.q).empty() && b.q[0] != '@' && b.q[0] != '!' && searchable(Find::Tags, b.where)) {
+        const std::string t = tagOf(b.q);
+        bool known = false;
+        for (const PostPtr& p : v->all) known |= p->kind == ItemKind::Tag && low(p->tagName) == low(t);
+        if (!known) {
+            auto h = std::make_shared<Post>();
+            h->kind = ItemKind::Tag;
+            h->platform = Platform::Mastodon;
+            h->tagName = t;
+            h->id = "#" + t;
+            h->followRef = "-";
+            h->notifLine = "Beitr\xC3\xA4ge ansehen und folgen \xE2\x80\xBA";
+            h->sortTime = static_cast<std::time_t>(4102444800LL) + 2000000;
+            v->all.push_back(h);
+        }
+    }
     v->loading = loading;
     v->error = failed > 0 && v->all.empty() ? error : "";
-    if (!loading && failed > 0 && failed < asked && !v->all.empty() && error != b.shownError) toast(error, 4000);
+    if (!loading && failed > 0 && (failed < asked || !content) && !v->all.empty() && error != b.shownError) toast(error, 4000);
     if (!loading) b.shownError = error;
     float y = v->list.y;
     int sel = v->list.sel;
     bool atTop = sel == 0 || v->list.items.empty() || (sel == 1 && y > LIST_TOP);
     rebuildView(v);
+    if (!content && !loading && !v->list.items.empty()) { // only the rows for following
+        auto h = std::make_shared<Post>();
+        h->kind = ItemKind::Header;
+        h->id = "header:none";
+        h->title = failed > 0 ? "Beitr\xC3\xA4ge sind gerade nicht abrufbar" : b.what == Find::All ? "Sonst nichts gefunden" : "Noch keine Beitr\xC3\xA4ge mit #" + b.q;
+        v->list.items.push_back(h);
+        v->list.modes.push_back(CardMode::Feed);
+    }
     if (atTop) { // while results arrive the list stays at its beginning
         v->list.sel = 0;
         v->list.y = v->list.target = static_cast<float>(LIST_TOP);
@@ -400,7 +461,7 @@ void App::searchHome(ListView* v) {
         case Find::All: text("W\xC3\xA4hle oben, was und wo du suchst. Tippe dann auf das Suchfeld."); break;
         case Find::Posts: text("Sucht W\xC3\xB6rter in Beitr\xC3\xA4gen. Bei Mastodon h\xC3\xA4ngt es vom Server ab, ob das geht."); break;
         case Find::Accounts: text("Findet Personen \xC3\xBC" "ber Namen oder @handle."); break;
-        case Find::Tags: text("Zeigt Beitr\xC3\xA4ge mit einem Hashtag, aus allen Netzwerken gemischt oder nur aus einem."); break;
+        case Find::Tags: text("Zeigt Beitr\xC3\xA4ge mit einem Hashtag, aus allen Netzwerken gemischt oder nur aus einem. Du kannst jedem Hashtag folgen, auch wenn er nirgends vorgeschlagen wird."); break;
         case Find::Communities: text("Communities sind bei Lemmy die Themengruppen, wie Subreddits bei Reddit."); break;
         }
         if (b.what == Find::Communities || b.what == Find::All) {
@@ -415,12 +476,20 @@ void App::searchHome(ListView* v) {
                 if (b.what == Find::Communities) item(Icon::Home, "Communities auf " + src.server(), "Nur dieser Server", [this, s] { openCommunityList(s, "Local"); }, c);
             }
         }
+        bool tagHead = false;
+        if (b.what == Find::Tags || b.what == Find::All)
+            for (const SourceState& s : sources_)
+                if (s.src->canFollowTags() && !tagHead) {
+                    head("HASHTAGS");
+                    tagHead = true;
+                    item(Icon::Bookmark, "Meine Hashtags", "Denen du folgst", [this] { openFollowedTags(); });
+                }
         if (b.what == Find::Tags || b.what == Find::All)
             for (int s : searchSources(Find::Tags)) {
                 const Source& src = *sources_[static_cast<size_t>(s)].src;
                 if (src.platform() != Platform::Mastodon) continue;
                 if (b.where >= 0 && b.where != static_cast<int>(Platform::Mastodon)) continue;
-                head("HASHTAGS ENTDECKEN");
+                if (!tagHead) head("HASHTAGS");
                 item(Icon::Star, "Angesagte Hashtags", "Heute beliebt auf " + src.server(), [this, s] { openTrends(s); }, platformColor(Platform::Mastodon));
                 break;
             }
@@ -460,6 +529,22 @@ void App::openCommunityList(int source, const std::string& listing) {
     pg.source = source;
     pg.fetch = [listing](Source& s, PageCursor& c) { return s.communities(c, listing); };
     v->pagers.push_back(pg);
+    ListView* raw = pushView(std::move(v));
+    loadView(raw, false);
+}
+
+void App::openFollowedTags() {
+    auto v = std::make_unique<ListView>();
+    v->kind = ViewKind::Follows;
+    v->title = "Meine Hashtags";
+    v->list.y = v->list.target = static_cast<float>(LIST_TOP);
+    for (size_t i = 0; i < sources_.size(); ++i) {
+        if (!sources_[i].src->canFollowTags()) continue;
+        Pager pg;
+        pg.source = static_cast<int>(i);
+        pg.fetch = [](Source& s, PageCursor& c) { return s.followedTags(c); };
+        v->pagers.push_back(pg);
+    }
     ListView* raw = pushView(std::move(v));
     loadView(raw, false);
 }

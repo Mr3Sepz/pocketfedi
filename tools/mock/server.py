@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LOCK = threading.RLock()
 S = {
-    "log": [], "searches": [], "statuses": {}, "order": [], "media": {}, "idem": {}, "next": 5000, "following": {"2"}, "bookmarks": set(),
+    "log": [], "searches": [], "tags": [], "statuses": {}, "order": [], "media": {}, "idem": {}, "next": 5000, "following": {"2"}, "bookmarks": set(),
     "apps": 0, "codes": {}, "tokens": {"testtoken"}, "bsky_access": None, "bsky_refresh": None, "bsky_n": 0, "bsky_posts": {}, "bsky_order": [],
     "bsky_likes": {}, "bsky_follow": {}, "bsky_bm": set(), "jwt": None, "jwt_n": 0, "lemmy_posts": {}, "lemmy_comments": {}, "lemmy_sub": {"7"},
     "logins": {"bsky": 0, "lemmy": 0, "refresh": 0}, "fail": {}, "slow": 0,
@@ -58,6 +58,9 @@ def bpost(did, handle, name, text, ago=0.0, reply=None, embed=None, rkey=None, f
     return S["bsky_posts"][uri]
 
 
+TAGGED = []  # posts that only the search for #retrotag finds
+
+
 def lpost(name, body="", url=None, mine=False, com=None, ago=0.0):
     i = nid()
     v = {"post": {"id": i, "name": name, "body": body, "ap_id": "http://mock/post/%d" % i, "published": iso(ago), "nsfw": False, "deleted": False, "removed": False},
@@ -92,6 +95,9 @@ def seed():
     v["counts"].update(score=5000, comments=10)
     v = lpost("Lemmy-Streit", ago=200)
     v["counts"].update(score=1, comments=800)
+    for k, (text, ago) in enumerate((("Fremder Fund #retrotag", 3), ("Alter Fund #retrotag", 60 * 24 * 3))):
+        TAGGED.append(bpost("did:plc:fremd", "fremd.mock", "Fremde Person", text, ago, rkey="tag%d" % k))
+        S["bsky_order"].pop()
     x = bpost("did:plc:tom", "tom.mock", "Tom Mock", "Bluesky-Hit von heute", 280)
     x["likeCount"] = 90000
     status(BEN, "Mastodon-Hit von heute", 260, favourites_count=40, reblogs_count=20)
@@ -176,7 +182,7 @@ class H(BaseHTTPRequestHandler):
                 if "new" in js:
                     status(BEN, js["new"])
             mine = [s for s in S["statuses"].values() if s["account"]["id"] == "1"]
-            return self.out(200, {"log": S["log"], "searches": S["searches"], "logins": S["logins"], "mine": mine, "media": {k: {x: y for x, y in v.items() if x != "raw"} for k, v in S["media"].items()},
+            return self.out(200, {"log": S["log"], "searches": S["searches"], "tags": S["tags"], "logins": S["logins"], "mine": mine, "media": {k: {x: y for x, y in v.items() if x != "raw"} for k, v in S["media"].items()},
                                   "bsky": [S["bsky_posts"][x] for x in S["bsky_order"] if x.startswith("at://did:plc:ich/")], "bsky_likes": S["bsky_likes"],
                                   "following": sorted(S["following"]), "bookmarks": sorted(S["bookmarks"]), "bsky_bm": sorted(S["bsky_bm"]),
                                   "lemmy": [v for v in S["lemmy_posts"].values() if v["creator"]["id"] == 1],
@@ -313,9 +319,16 @@ class H(BaseHTTPRequestHandler):
             if int(self.q.get("offset", 0)) > 0:
                 return self.out(200, {"accounts": [], "hashtags": [], "statuses": []})
             r = {"accounts": [a for a in (ME, BEN) if t.strip("@") in a["acct"]],
-                 "hashtags": [{"name": t, "history": []}, {"name": t + "fan", "history": [{"day": "1", "uses": "7"}]}],
+                 "hashtags": [] if t.startswith("gibtesnicht") else [{"name": t, "history": []}, {"name": "super" + t, "history": [{"day": "1", "uses": "7"}], "following": "super" + t in S["tags"]}],
                  "statuses": [s for s in S["statuses"].values() if t in s["content"].lower()][:5]}
             return self.out(200, {x: v if k in ("", x) else [] for x, v in r.items()})
+        if p == "/api/v1/followed_tags":
+            return self.out(200, [{"name": x, "history": [], "following": True} for x in S["tags"]])
+        if p.startswith("/api/v1/tags/"):
+            x = urllib.parse.unquote(p.split("/")[4]).lower()
+            if m == "POST":
+                S["tags"] = [y for y in S["tags"] if y != x] + ([x] if p.endswith("/follow") else [])
+            return self.out(200, {"name": x, "history": [{"day": "1", "uses": "3"}], "following": x in S["tags"]})
         if p == "/api/v1/trends/tags":
             return self.out(200, [{"name": "trendtag", "history": [{"day": "1", "uses": "42"}]}, {"name": "zweitertag", "history": [{"day": "1", "uses": "9"}]}])
         self.out(404, {"error": "mock: " + p})
@@ -403,6 +416,10 @@ class H(BaseHTTPRequestHandler):
             S["searches"].append("bluesky accounts %s" % self.q["q"])
             return self.out(200, {"actors": [{"did": "did:plc:tom", "handle": "tom.mock", "displayName": "Tom Mock"}]})
         if p == "app.bsky.feed.searchPosts":
+            if self.q["q"].lower() == "#retrotag":
+                S["searches"].append("bluesky tag retrotag %s" % self.q["sort"])
+                l = [x for x in TAGGED if self.q.get("since", "") <= x["record"]["createdAt"] < self.q.get("until", "9")]
+                return self.out(200, {"posts": l})
             S["searches"].append("bluesky %s %s" % ("tag" if "tag" in self.q else "posts", self.q.get("tag", self.q.get("q"))))
             if "tag" in self.q or self.q["q"].startswith("#"):
                 return self.out(200, {"posts": [x for x in P.values() if "bluesky-test" in x["record"]["text"].lower()]})

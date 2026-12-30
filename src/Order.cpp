@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <deque>
+#include <set>
 
 using namespace ui;
 
@@ -88,7 +89,8 @@ void App::switchPool(int from) {
     lastRefreshMs_ = n.loadedMs;
     for (size_t i = 0; i < sources_.size(); ++i) {
         SourceState& s = sources_[i];
-        s.loading = s.again = s.everRequested = false;
+        s.loading = s.again = s.everRequested = s.tagsLoading = false;
+        s.tagUntil = 0;
         s.error.clear();
         s.end = i < n.end.size() && n.end[i];
         s.count = 0;
@@ -186,13 +188,48 @@ void App::deepStep(size_t i) {
                 if (best.size() > kKeepBest) best.resize(kKeepBest);
                 mergePosts(src->platform(), std::move(best), false, static_cast<int>(i));
             }
-            if (finish) d.found.clear();
-            else deepStep(i);
-            bool loading = false;
-            for (const SourceState& x : sources_) loading |= x.loading;
-            if (!loading) initialPhase_ = false;
+            if (finish) {
+                d.found.clear();
+                loadLocalTags(i, start, 0);
+            } else {
+                deepStep(i);
+            }
+            if (!anyLoading()) initialPhase_ = false;
             if (finish && !failed && !d.covered && d.oldest > start && d.pages > 1)
                 toast(std::string(platformName(src->platform())) + " reicht nur bis " + shortDate(d.oldest) + " zur\xC3\xBC" "ck", 5000);
+            dirty_ = true;
+        });
+    });
+}
+
+bool App::anyLoading() const {
+    for (const SourceState& s : sources_)
+        if (s.loading || s.tagsLoading) return true;
+    return false;
+}
+
+// Bluesky: posts with the hashtags followed in this app, for the same span of
+// time as the timeline that was just loaded.
+void App::loadLocalTags(size_t i, std::time_t since, std::time_t until) {
+    auto src = sources_[i].src;
+    if (src->localTags().empty()) return;
+    sources_[i].tagsLoading = true;
+    const bool top = ranged();
+    jobs_->api(static_cast<int>(i), [this, ep = epoch_, gen = gen_, src, since, until, top, i] {
+        auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] { return src->tagPosts(since, until, top); }));
+        jobs_->runOnMain([this, ep, gen, src, res, i] {
+            if (ep != epoch_ || gen != gen_) return;
+            sources_[i].tagsLoading = false;
+            if (!res->error.empty()) std::fprintf(stderr, "hashtags: %s\n", res->error.c_str());
+            // Unfollowed in the meantime, or in the timeline anyway?
+            std::set<std::string> tags, have;
+            for (const std::string& t : src->localTags()) tags.insert(t);
+            for (const PostPtr& p : all_)
+                if (p->viaTag.empty()) have.insert(p->key());
+            std::vector<PostPtr> posts;
+            for (const PostPtr& p : res->posts)
+                if (tags.count(p->viaTag) && !have.count(p->key())) posts.push_back(p);
+            mergePosts(src->platform(), std::move(posts), false, static_cast<int>(i));
             dirty_ = true;
         });
     });

@@ -129,6 +129,19 @@ public:
         return r;
     }
     virtual bool supportsTags() const { return false; }
+    // Followed hashtags. follow() takes the row made by tagInfo().
+    virtual bool canFollowTags() const { return false; }
+    virtual PostPtr tagInfo(const std::string& tag) { return nullptr; }
+    virtual FetchResult followedTags(PageCursor& c) {
+        FetchResult r;
+        r.end = true;
+        return r;
+    }
+    // Mastodon puts posts with followed hashtags into the timeline. Bluesky
+    // has no such thing: there the app keeps the list (any thread) and adds
+    // the posts of a time span itself (until = 0: up to now).
+    virtual std::vector<std::string> localTags() const { return {}; }
+    virtual FetchResult tagPosts(std::time_t since, std::time_t until, bool top) { return {}; }
     // Lemmy community timeline (name@host).
     virtual FetchResult community(const std::string& name, PageCursor& c) {
         FetchResult r;

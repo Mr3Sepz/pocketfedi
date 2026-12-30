@@ -581,6 +581,9 @@ if MODE == "full":
     seen = False
     for _ in range(25):
         r = find("video|", 0.5)
+        if r:  # let the list come to rest, the video may still roll away
+            time.sleep(2)
+            r = find("video|", 0.5)
         if r and H * 0.1 < r[1] < H * 0.8:
             tap("video|")
             time.sleep(8)

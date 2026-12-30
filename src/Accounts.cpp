@@ -101,6 +101,10 @@ void App::reloadSources() {
     viewer_.reset();
     actions_.reset();
     all_.clear();
+    pools_.clear();
+    deep_.clear();
+    ++gen_;
+    livePages_ = 0;
     feed_ = CardList{};
     feed_.y = feed_.target = static_cast<float>(LIST_TOP);
     cardCache_.clear();
@@ -314,7 +318,7 @@ void App::openSettingsPage() {
         f.minus = [this] { setFontSize(savedFs_ - 1); };
         f.plus = [this] { setFontSize(savedFs_ + 1); };
         rows.push_back(f);
-        Row o = item(Icon::Sort, "Reihenfolge im Feed", orderName(order_), [this] { openOrderMenu(); });
+        Row o = item(Icon::Sort, "Reihenfolge im Feed", orderLabel(), [this] { openOrderMenu(); });
         rows.push_back(o);
         Row s;
         s.type = Row::Toggle;
@@ -355,6 +359,7 @@ void App::openStatusPage() {
             r.tint = s.error.empty() ? platformColor(s.src->platform()) : kError;
             rows.push_back(r);
         }
+        if (std::string note = coverageNote(); !note.empty()) rows.push_back(text(note));
         Row b;
         b.type = Row::Button;
         b.label = "Neu laden";

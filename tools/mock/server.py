@@ -167,6 +167,12 @@ class H(BaseHTTPRequestHandler):
                     S["fail"].update(js["fail"])
                 if js.get("clear_log"):
                     S["log"], S["searches"] = [], []
+                if "history" in js:  # a long home timeline, one post every half hour
+                    for k in range(js["history"]):
+                        status(BEN, "Archiv %d" % k, 1600 + 30 * k, favourites_count=k % 3, reblogs_count=0)
+                    status(BEN, "Wochen-Hit", 4 * 1440 + 7, favourites_count=500, reblogs_count=300)
+                    status(BEN, "Monats-Hit", 12 * 1440 + 7, favourites_count=5000, reblogs_count=3000)
+                    S["order"] = sorted((i for i in S["order"] if i in S["statuses"]), key=lambda i: S["statuses"][i]["created_at"])
                 if "new" in js:
                     status(BEN, js["new"])
             mine = [s for s in S["statuses"].values() if s["account"]["id"] == "1"]
@@ -430,6 +436,12 @@ class H(BaseHTTPRequestHandler):
                 l = [v for v in l if v["saved"]]
             if int(self.q.get("page", 1)) > 1:
                 l = []
+            s = self.q.get("sort", "")
+            if s.startswith("Top"):
+                S["searches"].append("lemmy top " + s)
+                h = {"TopSixHour": 6, "TopDay": 24, "TopWeek": 168, "TopMonth": 720, "TopYear": 8760}.get(s, 10 ** 6)
+                l = [v for v in l if v["post"]["published"] >= iso(h * 60)]
+                return self.out(200, {"posts": sorted(l, key=lambda v: -v["counts"]["score"])})
             return self.out(200, {"posts": sorted(l, key=lambda v: -v["post"]["id"])})
         if p == "/api/v3/community":
             return self.out(200, {"community_view": com}) if self.q["name"].startswith("testcom") else self.out(404, {"error": "couldnt_find_community"})

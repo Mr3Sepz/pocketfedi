@@ -575,6 +575,10 @@ void App::runVote(const PostPtr& p, std::vector<int> choices) {
 void App::removePost(const std::string& key) {
     auto gone = [&](const PostPtr& x) { return x && x->key() == key; };
     all_.erase(std::remove_if(all_.begin(), all_.end(), gone), all_.end());
+    for (auto& pool : pools_) {
+        auto& list = pool.second.all;
+        list.erase(std::remove_if(list.begin(), list.end(), gone), list.end());
+    }
     rebuildVisible();
     for (size_t vi = views_.size(); vi-- > 0;) {
         ListView& v = *views_[vi];

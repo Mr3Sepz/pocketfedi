@@ -430,19 +430,25 @@ public:
     }
 
     FetchResult fetch(bool reset) override {
+        if (reset) maxId_.clear();
+        return timeline(maxId_, 30);
+    }
+    // Mastodon keeps the newest 800 posts of a home timeline: 20 pages.
+    FetchResult best(Period, PageCursor& c) override { return timeline(c.value, 40); }
+
+    FetchResult timeline(std::string& maxId, int limit) {
         FetchResult r;
         restore();
         if (!token_.empty() && selfId_.empty()) {
             std::string ignored;
             selfRef(ignored);
         }
-        if (reset) maxId_.clear();
         std::string path = "/api/v1/timelines/home";
         if (timeline_ == "local") path = "/api/v1/timelines/public?local=true";
         else if (timeline_ == "public") path = "/api/v1/timelines/public";
         else if (token_.empty()) path = "/api/v1/timelines/public?local=true";
-        std::string url = base_ + path + (path.find('?') == std::string::npos ? "?" : "&") + "limit=30";
-        if (!maxId_.empty()) url += "&max_id=" + maxId_;
+        std::string url = base_ + path + (path.find('?') == std::string::npos ? "?" : "&") + "limit=" + std::to_string(limit);
+        if (!maxId.empty()) url += "&max_id=" + maxId;
         json j;
         if (!parseJson(http::get(url, auth()), j, r.error)) return r;
         if (!j.is_array()) {
@@ -452,7 +458,7 @@ public:
         for (const auto& s : j) {
             PostPtr p = parseMastodon(s, platform_, host_);
             if (!p) continue;
-            maxId_ = p->cursorId;
+            maxId = p->cursorId;
             r.posts.push_back(p);
         }
         r.end = j.empty();
@@ -1087,23 +1093,31 @@ public:
             return r;
         }
         started_ = true;
+        return timeline(cursor_, 30);
+    }
+
+    FetchResult best(Period, PageCursor& c) override { return timeline(c.value, 100); }
+    int bestPages() const override { return handle_.empty() || password_.empty() || feed_ == "discover" ? 5 : 20; }
+
+    FetchResult timeline(std::string& cursor, int limit) {
+        FetchResult r;
         std::string url;
         bool authed = !handle_.empty() && !password_.empty();
         if (authed && feed_ != "discover") {
             if (!ensureSession(r.error)) return r;
-            url = pds_ + "/xrpc/app.bsky.feed.getTimeline?limit=30";
+            url = pds_ + "/xrpc/app.bsky.feed.getTimeline?limit=" + std::to_string(limit);
         } else {
             if (authed && !ensureSession(r.error)) return r;
             std::string gen = "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot";
-            url = (authed ? pds_ : publicApi()) + "/xrpc/app.bsky.feed.getFeed?limit=30&feed=" + http::urlEncode(gen);
+            url = (authed ? pds_ : publicApi()) + "/xrpc/app.bsky.feed.getFeed?limit=" + std::to_string(limit) + "&feed=" + http::urlEncode(gen);
         }
-        if (!cursor_.empty()) url += "&cursor=" + http::urlEncode(cursor_);
+        if (!cursor.empty()) url += "&cursor=" + http::urlEncode(cursor);
         json j;
         if (!call(url, j, r.error)) return r;
-        cursor_ = str(j, "cursor");
+        cursor = str(j, "cursor");
         for (const auto& item : obj(j, "feed"))
             if (PostPtr p = parseBskyFeedItem(item)) r.posts.push_back(p);
-        r.end = cursor_.empty();
+        r.end = cursor.empty();
         return r;
     }
 
@@ -1852,20 +1866,36 @@ public:
 
     FetchResult fetch(bool reset) override {
         FetchResult r;
-        if (reset) {
-            page_ = 1;
-            cursor_.clear();
+        if (reset) feedCursor_ = PageCursor{};
+        return listPosts(feedCursor_, sort_, 25);
+    }
+
+    bool ranked() const override { return true; }
+    FetchResult best(Period p, PageCursor& c) override {
+        const char* sort = "TopDay";
+        switch (p) {
+        case Period::Hours6: sort = "TopSixHour"; break;
+        case Period::Day: sort = "TopDay"; break;
+        case Period::Week: sort = "TopWeek"; break;
+        case Period::Month: sort = "TopMonth"; break;
+        case Period::Year: sort = "TopYear"; break;
+        case Period::All: sort = "TopAll"; break;
         }
+        return listPosts(c, sort, 50);
+    }
+
+    FetchResult listPosts(PageCursor& c, const std::string& sort, int limit) {
+        FetchResult r;
         if (!user_.empty() && !login(r.error)) return r;
-        std::string url = base_ + "/api/v3/post/list?limit=25&type_=" + listing_ + "&sort=" + sort_;
-        if (!cursor_.empty()) url += "&page_cursor=" + http::urlEncode(cursor_);
-        else if (page_ > 1) url += "&page=" + std::to_string(page_);
+        std::string url = base_ + "/api/v3/post/list?limit=" + std::to_string(limit) + "&type_=" + listing_ + "&sort=" + sort;
+        if (!c.value.empty()) url += "&page_cursor=" + http::urlEncode(c.value);
+        else if (c.page > 1) url += "&page=" + std::to_string(c.page);
         json j;
         if (!lget(url, j, r.error)) return r;
         for (const auto& pv : obj(j, "posts"))
             if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
-        cursor_ = str(j, "next_page");
-        ++page_;
+        c.value = str(j, "next_page");
+        ++c.page;
         r.end = obj(j, "posts").empty();
         return r;
     }
@@ -2317,7 +2347,8 @@ private:
         if (jwt_.empty()) return {};
         return {"Authorization: Bearer " + jwt_};
     }
-    std::string totp_, base_, host_, user_, pass_, listing_, sort_, jwt_, cursor_, self_;
+    std::string totp_, base_, host_, user_, pass_, listing_, sort_, jwt_, self_;
+    PageCursor feedCursor_;
     int page_ = 1;
     bool restored_ = false;
 };

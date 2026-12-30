@@ -422,6 +422,7 @@ private:
         std::string error;
         int count = 0;
         std::time_t lastOk = 0;
+        uint32_t loadingSince = 0;  // for the loading screen, 0 = not loading
         uint32_t lastRequestMs = 0; // throttling: earliest next page request
         bool everRequested = false;
     };
@@ -440,10 +441,53 @@ private:
     enum class Order { New, Hot, Top, Talk, Mix };
     Order order_ = Order::New;
     std::string pinned_; // key of a post just written: stays on top
+    // Top and Talk look at a period and have a pool of posts per period.
+    Period period_ = Period::Day;
+    bool ranged() const { return order_ == Order::Top || order_ == Order::Talk; }
+    int poolKey() const { return ranged() ? 1 + static_cast<int>(period_) : 0; }
+    struct Deep { // search for the best posts of one account
+        PageCursor cursor;
+        int pages = 0, seen = 0;
+        std::time_t oldest = 0;
+        bool covered = false; // the whole period was searched
+        std::unordered_set<std::string> ids;
+        std::vector<PostPtr> found;
+    };
+    std::vector<Deep> deep_; // by source
+    struct Pool {
+        std::vector<PostPtr> all;
+        std::vector<Deep> deep;
+        std::vector<char> end;
+        uint32_t loadedMs = 0;
+        bool complete = false;
+    };
+    std::map<int, Pool> pools_; // those not in use at the moment
+    int gen_ = 0;               // counts pool changes
+    int livePages_ = 0;         // pages per account at the last normal reload
+    void switchPool(int from);
+    void startDeep(size_t i);
+    void deepStep(size_t i);
+    std::time_t periodStart() const;
+    std::string coverageNote() const;
     void orderFeed(std::vector<PostPtr>& items, size_t frozen) const;
-    void setOrder(Order o);
+    void setOrder(Order o, Period p);
     void openOrderMenu();
-    static const char* orderName(Order o);
+    void openPeriodMenu(Order o);
+    std::string orderName(Order o) const;
+    std::string orderLabel() const;
+    static const char* periodName(Period p);
+    static std::string shortDate(std::time_t t); // "14:05 Uhr", "28.12.", "28.12.25"
+    // --- loading screens (Loading.cpp)
+    bool feedLoading() const;
+    std::string emptyFeedText() const;
+    float wave(int y) const;
+    void drawSkeleton(int y, bool rows);
+    void drawFeedLoading(int y);
+    void drawViewLoading(const ListView& v, int y);
+    std::string viewLoadingText(const ListView& v) const;
+    std::string networks(const std::vector<int>& sources) const;
+    std::string feedProgress() const;
+    void drawPill(const std::string& s);
     int filter_ = 0; // index into filters_ (0 = all)
     void buildFilters();
     bool filterMatches(const Post& p) const;

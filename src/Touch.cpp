@@ -315,6 +315,9 @@ void App::scrollList(CardList& l, float dy) {
     bool end = true;
     for (int i = l.sel; i < n; ++i) {
         bottom += height(i) + (i + 1 < n ? GAP : 0);
+        if (isFeed && i + 1 == n)
+            if (std::string note = coverageNote(); !note.empty())
+                bottom += layoutPlain(*text_, note, CARD_W - S(24), S(13), FontStyle::Regular, kDim).height + S(24);
         if (bottom > LIST_BOTTOM) {
             end = false;
             break;
@@ -506,6 +509,14 @@ void App::drawTouchTop() {
         if (on) text_->draw(label, x + S(19) + is, r.y + (ch - text_->lineHeight(ts)) / 2, ts, FontStyle::Bold, kText);
         addHit({x - S(3), y, w + S(6), h}, "order", [this] { openOrderMenu(); });
         x += w + S(7);
+        if (ranged()) {
+            std::string per = periodName(period_);
+            int pw = static_cast<int>(text_->measure(per, ts, FontStyle::Bold)) + S(26);
+            shapes_->roundRect({x, r.y, pw, ch}, ch / 2, dim(kAccent, 45));
+            text_->draw(per, x + S(13), r.y + (ch - text_->lineHeight(ts)) / 2, ts, FontStyle::Bold, kText);
+            addHit({x - S(3), y, pw + S(6), h}, "period", [this] { openPeriodMenu(order_); });
+            x += pw + S(7);
+        }
     }
     for (size_t i = 0; i < filters_.size(); ++i) {
         const FilterOption& f = filters_[i];
@@ -888,11 +899,18 @@ void App::renderTouch() {
                 loading = views_.back()->loading;
                 error = views_.back()->error;
             }
-            std::string msg = loading ? "Lade \xE2\x80\xA6" : !error.empty() ? error : views_.empty() ? "Keine Beitr\xC3\xA4ge." : views_.back()->box ? nothingFound(*views_.back()->box) : "Nichts gefunden.";
-            Layout ml = layoutPlain(*text_, msg, W - S(64), S(16), FontStyle::Regular, error.empty() || loading ? kDim : kError);
+            if (loading) {
+                if (views_.empty()) drawFeedLoading(LIST_TOP);
+                else drawViewLoading(*views_.back(), LIST_TOP);
+            }
+            std::string msg = loading ? "" : !error.empty() ? error : views_.empty() ? emptyFeedText() : views_.back()->box ? nothingFound(*views_.back()->box) : "Nichts gefunden.";
+            Layout ml = layoutPlain(*text_, msg, W - S(64), S(16), FontStyle::Regular, error.empty() ? kDim : kError);
             drawLayout(renderer_, *text_, ml, S(32), TOP + S(90));
-            if (views_.empty() && !loading)
-                button({S(32), TOP + S(110) + ml.height, W - S(64), S(46)}, "Neu laden", true, "reload", [this] { refresh(); });
+            if (views_.empty() && !loading) {
+                SDL_Rect r{S(32), TOP + S(110) + ml.height, W - S(64), S(46)};
+                if (ranged() && error.empty()) button(r, "Anderer Zeitraum", true, "otherperiod", [this] { openPeriodMenu(order_); });
+                else button(r, "Neu laden", true, "reload", [this] { refresh(); });
+            }
         } else {
             drawList(l);
             // last (partly) visible card
@@ -901,6 +919,10 @@ void App::renderTouch() {
                 lastVisible_ = i;
                 y += cardHeight(l.items[static_cast<size_t>(i)], l.modes[static_cast<size_t>(i)],
                                 std::min(l.items[static_cast<size_t>(i)]->depth, MAX_DEPTH) * DEPTH_INDENT) + GAP;
+            }
+            if (views_.empty() && y < H) {
+                Layout note = layoutPlain(*text_, coverageNote(), CARD_W - S(24), S(13), FontStyle::Regular, kDim);
+                if (note.height > 0) drawLayout(renderer_, *text_, note, CARD_X + S(12), static_cast<int>(y) + S(10));
             }
         }
         // Strip with a loading error, tap for details
@@ -944,11 +966,12 @@ void App::renderTouch() {
             }
         }
         if (!views_.empty() && views_.back()->loading && !l.items.empty()) {
-            std::string s = "Lade \xE2\x80\xA6";
-            float tw = text_->measure(s, S(13), FontStyle::Regular);
-            SDL_Rect r{static_cast<int>((W - tw) / 2) - S(12), H - BOT - S(44), static_cast<int>(tw) + S(24), S(28)};
-            shapes_->roundRect(r, S(14), {52, 52, 68, 235});
-            text_->draw(s, r.x + S(12), r.y + (r.h - text_->lineHeight(S(13))) / 2, S(13), FontStyle::Regular, kDim);
+            animating_ = true;
+            drawPill(viewLoadingText(*views_.back()));
+        } else if (!views_.empty() && views_.back()->loading) {
+            animating_ = true;
+        } else if (views_.empty() && !l.items.empty()) {
+            drawPill(feedProgress());
         }
     }
     hitClip_ = {0, 0, 0, 0};

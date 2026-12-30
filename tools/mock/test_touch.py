@@ -165,11 +165,30 @@ try:
     # ---- AVIF, order of the feed
     err = run("avif picture", "idle,find:Bild im AVIF,wait:3,expect:media0|Bild im AVIF,idle,shot:m23_avif")
     check("AVIF" not in err, "avif decoded", err[-500:])
-    run("order: hot, top, discussed, mixed", "idle,tap:order,shot:m24_order,tap:sheet|Top,idle,wait:30,idle,first:von heute,find:Mastodon-Hit,wait:3,above:5,shot:m25_top,tap:order,tap:sheet|Viel,wait:3,first:Lemmy-Streit,"
-        "tap:order,tap:sheet|Gemischt,wait:3,mixed:3,shot:m26_mix,tap:order,tap:sheet|Angesagt,wait:3,shot:m27_hot,first:von heute")
+    TOP, TALK = "tap:order,tap:sheet|Top,", "tap:order,tap:sheet|Viel,"
+    run("order: hot, top, discussed, mixed", "idle,tap:order,shot:m24_order,tap:sheet|Top,shot:m24_period,tap:sheet|Letzte 24,idle,wait:30,idle,expect:period,first:von heute,find:Mastodon-Hit,wait:3,above:5,shot:m25_top,"
+        + TALK + "tap:sheet|Letzte 24,idle,wait:10,first:Lemmy-Streit,tap:order,tap:sheet|Gemischt,idle,wait:3,mixed:3,shot:m26_mix,tap:order,tap:sheet|Angesagt,idle,wait:3,shot:m27_hot,first:von heute")
     run("order survives a restart, reading place stays while loading", "idle,expect:order,first:von heute,scroll:1500,wait:3,keep,scroll:1,idle,wait:250,idle,kept,tap:order,tap:sheet|Neueste,idle,gone:sheet")
     ini = open(os.path.join(work, "settings.ini")).read()
     check("order = 0" in ini, "order saved", ini)
+
+    # ---- best of a period
+    mock(history=900, clear_log=True)
+    run("top of 7 days", "idle," + TOP + "tap:sheet|Letzte 7,idle,wait:10,idle,first:Hit,expect:post|Wochen-Hit,gone:post|Monats-Hit,shot:m40_week")
+    log = [x for x in mock()["log"] if "timelines/home" in x]
+    check(8 <= len(log) <= 12, "a week needs few requests", len(log))
+    check("lemmy top TopWeek" in mock()["searches"], "Lemmy ranks on the server", mock()["searches"])
+    mock(clear_log=True)
+    run("top of 30 days, period chip, back without loading", "idle,expect:period,tap:period,shot:m41_periods,tap:sheet|Letzte 30,idle,wait:10,idle,expect:post|Monats-Hit,shot:m42_month,tap:period,tap:sheet|Letzte 7,"
+        "expect:post|Wochen-Hit,gone:post|Monats-Hit,tap:order,tap:sheet|Neueste,idle,wait:5,gone:period,gone:post|Wochen-Hit,tap:period?" .replace(",tap:period?", ""))
+    log = [x for x in mock()["log"] if "timelines/home" in x]
+    check(len(log) <= 12 + 20 + 1, "never more than 20 pages per account", len(log))
+    run("likes follow into the other order", "idle,tap:chip|Lemmy," + TOP + "tap:sheet|Letzte 24,idle,wait:5,tap:up|Lemmy-Hit von heute,idle,tap:order,tap:sheet|Neueste,idle,wait:5,shot:m43_liked,tap:chip|Alle")
+    run("empty period", "idle,tap:chip|Lemmy," + TOP + "tap:sheet|Letzte 6 ,idle,wait:5,shot:m44_six,tap:order,tap:sheet|Neueste,idle")
+    run("change while loading", "wait:2," + TOP + "tap:sheet|Letzte 30,wait:6,tap:period,tap:sheet|Letzte 24,wait:4,tap:order,tap:sheet|Neueste,idle,wait:5,expect:post|,tap:order,tap:sheet|Top,tap:sheet|Letzte 30,idle,wait:5,idle,expect:post|Monats-Hit,tap:chip|Mastodon,idle,scroll:200000,wait:3,scroll:200000,wait:3,scroll:200000,wait:3,shot:m45_end,tap:order,tap:sheet|Neueste,idle")
+    mock(slow=1.5)
+    run("loading screens", "wait:30,shot:m46_loading,wait:20,idle," + TOP + "tap:sheet|Letzte 30,wait:200,shot:m47_deep,tap:order,tap:sheet|Neueste,tap:nav|search,tap:what|Communities,tap:searchfield,form:q=test,wait:10,shot:m48_search,idle")
+    mock(slow=0)
 
     # ---- trouble
     mock(fail={"/api/v1/timelines/home": {"times": 1, "code": 429}})

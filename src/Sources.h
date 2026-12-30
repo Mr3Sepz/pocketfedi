@@ -34,6 +34,20 @@ struct PageCursor {
 // What a search looks for.
 enum class Find { All, Posts, Accounts, Tags, Communities };
 
+// Period of the "best of" lists.
+enum class Period { Hours6, Day, Week, Month, Year, All };
+constexpr long periodSeconds(Period p) { // 0 = no limit
+    switch (p) {
+    case Period::Hours6: return 6 * 3600L;
+    case Period::Day: return 24 * 3600L;
+    case Period::Week: return 7 * 86400L;
+    case Period::Month: return 30 * 86400L;
+    case Period::Year: return 365 * 86400L;
+    case Period::All: return 0;
+    }
+    return 0;
+}
+
 enum class Action { Like, Boost, Upvote, Downvote, Bookmark };
 
 // A picture to upload with a new post (already scaled down, no metadata).
@@ -96,6 +110,13 @@ public:
     virtual std::string label() const = 0; // account / instance, for the status line
     // newer=false: first page (reset) / next older page.
     virtual FetchResult fetch(bool reset) = 0;
+    // One page of the search for the best posts of a period. ranked(): the
+    // server sorts by popularity. Otherwise this is the timeline in big pages,
+    // newest first, and the caller chooses; at most bestPages() are read.
+    // Independent of fetch(), all state is in the cursor.
+    virtual FetchResult best(Period p, PageCursor& c) = 0;
+    virtual bool ranked() const { return false; }
+    virtual int bestPages() const { return 20; }
     virtual ThreadResult thread(const Post& post) = 0;
 
     // Profile: first page starts with an ItemKind::Account header item.

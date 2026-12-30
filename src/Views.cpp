@@ -338,10 +338,14 @@ void App::applyState(const Post& r, const PostPtr& target) {
         x->poll = r.poll;
     };
     apply(target);
-    for (const PostPtr& x : all_) {
-        apply(x);
-        if (x->quote) apply(x->quote);
-    }
+    auto applyAll = [&](const std::vector<PostPtr>& list) {
+        for (const PostPtr& x : list) {
+            apply(x);
+            if (x->quote) apply(x->quote);
+        }
+    };
+    applyAll(all_);
+    for (const auto& pool : pools_) applyAll(pool.second.all);
     for (const auto& v : views_) {
         for (const PostPtr& x : v->list.items) {
             apply(x);

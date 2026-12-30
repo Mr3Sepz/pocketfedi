@@ -119,6 +119,7 @@ void App::startSources() {
         fs_ = std::clamp(saved.getInt("display", "font_size", fs_), 12, 26);
         showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
         order_ = static_cast<Order>(std::clamp(saved.getInt("display", "order", 0), 0, 4));
+        period_ = static_cast<Period>(std::clamp(saved.getInt("display", "period", 1), 0, 5));
         volume_ = std::clamp(saved.getInt("display", "volume", volume_), 0, 130);
         recent_.clear();
         for (int i = 0; i < 12; ++i) {
@@ -160,7 +161,8 @@ void App::startSources() {
 
 void App::refresh() {
     // At most one full reload every 10 seconds (SELECT can be pressed fast).
-    if (lastRefreshMs_ != 0 && nowMs_ - lastRefreshMs_ < 10000) {
+    // The best of a period costs up to 20 requests per account: once a minute.
+    if (lastRefreshMs_ != 0 && nowMs_ - lastRefreshMs_ < (ranged() ? 60000u : 10000u)) {
         if (!touch) toast("Bitte kurz warten \xE2\x80\xA6");
         else toast("Gerade erst geladen", 1500);
         return;
@@ -172,8 +174,13 @@ void App::refresh() {
 }
 
 void App::refreshSource(size_t i) {
+    if (ranged()) {
+        startDeep(i);
+        return;
+    }
     // Popularity needs a selection to choose from: up to 3 pages per account.
-    const int pages = order_ == Order::New || order_ == Order::Mix ? 1 : 3;
+    const int pages = order_ == Order::Hot ? 3 : 1;
+    livePages_ = pages;
     {
         SourceState& s = sources_[i];
         if (s.loading) { // a page is on its way: reload right after it
@@ -181,11 +188,11 @@ void App::refreshSource(size_t i) {
             return;
         }
         s.loading = true;
-        s.lastRequestMs = nowMs_;
+        s.lastRequestMs = s.loadingSince = nowMs_;
         s.everRequested = true;
         auto src = s.src;
         Platform plat = src->platform();
-        jobs_->api(static_cast<int>(i), [this, ep = epoch_, src, plat, i, pages]() {
+        jobs_->api(static_cast<int>(i), [this, ep = epoch_, gen = gen_, src, plat, i, pages]() {
             auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] {
                 FetchResult r = src->fetch(true);
                 for (int k = 1; k < pages && r.error.empty() && !r.end && !r.posts.empty(); ++k) {
@@ -196,10 +203,11 @@ void App::refreshSource(size_t i) {
                 }
                 return r;
             }));
-            jobs_->runOnMain([this, ep, res, plat, i]() {
-                if (ep != epoch_) return;
+            jobs_->runOnMain([this, ep, gen, res, plat, i]() {
+                if (ep != epoch_ || gen != gen_) return;
                 SourceState& st = sources_[i];
                 st.loading = false;
+                st.loadingSince = 0;
                 if (st.again) {
                     st.again = false;
                     refreshSource(i);
@@ -228,6 +236,18 @@ void App::refreshSource(size_t i) {
     }
 }
 
+bool App::feedLoading() const {
+    for (size_t i = 0; i < sources_.size(); ++i)
+        if (sources_[i].loading && filterMatchesSource(static_cast<int>(i))) return true;
+    return false;
+}
+
+std::string App::emptyFeedText() const {
+    if (!ranged()) return "Keine Beitr\xC3\xA4ge.";
+    if (period_ == Period::All) return "Keine Beitr\xC3\xA4ge gefunden.";
+    return std::string("Keine Beitr\xC3\xA4ge aus diesem Zeitraum (") + periodName(period_) + ").";
+}
+
 void App::loadMore() {
     // The feed keeps at most max_posts posts. Older pages are not requested
     // beyond that (otherwise new pages would be cut off again right away and
@@ -245,17 +265,22 @@ void App::loadMore() {
         if (!filterMatchesSource(static_cast<int>(i))) continue;
         // At most one page per source every 3 seconds.
         if (s.everRequested && nowMs_ - s.lastRequestMs < 3000) continue;
+        if (ranged()) { // only Lemmy has more pages of its ranking
+            if (i < deep_.size() && s.src->ranked()) deepStep(i);
+            continue;
+        }
         s.loading = true;
-        s.lastRequestMs = nowMs_;
+        s.lastRequestMs = s.loadingSince = nowMs_;
         s.everRequested = true;
         auto src = s.src;
         Platform plat = src->platform();
-        jobs_->api(static_cast<int>(i), [this, ep = epoch_, src, plat, i]() {
+        jobs_->api(static_cast<int>(i), [this, ep = epoch_, gen = gen_, src, plat, i]() {
             auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] { return src->fetch(false); }));
-            jobs_->runOnMain([this, ep, res, plat, i]() {
-                if (ep != epoch_) return;
+            jobs_->runOnMain([this, ep, gen, res, plat, i]() {
+                if (ep != epoch_ || gen != gen_) return;
                 SourceState& st = sources_[i];
                 st.loading = false;
+                st.loadingSince = 0;
                 if (st.again) {
                     st.again = false;
                     refreshSource(i);
@@ -427,117 +452,6 @@ void App::cycleFilter(int d) {
     views_.clear();
 }
 
-const char* App::orderName(Order o) {
-    switch (o) {
-    case Order::New: return "Neueste";
-    case Order::Hot: return "Angesagt";
-    case Order::Top: return "Top 24 Std.";
-    case Order::Talk: return "Viel diskutiert";
-    case Order::Mix: return "Gemischt";
-    }
-    return "";
-}
-
-void App::setOrder(Order o) {
-    if (o == order_) return;
-    bool morePages = o != Order::New && o != Order::Mix && (order_ == Order::New || order_ == Order::Mix);
-    order_ = o;
-    pinned_.clear();
-    feed_.items.clear();
-    feed_.sel = 0;
-    restorePending_ = false;
-    rebuildVisible();
-    feed_.y = feed_.target = LIST_TOP;
-    views_.clear();
-    saveSettings();
-    // Choosing the best posts needs more than one page per account.
-    if (morePages) {
-        lastRefreshMs_ = 0;
-        refresh();
-    }
-}
-
-// items are sorted by time (newest first); [0, frozen) stays as it is.
-void App::orderFeed(std::vector<PostPtr>& items, size_t frozen) const {
-    if (order_ == Order::New || items.size() <= frozen) return;
-    if (order_ == Order::Mix) {
-        // One post of each account in turn, newest first.
-        std::map<int, std::deque<PostPtr>> queues;
-        std::vector<int> turn;
-        for (size_t i = frozen; i < items.size(); ++i) {
-            if (!queues.count(items[i]->source)) turn.push_back(items[i]->source);
-            queues[items[i]->source].push_back(items[i]);
-        }
-        size_t at = frozen;
-        while (at < items.size())
-            for (int s : turn) {
-                auto& q = queues[s];
-                if (q.empty()) continue;
-                items[at++] = q.front();
-                q.pop_front();
-            }
-    } else {
-        // Numbers differ a lot between the networks (thousands of likes on
-        // Bluesky, a dozen on a small server): compare every post with what
-        // is usual in its own network (standard score of the logarithm).
-        auto weight = [&](const Post& p) {
-            double e = order_ == Order::Talk ? p.replies
-                       : p.hasScore          ? std::max(0, p.score) + p.replies
-                                             : p.likes + 2.0 * p.boosts + p.replies;
-            return std::log2(1 + std::max(0.0, e));
-        };
-        struct Stat {
-            double n = 0, sum = 0, sq = 0;
-        };
-        std::map<Platform, Stat> stats;
-        for (const PostPtr& p : items) {
-            Stat& st = stats[p->platform];
-            double w = weight(*p);
-            st.n += 1;
-            st.sum += w;
-            st.sq += w * w;
-        }
-        std::time_t now = std::time(nullptr) + http::clockOffset();
-        std::unordered_map<const Post*, double> score;
-        for (const PostPtr& p : items) {
-            const Stat& st = stats[p->platform];
-            double mean = st.sum / st.n, dev = std::sqrt(std::max(0.0, st.sq / st.n - mean * mean));
-            double hours = std::max(0.0, static_cast<double>(now - p->sortTime) / 3600);
-            double v = (weight(*p) - mean) / std::max(dev, 0.7);
-            if (order_ == Order::Top) v -= hours > 24 ? 100 + hours : 0; // older ones follow after the day's best
-            else v -= hours / (order_ == Order::Hot ? 8 : 16);
-            score[p.get()] = v;
-        }
-        std::stable_sort(items.begin() + static_cast<long>(frozen), items.end(),
-                         [&](const PostPtr& a, const PostPtr& b) { return score[a.get()] > score[b.get()]; });
-    }
-    if (!pinned_.empty())
-        for (size_t i = frozen; i < items.size(); ++i)
-            if (items[i]->key() == pinned_) {
-                std::rotate(items.begin() + static_cast<long>(frozen), items.begin() + static_cast<long>(i), items.begin() + static_cast<long>(i) + 1);
-                break;
-            }
-}
-
-void App::openOrderMenu() {
-    auto m = std::make_unique<ActionMenu>();
-    m->title = "Reihenfolge im Feed";
-    const std::pair<Order, const char*> all[] = {{Order::New, "Neueste zuerst"},
-                                                 {Order::Hot, "Angesagt: beliebt und frisch"},
-                                                 {Order::Top, "Top: das Beste aus 24 Stunden"},
-                                                 {Order::Talk, "Viel diskutiert"},
-                                                 {Order::Mix, "Gemischt: Konten im Wechsel"}};
-    for (const auto& o : all) {
-        Order v = o.first;
-        ActionItem it;
-        it.label = (v == order_ ? "\xE2\x9C\x93 " : "") + std::string(o.second);
-        it.run = [this, v] { setOrder(v); };
-        if (v == order_) m->sel = static_cast<int>(m->items.size());
-        m->items.push_back(std::move(it));
-    }
-    actions_ = std::move(m);
-}
-
 void App::rebuildVisible() {
     // Keep the reading position when rows come and go.
     std::vector<PostPtr> before = feed_.items;
@@ -545,8 +459,10 @@ void App::rebuildVisible() {
     feed_.items.clear();
     // The same public post can arrive through two accounts: show it once.
     std::unordered_map<std::string, int> urls;
+    const std::time_t start = ranged() ? periodStart() : 0;
     for (const PostPtr& p : all_) {
         if (!filterMatches(*p)) continue;
+        if (start && (p->createdAt ? p->createdAt : p->sortTime) < start) continue;
         if (!p->url.empty()) {
             auto it = urls.emplace(p->url, p->source);
             if (!it.second && it.first->second != p->source) continue;
@@ -1034,8 +950,8 @@ void App::saveSettings() {
         return;
     }
     std::fprintf(f, "; written by pocketfedi (menu). Delete to use config.ini values again.\n[display]\n");
-    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\norder = %d\n", savedFs_, showSensitive_ ? "true" : "false",
-                 volume_, static_cast<int>(order_));
+    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\norder = %d\nperiod = %d\n", savedFs_, showSensitive_ ? "true" : "false",
+                 volume_, static_cast<int>(order_), static_cast<int>(period_));
     if (!recent_.empty()) {
         std::fprintf(f, "[search]\n");
         for (size_t i = 0; i < recent_.size(); ++i) {
@@ -1379,7 +1295,7 @@ void App::drawMenu() {
         "Schriftgr\xC3\xB6\xC3\x9F" "e: \xE2\x97\x80 " + std::to_string(fs_) + " \xE2\x96\xB6",
         std::string("Sensible Medien: ") + (showSensitive_ ? "anzeigen" : "verbergen"),
         "Quellen & Status",
-        std::string("Reihenfolge: ") + orderName(order_) + " \xE2\x80\xA6",
+        std::string("Reihenfolge: ") + orderLabel() + " \xE2\x80\xA6",
         "Beenden",
     };
     for (size_t i = 0; i < items.size(); ++i) {
@@ -1412,6 +1328,11 @@ void App::drawInfo() {
             y += el.height;
         }
         y += 8;
+    }
+    if (std::string note = coverageNote(); !note.empty()) {
+        Layout nl = layoutPlain(*text_, note, W - 32, fs_ - 4, FontStyle::Regular, kDim);
+        drawLayout(renderer_, *text_, nl, 16, y);
+        y += nl.height + 6;
     }
     for (const std::string& w : warnings_) {
         Layout wl = layoutPlain(*text_, w, W - 32, fs_ - 4, FontStyle::Regular, kWarn);
@@ -1449,14 +1370,17 @@ void App::render() {
         CardList& l = views_.empty() ? feed_ : views_.back()->list;
         if (l.items.empty() && !views_.empty()) {
             const ListView& v = *views_.back();
-            std::string msg = v.loading ? "Lade \xE2\x80\xA6" : v.error.empty() ? "Nichts gefunden." : v.error;
-            Layout ml = layoutPlain(*text_, msg, W - 80, fs_, FontStyle::Regular, v.error.empty() ? kDim : kError);
-            drawLayout(renderer_, *text_, ml, 40, 140);
+            if (v.loading) {
+                drawViewLoading(v, LIST_TOP);
+            } else {
+                Layout ml = layoutPlain(*text_, v.error.empty() ? "Nichts gefunden." : v.error, W - 80, fs_, FontStyle::Regular, v.error.empty() ? kDim : kError);
+                drawLayout(renderer_, *text_, ml, 40, 140);
+            }
+        } else if (l.items.empty() && feedLoading()) {
+            drawFeedLoading(LIST_TOP);
         } else if (l.items.empty()) {
             int y = 120;
-            bool loading = false;
-            for (auto& s : sources_) loading |= s.loading;
-            std::string msg = sources_.empty() ? "Keine Quellen eingerichtet." : loading ? "Lade Feeds \xE2\x80\xA6" : "Keine Beitr\xC3\xA4ge.";
+            std::string msg = sources_.empty() ? "Keine Quellen eingerichtet." : ranged() ? emptyFeedText() : "Keine Beitr\xC3\xA4ge.";
             text_->draw(msg, 40, y, fs_ + 2, FontStyle::Bold, kText);
             y += 40;
             if (sources_.empty()) {
@@ -1477,7 +1401,10 @@ void App::render() {
             drawList(l);
         }
         if (!views_.empty() && views_.back()->loading && !l.items.empty()) {
-            text_->draw("Lade \xE2\x80\xA6", W / 2 - 30, H - BOT - 26, 13, FontStyle::Italic, kDim);
+            drawPill(viewLoadingText(*views_.back()));
+        } else if (views_.empty() && !l.items.empty()) {
+            lastVisible_ = l.sel + 2;
+            drawPill(feedProgress());
         }
         drawTopBar();
         if (views_.empty())

@@ -366,26 +366,31 @@ int App::pollBlock(const Post& p, int x, int y, int w, bool draw) {
     const std::string key = p.key();
     std::set<int>& picked = pollPick_[key];
     if (!open) picked.clear();
-    const int size = fs_ - S(1), lh = text_->lineHeight(size), row = std::max(lh + S(10), touch ? S(42) : 0), gap = S(5);
+    const int size = fs_ - S(1), lh = text_->lineHeight(size), minRow = std::max(lh + S(10), touch ? S(42) : 0), gap = S(5);
+    const int mark = S(20), side = S(10); // choice circle, padding
+    const int percentW = static_cast<int>(text_->measure("100 %", size, FontStyle::Bold)) + S(8);
     int cy = y, total = 0;
     for (const auto& o : q.options) total += o.votes;
     PostPtr pp = draw && open ? self(p) : nullptr;
     for (size_t i = 0; i < q.options.size(); ++i) {
         const auto& o = q.options[i];
+        // Long answers wrap: the whole text must be readable before voting.
+        const int textW = w - 2 * side - (open ? mark + side : percentW);
+        Layout title = layoutPlain(*text_, (o.mine ? "\xE2\x9C\x93 " : "") + o.title, textW, size, o.mine ? FontStyle::Bold : FontStyle::Regular, kText);
+        const int row = std::max(minRow, title.height + S(touch ? 18 : 10));
         if (draw && cy + row > 0 && cy < H) {
             SDL_Rect r{x, cy, w, row};
             int idx = static_cast<int>(i);
             if (touch) shapes_->roundRect(r, S(8), kQuoteBg);
             else fillRect(r, kQuoteBg);
-            int tx = x + S(10), tw = w - S(20);
+            int tx = x + side;
             if (open) {
                 bool on = picked.count(idx) > 0;
-                int d = S(20);
+                int d = mark;
                 SDL_Rect c{tx, cy + (row - d) / 2, d, d};
                 shapes_->roundOutline(c, q.multiple ? S(5) : d / 2, on ? kAccent : kDim, on ? kAccent : kQuoteBg);
                 if (on) shapes_->icon(Icon::Check, c.x + S(2), c.y + S(2), d - S(4), kBg);
-                tx += d + S(10);
-                tw -= d + S(10);
+                tx += d + side;
                 addHit(r, "poll" + std::to_string(i) + "|" + hitName(p), [this, key, idx, multiple = q.multiple] {
                     std::set<int>& s = pollPick_[key];
                     if (s.count(idx)) s.erase(idx);
@@ -405,11 +410,9 @@ int App::pollBlock(const Post& p, int x, int y, int w, bool draw) {
                 }
                 std::string ps = std::to_string(pct) + " %";
                 float pw = text_->measure(ps, size, FontStyle::Bold);
-                text_->draw(ps, x + w - S(10) - pw, cy + (row - lh) / 2, size, FontStyle::Bold, kText);
-                tw -= static_cast<int>(pw) + S(8);
+                text_->draw(ps, x + w - side - pw, cy + (row - lh) / 2, size, FontStyle::Bold, kText);
             }
-            text_->drawClipped((o.mine ? "\xE2\x9C\x93 " : "") + o.title, tx, cy + (row - lh) / 2, tw, size,
-                               o.mine ? FontStyle::Bold : FontStyle::Regular, kText);
+            drawLayout(renderer_, *text_, title, tx, cy + (row - title.height) / 2);
         }
         cy += row + gap;
     }

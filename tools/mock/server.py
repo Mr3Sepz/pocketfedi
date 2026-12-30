@@ -74,7 +74,7 @@ COM = {"id": 7, "name": "testcom", "title": "Test-Community", "actor_id": "http:
 
 def seed():
     poll = {"id": "77", "expires_at": iso(-600), "expired": False, "multiple": False, "votes_count": 3, "voted": False, "own_votes": [], "emojis": [],
-            "options": [{"title": "Kaffee", "votes_count": 2}, {"title": "Tee", "votes_count": 1}]}
+            "options": [{"title": "Kaffee, und zwar den ganzen Tag \u00fcber, bis sp\u00e4t in die Nacht hinein (50 Zch)", "votes_count": 2}, {"title": "Tee", "votes_count": 1}]}
     status(BEN, "Umfrage zum Testen", 30, poll=poll)
     status(BEN, "Hallo <span class=\"h-card\"><a href=\"http://mock/@testerin\" class=\"u-url mention\">@<span>testerin</span></a></span>, siehst du das?", 20,
            mentions=[{"id": "1", "acct": "testerin", "username": "testerin", "url": "http://mock/@testerin"}])

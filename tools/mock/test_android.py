@@ -283,9 +283,15 @@ time.sleep(1.5)
 if find("viewer|close", 1):
     back()
 check(find("nav|feed"), "zurück aus dem Bild")
-tap("chip|Mastodon")
-time.sleep(1)
-r = reveal("media0|Kurzes Testvideo", 40)
+r = None
+for attempt in range(2):  # a "back" still on its way resets the filter in a slow emulator
+    time.sleep(2)
+    tap("chip|Mastodon")
+    time.sleep(1)
+    r = reveal("media0|Kurzes Testvideo", 40)
+    if r:
+        break
+    print("     Video nicht gefunden, Gesten:", *[l[6:18] + l.split("Geste:")[1][:60] for l in adb("logcat", "-d").splitlines() if "Geste: tippen" in l][-12:], sep="\n       ")
 if check(r, "Video im Feed gefunden"):
     tap("media0|Kurzes Testvideo")
     time.sleep(4)

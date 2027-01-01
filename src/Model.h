@@ -149,6 +149,8 @@ struct Post : std::enable_shared_from_this<Post> {
     std::string followRef;      // Bluesky follow record URI; Mastodon: "requested"; Tag: "?" = being asked, "-" = unknown
     std::string numericId;      // Lemmy community id (subscribe, new posts)
     int followers = 0, following = 0, postsCount = 0;
+    std::string verified;       // confirmed web sites ("tagesschau.de"), Bluesky: "Bluesky"
+    std::time_t lastActive = 0; // newest post, 0 = unknown
     std::string tagName;         // Tag: without '#'; Community: name@host
 
     std::string parentId;        // reply parent (thread building)

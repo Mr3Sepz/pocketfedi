@@ -88,6 +88,8 @@ struct Pager {
     bool loading = false, end = false, requested = false;
     std::string error;
     uint32_t lastMs = 0;
+    int pages = 0, seen = 0;  // ranked search
+    std::time_t oldest = 0;
 };
 
 enum class ViewKind { Thread, Profile, Tag, Community, Search, Follows, Notifications, Bookmarks, Page };
@@ -115,6 +117,10 @@ struct SearchBox {
     std::string q;
     Find what = Find::All;
     int where = -1;     // -1 = all networks, else a Platform
+    int order = 0;      // App::Order (posts and hashtags)
+    Period period = Period::Week;
+    bool sortable() const { return what == Find::Posts || what == Find::Tags; }
+    bool ranged() const { return sortable() && (order == 2 || order == 3); } // Top, Talk
     bool exact = false; // hashtag opened from a post: no list of similar ones
     int run = 0;        // counts searches; late answers of older ones are dropped
     struct Tab {
@@ -122,10 +128,12 @@ struct SearchBox {
         std::vector<PostPtr> all;
         std::vector<PostPtr> heads; // hashtag: one row per account to follow it
     };
-    std::map<int, Tab> tabs; // by WHAT
-    float scroll[2] = {0, 0}; // the two rows of choices
-    int width[2] = {0, 0};
-    int shownChoice[2] = {-1, -1};
+    std::map<int, Tab> tabs; // by key()
+    // Every WHAT and every kind of ranking has its own results.
+    int key() const { return static_cast<int>(what) * 10 + (!sortable() || order == 0 ? 0 : ranged() ? 2 + static_cast<int>(period) : 1); }
+    float scroll[3] = {0, 0, 0}; // the rows of choices
+    int width[3] = {0, 0, 0};
+    int shownChoice[3] = {-1, -1, -1};
     std::string shownError;
 };
 struct Recent {
@@ -149,6 +157,13 @@ struct ListView {
     std::vector<Pager> pagers;
     std::vector<PostPtr> all; // merged results (non-thread views)
     bool grouped = false;     // search: sections Profile / Hashtags / Beiträge
+    int diceWhere = -1;       // network asked for, -1 = any
+    PostPtr inside;           // search within this account or community
+    std::string insideQuery;
+    int insideSteps = 0;
+    bool insidePaused = false; // enough found: goes on when asked to
+    int dice = 0;             // opened at random: Dice + 1, offers "another one"
+    std::unordered_map<const Post*, int> rank; // search by popularity: place of each post
 };
 
 struct ActionItem {
@@ -217,6 +232,7 @@ struct Viewer {
 
 class App {
 public:
+    enum class Order { New, Hot, Top, Talk, Mix };
     explicit App(AppOptions opt);
     ~App();
     int run();
@@ -381,6 +397,8 @@ private:
     void showTab(ListView* v);
     void setWhat(ListView* v, Find what);
     void setWhere(ListView* v, int where);
+    void setHow(ListView* v, Order o, Period p);
+    void searchStep(ListView* v, int key, size_t i);
     void loadSearch(ListView* v, bool more);
     void rebuildSearch(ListView* v);
     void remember(const SearchBox& b);
@@ -390,6 +408,26 @@ private:
     static const char* placeholder(Find what);
     void openCommunityList(int source, const std::string& listing);
     void openTrends(int source);
+    void askInside(const PostPtr& who);
+    void openInside(const PostPtr& who, const std::string& q);
+    void insideFooter(ListView* v);
+    static double profileScore(const Post& p, const std::string& want);
+    // --- random community or hashtag (Random.cpp)
+    enum class Dice { Any, Communities, Tags };
+    struct DicePool { // what one account offers
+        std::vector<PostPtr> items;
+        uint32_t loadedMs = 0;
+    };
+    std::map<int, DicePool> dicePools_; // by source
+    std::set<std::string> diceSeen_;    // not twice in one session
+    bool diceRolling_ = false;
+    unsigned random();
+    std::vector<int> diceSources(Dice d, int where) const;
+    void rollDice(Dice d, int where = -1);
+    void rollFrom(Dice d, int where, std::vector<int> order);
+    bool openFromPool(Dice d, int where, int source);
+    void drawDice(int x, int y, int size, SDL_Color c, SDL_Color dots);
+    void drawDiceButton(const ListView& v);
     void openFollowedTags();
     void drawSearchTop(ListView& v);
 
@@ -443,7 +481,6 @@ private:
     };
     std::vector<FilterOption> filters_;
     // Order of the common feed (saved in settings.ini).
-    enum class Order { New, Hot, Top, Talk, Mix };
     Order order_ = Order::New;
     std::string pinned_; // key of a post just written: stays on top
     // Top and Talk look at a period and have a pool of posts per period.
@@ -480,6 +517,8 @@ private:
     void setOrder(Order o, Period p);
     void openOrderMenu();
     void openPeriodMenu(Order o);
+    void openPeriodMenu(Order o, bool active, Period current, std::function<void(Period)> choose);
+    void rankPosts(std::vector<PostPtr>& items, size_t frozen, Order order) const;
     std::string orderName(Order o) const;
     std::string orderLabel() const;
     static const char* periodName(Period p);
@@ -562,6 +601,12 @@ private:
     int downFrames_ = 0; // frames drawn since the finger went down
     bool dragging_ = false, dragVertical_ = false, holdDone_ = false, multi_ = false, stoppedFling_ = false;
     float fling_ = 0;  // pixels per second
+    // Automatic slow scrolling
+    bool autoScroll_ = false, autoPaused_ = false, autoMoving_ = false, screenOn_ = true;
+    int autoSpeed_ = 3;          // 1..10
+    uint32_t autoHoldUntil_ = 0; // touched: goes on a little later
+    void autoScrollStep(CardList& l, uint32_t dt);
+    void drawAutoScroll();
     float pull_ = 0;   // pull to refresh
     float pinchDist_ = 0;
     float chipsX_ = 0; // scroll position of the filter row
@@ -585,6 +630,8 @@ private:
     std::vector<Recent> recent_; // searches
     Find lastWhat_ = Find::All;
     int lastWhere_ = -1;
+    int lastHow_ = 0; // order of the search
+    Period lastHowPeriod_ = Period::Week;
     int scriptFails_ = 0;
     uint64_t viewSerial_ = 0;
 

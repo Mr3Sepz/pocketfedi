@@ -769,6 +769,18 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
         if (draw) {
             text_->draw(p.title, x + S(6), y + S(6), fs_, FontStyle::Bold, kDim);
             ListView* sv = touch ? searchView() : nullptr;
+            if (p.id == "header:more" && touch) {
+                const char* go = "weiter zur\xC3\xBC" "ck \xE2\x80\xBA";
+                float tw = text_->measure(go, fs_ - S(2), FontStyle::Bold);
+                text_->draw(go, x + w - tw - S(8), y + S(7), fs_ - S(2), FontStyle::Bold, kAccent);
+                addHit({x, y - S(6), w, h + S(12)}, "searchon", [this] {
+                    ListView* v = views_.back().get();
+                    v->insidePaused = false;
+                    v->insideSteps = 0;
+                    v->pagers[0].lastMs = nowMs_ - 4000;
+                    loadView(v, true);
+                });
+            }
             if (sv && sv->box->what == Find::All) {
                 Find to = p.title == "Profile" ? Find::Accounts : p.title == "Hashtags" ? Find::Tags : p.title == "Communities" ? Find::Communities : Find::Posts;
                 float tw = text_->measure("alle \xE2\x80\xBA", fs_ - S(2), FontStyle::Bold);
@@ -894,6 +906,11 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
         }
         cy += cc.body.lines[lines - 1].y + cc.body.lines[lines - 1].height + S(6);
     }
+    if (!p.verified.empty()) {
+        const std::string v = "\xE2\x9C\x93 " + (p.verified == "Bluesky" ? std::string("von Bluesky best\xC3\xA4tigt") : "best\xC3\xA4tigte Webseite: " + p.verified);
+        if (draw) text_->drawClipped(v, ix, cy, iw, small, FontStyle::Bold, {96, 200, 130, 255});
+        cy += smallLh + S(2);
+    }
     // Relationship
     std::string rel;
     if (p.isSelf) rel = "Das bist du";
@@ -980,6 +997,19 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
             }
         }
         if (canFollow || p.isSelf) cy += bh;
+    }
+    if (touch && big && si >= 0) {
+        const int bh = S(40), is = S(18), ts = fs_ - S(2);
+        cy += S(10);
+        if (draw) {
+            SDL_Rect r{ix, cy, iw, bh};
+            shapes_->roundRect(r, bh / 2, {44, 44, 56, 255});
+            shapes_->icon(Icon::Search, ix + S(13), cy + (bh - is) / 2, is, kDim);
+            text_->drawClipped(p.kind == ItemKind::Community ? "In dieser Community suchen" : "In diesem Profil suchen", ix + S(40), cy + (bh - text_->lineHeight(ts)) / 2,
+                               iw - S(52), ts, FontStyle::Regular, kDim);
+            addHit(r, "inside", [this, pp] { askInside(pp); });
+        }
+        cy += bh;
     }
     return cy - y + pad;
 }

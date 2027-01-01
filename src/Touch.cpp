@@ -52,7 +52,7 @@ void App::applyChrome() {
     BOT = bot;
     LIST_BOTTOM = H - BOT - S(8);
     // The search has two more rows below its field.
-    TOP = SAFE_TOP + S(52) + (!views_.empty() && views_.back()->box ? S(82) : 0);
+    TOP = SAFE_TOP + S(52) + (!views_.empty() && views_.back()->box ? S(views_.back()->box->sortable() ? 121 : 82) : 0);
     int top = TOP + S(8);
     if (views_.empty()) {
         bool error = false;
@@ -161,7 +161,7 @@ void App::fingerMove(SDL_FingerID id, float x, float y) {
         return;
     }
     if (ListView* v = !dragVertical_ && !actions_ ? searchView() : nullptr) {
-        int line = downY_ > SAFE_TOP + S(52) && downY_ < TOP ? (downY_ < SAFE_TOP + S(92) ? 0 : 1) : -1;
+        int line = downY_ > SAFE_TOP + S(52) && downY_ < TOP ? std::clamp(static_cast<int>(downY_ - SAFE_TOP - S(52)) / S(39), 0, 2) : -1;
         if (line >= 0) {
             v->box->scroll[line] = std::clamp(v->box->scroll[line] - dx, 0.0f, static_cast<float>(std::max(0, v->box->width[line] - W)));
             return;
@@ -339,6 +339,33 @@ void App::scrollList(CardList& l, float dy) {
     l.target = l.y;
 }
 
+// Moves on slowly until the end; stops while a finger is down.
+void App::autoScrollStep(CardList& l, uint32_t dt) {
+    if (!autoScroll_ || autoPaused_ || nowMs_ < autoHoldUntil_ || l.items.empty()) return;
+    const int sel = l.sel;
+    const float y = l.y;
+    scrollList(l, -static_cast<float>(S(autoSpeed_ * 8)) * static_cast<float>(dt) / 1000);
+    autoMoving_ = l.sel != sel || std::fabs(l.y - y) > 0.01f;
+    if (autoMoving_) dirty_ = true;
+}
+
+void App::drawAutoScroll() {
+    const int d = S(44), x = W - d - S(12), y = H - BOT - d - S(12);
+    shapes_->roundRect({x, y, d, d}, d / 2, autoPaused_ ? SDL_Color{70, 92, 140, 235} : SDL_Color{44, 44, 58, 215});
+    if (autoPaused_) {
+        shapes_->icon(Icon::Play, x + S(11), y + S(11), S(22), kText);
+    } else {
+        const int bw = S(4), bh = S(16);
+        fillRect({x + d / 2 - S(3) - bw, y + (d - bh) / 2, bw, bh}, kText);
+        fillRect({x + d / 2 + S(3), y + (d - bh) / 2, bw, bh}, kText);
+    }
+    addHit({x - S(4), y - S(4), d + S(8), d + S(8)}, "autoscroll", [this] {
+        autoPaused_ = !autoPaused_;
+        autoHoldUntil_ = 0;
+        toast(autoPaused_ ? "Automatisches Scrollen angehalten" : "Weiter geht\xE2\x80\x99s", 1500);
+    });
+}
+
 void App::goFeed() {
     if (views_.empty()) {
         if (feed_.sel == 0 && feed_.y >= LIST_TOP - 1) {
@@ -404,12 +431,15 @@ void App::updateTouch() {
         pull_ = pull_ * 0.7f < 2 ? 0 : pull_ * 0.7f;
         dirty_ = true;
     }
+    autoMoving_ = false;
     if (viewer_) touchViewer();
+    if (viewer_ || actions_ || keyboard_ || !fingers_.empty() || fling_ != 0 || pull_ > 0) autoHoldUntil_ = nowMs_ + 2500;
     if (viewer_ || actions_ || keyboard_) return;
 
     if (views_.empty()) {
         if (feed_.items.empty()) return;
         scrollList(feed_, 0); // heights may have changed
+        if (!initialPhase_ && !restorePending_) autoScrollStep(feed_, dt);
         if (lastVisible_ >= static_cast<int>(feed_.items.size()) - 8) loadMore();
         if (!restorePending_ && !initialPhase_) {
             const PostPtr& cur = feed_.items[static_cast<size_t>(feed_.sel)];
@@ -423,7 +453,8 @@ void App::updateTouch() {
         ListView& v = *views_.back();
         if (v.page) return;
         scrollList(v.list, 0);
-        if (v.kind != ViewKind::Thread && lastVisible_ >= static_cast<int>(v.list.items.size()) - 6) loadView(&v, true);
+        autoScrollStep(v.list, dt);
+        if (v.kind != ViewKind::Thread && !v.insidePaused && lastVisible_ >= static_cast<int>(v.list.items.size()) - 6) loadView(&v, true);
     }
 }
 
@@ -973,6 +1004,11 @@ void App::renderTouch() {
         } else if (views_.empty() && !l.items.empty()) {
             drawPill(feedProgress());
         }
+        hitClip_ = {0, 0, 0, 0};
+        if (!views_.empty() && views_.back()->dice) drawDiceButton(*views_.back());
+        if (autoScroll_ && !l.items.empty()) {
+            drawAutoScroll();
+        }
     }
     hitClip_ = {0, 0, 0, 0};
     drawTouchTop();
@@ -1102,6 +1138,31 @@ bool App::scriptTouch(const std::string& t) {
         if (f.find(a) == std::string::npos) fail("erster Beitrag ist: " + f);
         return true;
     }
+    if (const char* a = arg("top:")) { // order of the profiles: parts of handle or name, "" = an empty profile
+        std::vector<std::string> want(1);
+        for (const char* c = a; *c; ++c)
+            if (*c == '|') want.emplace_back();
+            else want.back() += *c;
+        size_t i = 0;
+        for (const PostPtr& x : views_.back()->list.items) {
+            if (x->kind != ItemKind::Account || i >= want.size()) continue;
+            const std::string& w = want[i++];
+            if (w.empty() ? x->postsCount != 0 : (x->author.handle + " " + x->author.displayName).find(w) == std::string::npos) fail("Platz " + std::to_string(i) + ": " + x->author.handle);
+        }
+        if (i < want.size()) fail("nur " + std::to_string(i) + " Profile");
+        return true;
+    }
+    if (const char* a = arg("found:")) { // the first post of the open list contains this text
+        std::string f;
+        if (!views_.empty())
+            for (const PostPtr& x : views_.back()->list.items)
+                if (x->kind == ItemKind::Post) {
+                    f = x->title + x->body.plain();
+                    break;
+                }
+        if (f.find(a) == std::string::npos) fail("erster Beitrag ist: " + f);
+        return true;
+    }
     if (const char* a = arg("mixed:")) { // the first N posts come from N accounts
         std::set<int> from;
         for (size_t i = 0; i < std::min<size_t>(feed_.items.size(), static_cast<size_t>(std::atoi(a))); ++i) from.insert(feed_.items[i]->source);
@@ -1118,6 +1179,14 @@ bool App::scriptTouch(const std::string& t) {
         for (int i = 0; i <= lastVisible_ && i < static_cast<int>(feed_.items.size()); ++i) now.push_back(feed_.items[static_cast<size_t>(i)]->key());
         if (t == "keep") keys = now;
         else if (now.size() < keys.size() || !std::equal(keys.begin(), keys.end(), now.begin())) fail("Reihenfolge ge\xC3\xA4ndert");
+        return true;
+    }
+    if (t == "mark" || t == "moved" || t == "still") { // does the list move by itself?
+        static std::string at;
+        const CardList& l = views_.empty() ? feed_ : views_.back()->list;
+        std::string now = std::to_string(l.sel) + ":" + std::to_string(l.y);
+        if (t == "mark") at = now;
+        else if ((now == at) == (t == "moved")) fail("Liste " + at + " -> " + now);
         return true;
     }
     if (const char* a = arg("scroll:")) {

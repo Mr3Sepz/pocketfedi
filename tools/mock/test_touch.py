@@ -175,6 +175,36 @@ try:
     # ---- AVIF, order of the feed
     err = run("avif picture", "idle,find:Bild im AVIF,wait:3,expect:media0|Bild im AVIF,idle,shot:m23_avif")
     check("AVIF" not in err, "avif decoded", err[-500:])
+    # ---- order of search results
+    searched("search posts: newest, top of a period, discussed", OPEN + "tap:what|Beiträge,tap:where|Alle,expect:how|Top,tap:searchfield,form:q=sortier,idle,wait:20,shot:m60_new,"
+             "tap:how|Top,shot:m61_period,tap:sheet|Letzte 7,idle,wait:20,idle,found:Sortier-Wochenhit,gone:post|Sortier-Monatshit,shot:m62_top,tap:how|Viel,tap:sheet|Letzte 7,idle,wait:20,idle,found:Sortier-Streit,"
+             "tap:how|Top,tap:sheet|Letzte 30,idle,wait:20,idle,found:Sortier-Monatshit,tap:how|Neueste,idle,wait:5,found:Sortier 0",
+             "bluesky sort top since", "lemmy sort TopWeek", "lemmy sort TopMonth", "lemmy sort New")
+    searched("hashtag: top of a week, reads back by itself", OPEN + "tap:what|Hashtags,tap:where|Mastodon,tap:searchfield,form:q=sortier,idle,wait:20,tap:how|Top,tap:sheet|Letzte 7,idle,wait:60,idle,"
+             "find:Sortier-Wochenhit,gone:post|Sortier-Monatshit,shot:m63_tagtop,tap:how|Top,tap:sheet|Letzte 30,idle,wait:60,idle,find:Sortier-Monatshit,shot:m64_tagmonth", never=("lemmy", "bluesky"))
+    pages = mock()["searches"].count("mastodon tag sortier")
+    check(pages <= 1 + 6 + 10, "not more than 10 pages per search", pages)
+    run("order of the search survives a restart", OPEN + "tap:what|Hashtags,expect:how|Top,shot:m65_kept,tap:how|Neueste,tap:what|Alles,gone:how|Top,tap:where|Alle")
+    # ---- the real account first
+    run("profiles: the real one first, empty ones last", OPEN + "tap:what|Profile,tap:searchfield,form:q=tagesschau,idle,wait:20,shot:m71_people,top:tagesschau@ard.example|Tagesschau Bot|||,"
+        "tap:what|Alles,idle,wait:20,top:tagesschau@ard.example|Tagesschau Bot||,shot:m72_people_all")
+    # ---- search inside an account
+    searched("search inside a Mastodon account", OPEN + "tap:what|Profile,tap:where|Mastodon,tap:searchfield,form:q=tagesschau,idle,wait:20,tap:account|tagesschau,idle,wait:20,shot:m73_profile,tap:inside,called:\"search\","
+             "form:q=klima öster,idle,wait:60,idle,expect:post|Meldung 10 ,gone:post|Meldung 1200,expect:searchon,shot:m74_inside,tap:searchon,idle,wait:60,idle,expect:post|Meldung 1200,gone:searchon,back,expect:inside")
+    n = mock()["searches"].count("mastodon posts of tagesschau")
+    check(n <= 1 + 25 + 15 + 2, "pages read", n)
+    searched("search inside Bluesky and Lemmy", OPEN + "tap:what|Profile,tap:where|Bluesky,tap:searchfield,form:q=@tom,idle,wait:20,tap:account|Tom,idle,tap:inside,form:q=test,idle,wait:20,expect:post|Bluesky-Test,back,back,"
+             "tap:where|Alle,tap:what|Communities,tap:searchfield,form:q=testcom,idle,wait:20,tap:account|Test-Com,idle,tap:inside,form:q=lemmy,idle,wait:20", "bluesky inside did:plc:tom test", "lemmy inside community_id lemmy")
+    # ---- random
+    searched("random community, again, back", OPEN + "tap:what|Communities,shot:m66_home,tap:row|Zufällige,idle,wait:20,expect:dice,shot:m67_random,tap:dice,idle,wait:20,expect:dice,back,expect:searchfield,tap:roll,idle,wait:20,expect:dice",
+             "lemmy random", never=("mastodon", "bluesky"))
+    searched("random hashtag of each network", OPEN + "tap:what|Alles,tap:where|Bluesky,tap:roll,idle,wait:20,expect:tagfollow|Bluesky|wuerfel,shot:m68_randomtag,back,tap:where|Mastodon,tap:roll,idle,wait:20,expect:dice,"
+             "back,tap:where|Alle,tap:row|Überrasch,idle,wait:20,expect:dice", "bluesky popular feed", "mastodon trends")
+    # ---- automatic scrolling
+    run("scrolls by itself, a finger and the button stop it", "idle,tap:nav|menu,tap:row|Einstellungen,tap:row|Automatisch,tap:plus|Tempo,shot:m69_settings,back,tap:nav|feed,wait:200,mark,wait:60,moved,shot:m70_auto,tap:autoscroll,wait:5,mark,wait:200,still,"
+        "tap:autoscroll,wait:5,mark,wait:60,moved,tap:more|,wait:5,mark,wait:200,still,back,mark,wait:20,still,wait:200,moved")
+    run("automatic scrolling after a restart, then off", "idle,wait:250,mark,wait:60,moved,tap:nav|menu,tap:row|Einstellungen,tap:row|Automatisch,gone:plus|Tempo,back,tap:nav|feed,wait:200,mark,wait:100,still,gone:autoscroll")
+
     TOP, TALK = "tap:order,tap:sheet|Top,", "tap:order,tap:sheet|Viel,"
     run("order: hot, top, discussed, mixed", "idle,tap:order,shot:m24_order,tap:sheet|Top,shot:m24_period,tap:sheet|Letzte 24,idle,wait:30,idle,expect:period,first:von heute,find:Mastodon-Hit,wait:3,above:5,shot:m25_top,"
         + TALK + "tap:sheet|Letzte 24,idle,wait:10,first:Lemmy-Streit,tap:order,tap:sheet|Gemischt,idle,wait:3,mixed:3,shot:m26_mix,tap:order,tap:sheet|Angesagt,idle,wait:3,shot:m27_hot,first:von heute")

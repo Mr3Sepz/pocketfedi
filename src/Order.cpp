@@ -248,6 +248,50 @@ std::string App::coverageNote() const {
     return s.empty() ? s : "Nicht der ganze Zeitraum ist durchsuchbar:\n" + s;
 }
 
+// Most popular first, [0, frozen) stays as it is.
+void App::rankPosts(std::vector<PostPtr>& items, size_t frozen, Order order) const {
+    const bool best = order == Order::Top || order == Order::Talk; // otherwise "hot": age counts too
+    // Numbers differ a lot between the networks (thousands of likes on
+    // Bluesky, a dozen on a small server): compare every post with what
+    // is usual in its own network.
+    const bool talk = order == Order::Talk;
+    std::map<Platform, std::vector<double>> weights;
+    for (const PostPtr& p : items) weights[p->platform].push_back(engagement(*p, talk));
+    struct Stat {
+        double mean = 0, dev = 0.7;
+    };
+    std::map<Platform, Stat> stats;
+    for (auto& [platform, w] : weights) {
+        size_t n = w.size();
+        Stat& st = stats[platform];
+        if (best) {
+            // Lemmy sends only the best posts, the others everything. An
+            // average would put Lemmy at a disadvantage, so the tenth best
+            // post of each network is the yardstick.
+            std::sort(w.rbegin(), w.rend());
+            n = std::min<size_t>(n, 30);
+        }
+        double sum = 0, sq = 0;
+        for (size_t i = 0; i < n; ++i) {
+            sum += w[i];
+            sq += w[i] * w[i];
+        }
+        double mean = sum / static_cast<double>(n);
+        st.dev = std::max(0.7, std::sqrt(std::max(0.0, sq / static_cast<double>(n) - mean * mean)));
+        st.mean = best ? w[std::min<size_t>(9, w.size() - 1)] : mean;
+    }
+    std::time_t now = std::time(nullptr) + http::clockOffset();
+    std::unordered_map<const Post*, double> score;
+    for (const PostPtr& p : items) {
+        const Stat& st = stats[p->platform];
+        double v = (engagement(*p, talk) - st.mean) / st.dev;
+        if (!best) v -= std::max(0.0, static_cast<double>(now - p->sortTime) / 3600) / 8;
+        score[p.get()] = v;
+    }
+    std::stable_sort(items.begin() + static_cast<long>(frozen), items.end(),
+                     [&](const PostPtr& a, const PostPtr& b) { return score[a.get()] > score[b.get()]; });
+}
+
 // items are sorted by time (newest first); [0, frozen) stays as it is.
 void App::orderFeed(std::vector<PostPtr>& items, size_t frozen) const {
     if (order_ == Order::New || items.size() <= frozen) return;
@@ -268,45 +312,7 @@ void App::orderFeed(std::vector<PostPtr>& items, size_t frozen) const {
                 q.pop_front();
             }
     } else {
-        // Numbers differ a lot between the networks (thousands of likes on
-        // Bluesky, a dozen on a small server): compare every post with what
-        // is usual in its own network.
-        const bool talk = order_ == Order::Talk;
-        std::map<Platform, std::vector<double>> weights;
-        for (const PostPtr& p : items) weights[p->platform].push_back(engagement(*p, talk));
-        struct Stat {
-            double mean = 0, dev = 0.7;
-        };
-        std::map<Platform, Stat> stats;
-        for (auto& [platform, w] : weights) {
-            size_t n = w.size();
-            Stat& st = stats[platform];
-            if (ranged()) {
-                // Lemmy sends only the best posts, the others everything. An
-                // average would put Lemmy at a disadvantage, so the tenth best
-                // post of each network is the yardstick.
-                std::sort(w.rbegin(), w.rend());
-                n = std::min<size_t>(n, 30);
-            }
-            double sum = 0, sq = 0;
-            for (size_t i = 0; i < n; ++i) {
-                sum += w[i];
-                sq += w[i] * w[i];
-            }
-            double mean = sum / static_cast<double>(n);
-            st.dev = std::max(0.7, std::sqrt(std::max(0.0, sq / static_cast<double>(n) - mean * mean)));
-            st.mean = ranged() ? w[std::min<size_t>(9, w.size() - 1)] : mean;
-        }
-        std::time_t now = std::time(nullptr) + http::clockOffset();
-        std::unordered_map<const Post*, double> score;
-        for (const PostPtr& p : items) {
-            const Stat& st = stats[p->platform];
-            double v = (engagement(*p, talk) - st.mean) / st.dev;
-            if (!ranged()) v -= std::max(0.0, static_cast<double>(now - p->sortTime) / 3600) / 8;
-            score[p.get()] = v;
-        }
-        std::stable_sort(items.begin() + static_cast<long>(frozen), items.end(),
-                         [&](const PostPtr& a, const PostPtr& b) { return score[a.get()] > score[b.get()]; });
+        rankPosts(items, frozen, order_);
     }
     if (!pinned_.empty())
         for (size_t i = frozen; i < items.size(); ++i)
@@ -341,6 +347,10 @@ void App::openOrderMenu() {
 }
 
 void App::openPeriodMenu(Order o) {
+    openPeriodMenu(o, o == order_, period_, [this, o](Period p) { setOrder(o, p); });
+}
+
+void App::openPeriodMenu(Order o, bool active, Period current, std::function<void(Period)> choose) {
     auto m = std::make_unique<ActionMenu>();
     m->title = orderName(o) + ": aus welchem Zeitraum?";
     const std::pair<Period, const char*> all[] = {{Period::Hours6, "Letzte 6 Stunden"}, {Period::Day, "Letzte 24 Stunden"}, {Period::Week, "Letzte 7 Tage"},
@@ -348,10 +358,10 @@ void App::openPeriodMenu(Order o) {
     for (const auto& a : all) {
         Period p = a.first;
         ActionItem it;
-        bool on = p == period_ && o == order_;
+        bool on = p == current && active;
         it.label = (on ? "\xE2\x9C\x93 " : "") + std::string(a.second);
-        it.run = [this, o, p] { setOrder(o, p); };
-        if (p == period_) m->sel = static_cast<int>(m->items.size());
+        it.run = [choose, p] { choose(p); };
+        if (p == current) m->sel = static_cast<int>(m->items.size());
         m->items.push_back(std::move(it));
     }
     actions_ = std::move(m);

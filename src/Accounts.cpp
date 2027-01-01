@@ -103,6 +103,8 @@ void App::reloadSources() {
     all_.clear();
     pools_.clear();
     deep_.clear();
+    dicePools_.clear();
+    diceRolling_ = false;
     ++gen_;
     livePages_ = 0;
     feed_ = CardList{};
@@ -318,6 +320,31 @@ void App::openSettingsPage() {
         f.minus = [this] { setFontSize(savedFs_ - 1); };
         f.plus = [this] { setFontSize(savedFs_ + 1); };
         rows.push_back(f);
+        Row au;
+        au.type = Row::Toggle;
+        au.label = "Automatisch scrollen";
+        au.sub = "Langsam von selbst. Ber\xC3\xBChren h\xC3\xA4lt kurz an, der Knopf unten rechts ganz.";
+        au.on = autoScroll_;
+        au.tap = [this] {
+            autoScroll_ = !autoScroll_;
+            autoPaused_ = false;
+            autoHoldUntil_ = nowMs_ + 2500;
+            saveSettings();
+        };
+        rows.push_back(au);
+        if (autoScroll_) {
+            Row sp;
+            sp.type = Row::Stepper;
+            sp.label = "Tempo beim Scrollen";
+            sp.value = std::to_string(autoSpeed_);
+            auto set = [this](int n) {
+                autoSpeed_ = std::clamp(n, 1, 10);
+                saveSettings();
+            };
+            sp.minus = [this, set] { set(autoSpeed_ - 1); };
+            sp.plus = [this, set] { set(autoSpeed_ + 1); };
+            rows.push_back(sp);
+        }
         Row o = item(Icon::Sort, "Reihenfolge im Feed", orderLabel(), [this] { openOrderMenu(); });
         rows.push_back(o);
         Row s;

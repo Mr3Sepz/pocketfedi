@@ -402,7 +402,40 @@ PostPtr parseMastodonAccount(const json& acc, Platform platform, const std::stri
     a->following = static_cast<int>(num(acc, "following_count"));
     a->postsCount = static_cast<int>(num(acc, "statuses_count"));
     a->url = str(acc, "url");
+    a->lastActive = parseIsoTime(str(acc, "last_status_at").empty() ? "" : str(acc, "last_status_at").substr(0, 10) + "T12:00:00Z");
+    for (const auto& f : obj(acc, "fields")) { // web sites that link back to the profile
+        if (str(f, "verified_at").empty()) continue;
+        const std::string v = str(f, "value");
+        size_t h = v.find("href=\"");
+        if (h == std::string::npos) continue;
+        std::string site = hostOf(v.substr(h + 6, v.find('"', h + 6) - h - 6));
+        if (site.compare(0, 4, "www.") == 0) site.erase(0, 4);
+        if (!site.empty() && (" " + a->verified + " ").find(" " + site + " ") == std::string::npos) a->verified += (a->verified.empty() ? "" : " ") + site;
+    }
     return a;
+}
+
+// Does the text of a post contain all words? Upper and lower case are the same.
+std::string foldCase(std::string s) {
+    for (size_t i = 0; i < s.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c < 0x80) s[i] = static_cast<char>(std::tolower(c));
+        else if (c == 0xC3 && i + 1 < s.size()) { // Ä -> ä etc.
+            unsigned char d = static_cast<unsigned char>(s[i + 1]);
+            if (d >= 0x80 && d <= 0x9E && d != 0x97) s[i + 1] = static_cast<char>(d + 0x20);
+            ++i;
+        }
+    }
+    return s;
+}
+bool containsWords(const Post& p, const std::string& q) {
+    std::string text = p.title + " " + p.contentWarning + " " + p.body.plain() + " " + p.card.title + " " + p.card.description;
+    for (const Media& m : p.media) text += " " + m.alt;
+    text = foldCase(text);
+    std::istringstream words(foldCase(q));
+    for (std::string w; words >> w;)
+        if (text.find(w) == std::string::npos) return false;
+    return true;
 }
 
 class MastodonSource : public Source {
@@ -540,10 +573,48 @@ public:
     }
 
     bool supportsTags() const override { return true; }
-    FetchResult tag(const std::string& tag, PageCursor& c) override {
+    FetchResult tag(const std::string& tag, PageCursor& c, const Ranking* best) override {
         FetchResult r;
         c.started = true;
-        return statusPage(base_ + "/api/v1/timelines/tag/" + http::urlEncode(tag) + "?limit=30", c, r);
+        return statusPage(base_ + "/api/v1/timelines/tag/" + http::urlEncode(tag) + (best ? "?limit=40" : "?limit=30"), c, r);
+    }
+
+    FetchResult searchIn(const Post& who, const std::string& q, PageCursor& c) override {
+        FetchResult r;
+        // What the server finds itself goes back furthest, but only few
+        // servers know all posts and not every account allows it.
+        if (!c.started && !token_.empty() && platform_ == Platform::Mastodon) {
+            json j;
+            std::string ignored;
+            if (parseJson(http::get(base_ + "/api/v2/search?type=statuses&limit=40&account_id=" + who.id + "&q=" + http::urlEncode(q), auth()), j, ignored))
+                for (const auto& st : obj(j, "statuses"))
+                    if (PostPtr p = parseMastodon(st, platform_, host_)) r.posts.push_back(p);
+        }
+        c.started = true;
+        // The rest: read the posts of the account backwards, 200 per step.
+        for (int i = 0; i < 5; ++i) {
+            std::string url = base_ + "/api/v1/accounts/" + who.id + "/statuses?limit=40&exclude_reblogs=true";
+            if (!c.value.empty()) url += "&max_id=" + c.value;
+            json j;
+            std::string error;
+            if (!parseJson(http::get(url, auth()), j, error)) {
+                if (i == 0) r.error = error;
+                return r;
+            }
+            if (!j.is_array() || j.empty()) {
+                r.end = true;
+                return r;
+            }
+            for (const auto& st : j) {
+                PostPtr p = parseMastodon(st, platform_, host_);
+                if (!p) continue;
+                c.value = str(st, "id");
+                ++c.scanned;
+                c.oldest = c.oldest ? std::min(c.oldest, p->createdAt) : p->createdAt;
+                if (containsWords(*p, q)) r.posts.push_back(p);
+            }
+        }
+        return r;
     }
 
     FetchResult search(const std::string& q) override {
@@ -621,13 +692,16 @@ public:
         return "";
     }
 
-    FetchResult find(const std::string& q, Find what, PageCursor& c) override {
+    FetchResult find(const std::string& q, Find what, PageCursor& c, const Ranking* best) override {
         if (what == Find::All) return search(q);
         FetchResult r;
         c.started = true;
-        const int limit = 20;
+        const int limit = best || what == Find::Accounts ? 40 : 20;
         std::string url = base_ + "/api/v2/search?type=" + (what == Find::Accounts ? "accounts" : what == Find::Tags ? "hashtags" : "statuses") +
                           "&limit=" + std::to_string(limit) + "&q=" + http::urlEncode(q);
+        // Mastodon's ids contain the time (ms << 16): only posts of the period.
+        if (best && platform_ == Platform::Mastodon && best->since() > 0)
+            url += "&min_id=" + std::to_string((static_cast<unsigned long long>(best->since()) * 1000ULL) << 16);
         // Paging and looking on other servers need a login.
         if (!token_.empty()) url += c.page > 1 ? "&offset=" + std::to_string((c.page - 1) * limit) : "&resolve=true";
         json j;
@@ -640,6 +714,43 @@ public:
         ++c.page;
         r.end = token_.empty() || static_cast<int>(r.posts.size()) < limit;
         return r;
+    }
+
+    // Hashtags of today; Pixelfed has its own list.
+    FetchResult popular(unsigned) override {
+        if (platform_ != Platform::Pixelfed) {
+            FetchResult all;
+            for (int page = 0; page < 2; ++page) { // 20 at a time
+                json j;
+                std::string error;
+                if (!parseJson(http::get(base_ + "/api/v1/trends/tags?limit=20&offset=" + std::to_string(page * 20), auth()), j, error)) {
+                    if (page == 0) all.error = error;
+                    break;
+                }
+                if (!j.is_array() || j.empty()) break;
+                for (const auto& t : j) all.posts.push_back(tagRow(t));
+            }
+            return all;
+        }
+        FetchResult r;
+        json j;
+        if (parseJson(http::get(base_ + "/api/v1.1/discover/posts/hashtags", auth()), j, r.error) && j.is_array())
+            for (const auto& t : j) addTag(r, str(t, "hashtag").empty() ? str(t, "name") : str(t, "hashtag"));
+        // Some servers leave it empty: then the hashtags of popular pictures.
+        if (r.posts.empty() && parseJson(http::get(base_ + "/api/v1.1/discover/posts/trending?range=monthly", auth()), j, r.error) && j.is_array())
+            for (const auto& st : j)
+                for (const auto& t : obj(st, "tags")) addTag(r, str(t, "name"));
+        if (!r.posts.empty()) r.error.clear();
+        return r;
+    }
+
+    void addTag(FetchResult& r, std::string name) {
+        if (!name.empty() && name[0] == '#') name.erase(0, 1);
+        if (name.empty()) return;
+        PostPtr h = header(ItemKind::Tag, platform_);
+        h->tagName = name;
+        h->id = "#" + name;
+        r.posts.push_back(h);
     }
 
     FetchResult trendingTags(PageCursor& c) override {
@@ -1083,6 +1194,8 @@ PostPtr parseBskyActor(const json& a) {
     h->followers = static_cast<int>(num(a, "followersCount"));
     h->following = static_cast<int>(num(a, "followsCount"));
     h->postsCount = static_cast<int>(num(a, "postsCount"));
+    const json& ver = obj(a, "verification");
+    if (str(ver, "verifiedStatus") == "valid" || str(ver, "trustedVerifierStatus") == "valid") h->verified = "Bluesky";
     h->url = "https://bsky.app/profile/" + str(a, "handle");
     const json& viewer = obj(a, "viewer");
     h->followRef = str(viewer, "following");
@@ -1227,7 +1340,66 @@ public:
     }
 
     bool supportsTags() const override { return true; }
-    FetchResult tag(const std::string& tag, PageCursor& c) override {
+    // Bluesky has no list of hashtags: those used in its popular feed.
+    FetchResult popular(unsigned) override {
+        FetchResult r;
+        std::string base;
+        if (!api(base, r.error)) return r;
+        const std::string url = base + "/xrpc/app.bsky.feed.getFeed?limit=100&feed=" +
+                                http::urlEncode("at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot");
+        std::set<std::string> have;
+        std::string cursor;
+        for (int page = 0; page < 3 && have.size() < 25; ++page) {
+            json j;
+            std::string error;
+            if (!call(url + (cursor.empty() ? "" : "&cursor=" + http::urlEncode(cursor)), j, error)) {
+                if (page == 0) r.error = error;
+                break;
+            }
+            auto add = [&](const std::string& t) {
+                if (t.empty() || !have.insert(lowTag(t)).second) return;
+                PostPtr h = header(ItemKind::Tag, Platform::Bluesky);
+                h->tagName = t;
+                h->id = "#" + t;
+                r.posts.push_back(h);
+            };
+            for (const auto& item : obj(j, "feed")) {
+                const json& post = obj(item, "post");
+                if (!obj(post, "labels").empty()) continue; // marked as sensitive
+                const json& rec = obj(post, "record");
+                for (const auto& t : obj(rec, "tags"))
+                    if (t.is_string()) add(t.get<std::string>());
+                for (const auto& f : obj(rec, "facets"))
+                    for (const auto& feat : obj(f, "features"))
+                        if (str(feat, "$type") == "app.bsky.richtext.facet#tag") add(str(feat, "tag"));
+            }
+            cursor = str(j, "cursor");
+            if (cursor.empty()) break;
+        }
+        return r;
+    }
+
+    // The search leaves out followers and posts, which tell the real account
+    // from its empty copies: one more request for up to 25 profiles.
+    void actors(const std::string& base, const json& list, FetchResult& r) {
+        std::string url;
+        int n = 0;
+        for (const auto& a : list)
+            if (n < 25 && !str(a, "did").empty()) url += (n++ ? "&actors=" : "?actors=") + http::urlEncode(str(a, "did"));
+        if (n == 0) return;
+        json j;
+        std::string ignored;
+        std::map<std::string, PostPtr> full;
+        if (call(base + "/xrpc/app.bsky.actor.getProfiles" + url, j, ignored))
+            for (const auto& a : obj(j, "profiles"))
+                if (PostPtr h = parseBskyActor(a)) full[h->id] = h;
+        for (const auto& a : list) {
+            auto it = full.find(str(a, "did"));
+            if (PostPtr h = it != full.end() ? it->second : parseBskyActor(a)) r.posts.push_back(h);
+        }
+    }
+
+    FetchResult searchIn(const Post& who, const std::string& q, PageCursor& c) override {
         FetchResult r;
         if (c.started && c.value.empty()) {
             r.end = true;
@@ -1236,7 +1408,42 @@ public:
         c.started = true;
         std::string base;
         if (!api(base, r.error)) return r;
-        std::string url = base + "/xrpc/app.bsky.feed.searchPosts?sort=latest&limit=30&q=" + http::urlEncode("#" + tag);
+        std::string url = base + "/xrpc/app.bsky.feed.searchPosts?sort=latest&limit=50&author=" + http::urlEncode(who.id) + "&q=" + http::urlEncode(q);
+        if (!c.value.empty()) url += "&cursor=" + http::urlEncode(c.value);
+        json j;
+        if (!call(url, j, r.error)) return r;
+        c.value = str(j, "cursor");
+        for (const auto& pv : obj(j, "posts"))
+            if (PostPtr p = parseBskyPost(pv)) r.posts.push_back(p);
+        r.end = c.value.empty();
+        return r;
+    }
+
+    bool ranksSearch() const override { return true; }
+    static std::string isoTime(std::time_t t) {
+        std::tm tm{};
+        gmtime_r(&t, &tm);
+        char buf[32];
+        std::strftime(buf, sizeof buf, "%Y-%m-%dT%H:%M:%SZ", &tm);
+        return buf;
+    }
+    static std::string sorting(const Ranking* best, int limit) {
+        if (!best) return "sort=latest&limit=" + std::to_string(limit);
+        // Rounded to minutes, so that all pages ask for the same span.
+        std::time_t since = best->since() / 60 * 60;
+        return "sort=top&limit=50" + (since > 0 ? "&since=" + http::urlEncode(isoTime(since)) : std::string());
+    }
+
+    FetchResult tag(const std::string& tag, PageCursor& c, const Ranking* best) override {
+        FetchResult r;
+        if (c.started && c.value.empty()) {
+            r.end = true;
+            return r;
+        }
+        c.started = true;
+        std::string base;
+        if (!api(base, r.error)) return r;
+        std::string url = base + "/xrpc/app.bsky.feed.searchPosts?" + sorting(best, 30) + "&q=" + http::urlEncode("#" + tag);
         if (!c.value.empty()) url += "&cursor=" + http::urlEncode(c.value);
         json j;
         if (!call(url, j, r.error)) return r;
@@ -1254,8 +1461,7 @@ public:
         if (!api(base, r.error)) return r;
         json a, p;
         if (call(base + "/xrpc/app.bsky.actor.searchActors?limit=8&q=" + http::urlEncode(q), a, r.error))
-            for (const auto& actor : obj(a, "actors"))
-                if (PostPtr h = parseBskyActor(actor)) r.posts.push_back(h);
+            actors(base, obj(a, "actors"), r);
         std::string err2;
         if (call(base + "/xrpc/app.bsky.feed.searchPosts?limit=20&q=" + http::urlEncode(q), p, err2)) {
             for (const auto& pv : obj(p, "posts"))
@@ -1269,7 +1475,7 @@ public:
 
     std::string server() const override { return "bsky.app"; }
 
-    FetchResult find(const std::string& q, Find what, PageCursor& c) override {
+    FetchResult find(const std::string& q, Find what, PageCursor& c, const Ranking* best) override {
         if (what == Find::All) return search(q);
         FetchResult r;
         if (what == Find::Tags || (c.started && c.value.empty())) { // Bluesky has no list of hashtags, only their posts
@@ -1280,14 +1486,13 @@ public:
         std::string base;
         if (!api(base, r.error)) return r;
         const bool people = what == Find::Accounts;
-        std::string url = base + (people ? "/xrpc/app.bsky.actor.searchActors?limit=25&q=" : "/xrpc/app.bsky.feed.searchPosts?limit=25&sort=latest&q=") +
+        std::string url = base + (people ? "/xrpc/app.bsky.actor.searchActors?limit=25&q=" : "/xrpc/app.bsky.feed.searchPosts?" + sorting(best, 25) + "&q=") +
                           http::urlEncode(people && !q.empty() && q[0] == '@' ? q.substr(1) : q);
         if (!c.value.empty()) url += "&cursor=" + http::urlEncode(c.value);
         json j;
         if (!call(url, j, r.error)) return r;
         c.value = str(j, "cursor");
-        for (const auto& a : obj(j, "actors"))
-            if (PostPtr h = parseBskyActor(a)) r.posts.push_back(h);
+        actors(base, obj(j, "actors"), r);
         for (const auto& pv : obj(j, "posts"))
             if (PostPtr p = parseBskyPost(pv)) r.posts.push_back(p);
         r.end = c.value.empty();
@@ -1413,18 +1618,11 @@ public:
         FetchResult r;
         r.end = true;
         if (!ensureSession(r.error)) return r;
-        auto iso = [](std::time_t t) {
-            std::tm tm{};
-            gmtime_r(&t, &tm);
-            char buf[32];
-            std::strftime(buf, sizeof buf, "%Y-%m-%dT%H:%M:%SZ", &tm);
-            return std::string(buf);
-        };
         std::set<std::string> have;
         for (const std::string& t : localTags()) {
             std::string url = pds_ + "/xrpc/app.bsky.feed.searchPosts?limit=" + (top ? "50" : "20") + "&sort=" + (top ? "top" : "latest") + "&q=" + http::urlEncode("#" + t);
-            if (since > 0) url += "&since=" + http::urlEncode(iso(since));
-            if (until > 0) url += "&until=" + http::urlEncode(iso(until));
+            if (since > 0) url += "&since=" + http::urlEncode(isoTime(since));
+            if (until > 0) url += "&until=" + http::urlEncode(isoTime(until));
             json j;
             std::string error;
             if (!call(url, j, error)) { // the feed itself is complete, only this part is missing
@@ -1938,6 +2136,7 @@ PostPtr parseLemmyPerson(const json& pv) {
     h->postsCount = static_cast<int>(num(counts, "post_count"));
     h->following = static_cast<int>(num(counts, "comment_count")); // shown as "Kommentare" for Lemmy
     h->url = str(person, "actor_id");
+    h->numericId = std::to_string(num(person, "id"));
     return h;
 }
 
@@ -1991,17 +2190,40 @@ public:
     }
 
     bool ranked() const override { return true; }
-    FetchResult best(Period p, PageCursor& c) override {
-        const char* sort = "TopDay";
+    FetchResult best(Period p, PageCursor& c) override { return listPosts(c, topSort(p), 50); }
+    FetchResult searchIn(const Post& who, const std::string& q, PageCursor& c) override {
+        FetchResult r;
+        if (!user_.empty() && !login(r.error)) return r;
+        json j;
+        const bool community = who.kind == ItemKind::Community;
+        if (!lget(base_ + "/api/v3/search?listing_type=All&sort=New&limit=50&type_=" + (community ? "Posts" : "All") + "&page=" + std::to_string(c.page) +
+                      (community ? "&community_id=" : "&creator_id=") + who.numericId + "&q=" + http::urlEncode(q), j, r.error))
+            return r;
+        c.started = true;
+        ++c.page;
+        for (const auto& pv : obj(j, "posts"))
+            if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
+        for (const auto& cv : obj(j, "comments"))
+            if (PostPtr p = parseLemmyComment(cv)) {
+                p->replyTo = "\xE2\x80\x9E" + p->community + "\xE2\x80\x9C";
+                p->community.clear();
+                r.posts.push_back(p);
+            }
+        r.end = obj(j, "posts").size() < 50 && obj(j, "comments").size() < 50;
+        return r;
+    }
+
+    bool ranksSearch() const override { return true; }
+    static const char* topSort(Period p) {
         switch (p) {
-        case Period::Hours6: sort = "TopSixHour"; break;
-        case Period::Day: sort = "TopDay"; break;
-        case Period::Week: sort = "TopWeek"; break;
-        case Period::Month: sort = "TopMonth"; break;
-        case Period::Year: sort = "TopYear"; break;
-        case Period::All: sort = "TopAll"; break;
+        case Period::Hours6: return "TopSixHour";
+        case Period::Day: return "TopDay";
+        case Period::Week: return "TopWeek";
+        case Period::Month: return "TopMonth";
+        case Period::Year: return "TopYear";
+        case Period::All: return "TopAll";
         }
-        return listPosts(c, sort, 50);
+        return "TopDay";
     }
 
     FetchResult listPosts(PageCursor& c, const std::string& sort, int limit) {
@@ -2143,7 +2365,7 @@ public:
     std::string server() const override { return host_; }
     bool canFind(Find what) const override { return what != Find::Tags; }
 
-    FetchResult find(const std::string& q, Find what, PageCursor& c) override {
+    FetchResult find(const std::string& q, Find what, PageCursor& c, const Ranking* best) override {
         if (what == Find::All) return search(q);
         FetchResult r;
         if (what == Find::Tags) {
@@ -2166,9 +2388,10 @@ public:
         }
         c.started = true;
         if ((com || people) && at != std::string::npos) text = text.substr(0, at); // the search knows names only
+        const int limit = best ? 50 : 20;
         json j;
-        std::string url = base_ + "/api/v3/search?listing_type=All&limit=20&page=" + std::to_string(c.page) + "&type_=" +
-                          (com ? "Communities" : people ? "Users" : "Posts") + "&sort=" + (com || people ? "TopAll" : "New") + "&q=" + http::urlEncode(text);
+        std::string url = base_ + "/api/v3/search?listing_type=All&limit=" + std::to_string(limit) + "&page=" + std::to_string(c.page) + "&type_=" +
+                          (com ? "Communities" : people ? "Users" : "Posts") + "&sort=" + (com || people ? "TopAll" : !best ? "New" : best->hot ? "Hot" : topSort(best->period)) + "&q=" + http::urlEncode(text);
         if (!lget(url, j, r.error)) return r;
         size_t n = obj(j, "users").size() + obj(j, "communities").size() + obj(j, "posts").size();
         for (const auto& pv : obj(j, "users"))
@@ -2178,7 +2401,7 @@ public:
         for (const auto& pv : obj(j, "posts"))
             if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
         ++c.page;
-        r.end = n < 20;
+        r.end = n < static_cast<size_t>(limit);
         return r;
     }
 
@@ -2198,6 +2421,19 @@ public:
         body[comment ? "comment_id" : "post_id"] = std::atoll(p.id.c_str() + (comment ? 1 : 0));
         json j;
         return lpost("POST", base_ + (comment ? "/api/v3/comment/delete" : "/api/v3/post/delete"), body, j, error) ? "" : error;
+    }
+
+    // One page out of the 600 biggest communities of all servers.
+    FetchResult popular(unsigned roll) override {
+        FetchResult r;
+        if (!user_.empty() && !login(r.error)) return r;
+        json j;
+        if (!lget(base_ + "/api/v3/community/list?type_=All&sort=TopAll&show_nsfw=false&limit=50&page=" + std::to_string(1 + roll % 12), j, r.error)) return r;
+        for (const auto& cv : obj(j, "communities")) {
+            if (flag(obj(cv, "community"), "nsfw") || num(obj(cv, "counts"), "posts") < 10) continue;
+            if (PostPtr h = parseLemmyCommunity(cv)) r.posts.push_back(h);
+        }
+        return r;
     }
 
     FetchResult communities(PageCursor& c, const std::string& listing) override {

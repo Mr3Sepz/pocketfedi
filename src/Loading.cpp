@@ -105,6 +105,10 @@ void App::drawViewLoading(const ListView& v, int y) {
 
 std::string App::viewLoadingText(const ListView& v) const {
     const std::string dots = " \xE2\x80\xA6";
+    if (v.inside) {
+        const PageCursor& c = *v.pagers[0].cursor; // (numbers only, written by the worker)
+        return "Suche bei " + v.inside->author.displayName + (c.oldest ? ", bis " + shortDate(c.oldest) : "") + dots;
+    }
     switch (v.kind) {
     case ViewKind::Thread: return "Antworten werden geladen" + dots;
     case ViewKind::Profile: return "Profil wird geladen" + dots;
@@ -116,7 +120,7 @@ std::string App::viewLoadingText(const ListView& v) const {
         // Which networks have not answered yet?
         std::vector<int> open;
         if (v.box) {
-            auto it = v.box->tabs.find(static_cast<int>(v.box->what));
+            auto it = v.box->tabs.find(v.box->key());
             if (it != v.box->tabs.end())
                 for (const Pager& p : it->second.pagers)
                     if (p.loading) open.push_back(p.source);

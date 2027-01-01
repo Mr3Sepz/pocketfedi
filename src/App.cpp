@@ -120,6 +120,10 @@ void App::startSources() {
         showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
         order_ = static_cast<Order>(std::clamp(saved.getInt("display", "order", 0), 0, 4));
         period_ = static_cast<Period>(std::clamp(saved.getInt("display", "period", 1), 0, 5));
+        lastHow_ = std::clamp(saved.getInt("display", "search_order", 0), 0, 3);
+        lastHowPeriod_ = static_cast<Period>(std::clamp(saved.getInt("display", "search_period", 2), 0, 5));
+        autoScroll_ = saved.getBool("display", "auto_scroll", false);
+        autoSpeed_ = std::clamp(saved.getInt("display", "auto_speed", 3), 1, 10);
         volume_ = std::clamp(saved.getInt("display", "volume", volume_), 0, 130);
         recent_.clear();
         for (int i = 0; i < 12; ++i) {
@@ -959,8 +963,8 @@ void App::saveSettings() {
         return;
     }
     std::fprintf(f, "; written by pocketfedi (menu). Delete to use config.ini values again.\n[display]\n");
-    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\norder = %d\nperiod = %d\n", savedFs_, showSensitive_ ? "true" : "false",
-                 volume_, static_cast<int>(order_), static_cast<int>(period_));
+    std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\norder = %d\nperiod = %d\nsearch_order = %d\nsearch_period = %d\nauto_scroll = %s\nauto_speed = %d\n", savedFs_, showSensitive_ ? "true" : "false",
+                 volume_, static_cast<int>(order_), static_cast<int>(period_), lastHow_, static_cast<int>(lastHowPeriod_), autoScroll_ ? "true" : "false", autoSpeed_);
     if (!recent_.empty()) {
         std::fprintf(f, "[search]\n");
         for (size_t i = 0; i < recent_.size(); ++i) {
@@ -1507,7 +1511,14 @@ int App::run() {
             // Only draw when something changed or moves: saves the battery.
             bool loading = addingAccount_;
             for (const SourceState& st : sources_) loading |= st.loading;
-            bool moving = !fingers_.empty() || fling_ != 0 || pull_ > 0 || animating_ || loading;
+            bool moving = !fingers_.empty() || fling_ != 0 || pull_ > 0 || animating_ || loading || autoMoving_;
+            // The screen stays on while the list moves by itself, otherwise it
+            // may switch off as usual (SDL keeps it on by default).
+            if (!opt_.headless && autoMoving_ != screenOn_) {
+                screenOn_ = autoMoving_;
+                if (screenOn_) SDL_DisableScreenSaver();
+                else SDL_EnableScreenSaver();
+            }
             if (!toast_.empty() && nowMs_ >= toastUntil_) {
                 toast_.clear();
                 dirty_ = true;

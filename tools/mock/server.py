@@ -61,6 +61,43 @@ def bpost(did, handle, name, text, ago=0.0, reply=None, embed=None, rkey=None, f
 TAGGED = []  # posts that only the search for #retrotag finds
 
 
+# "tagesschau": the real account, unofficial copies and empty ones
+TS = {**ME, "id": "50", "username": "tagesschau", "acct": "tagesschau@ard.example", "display_name": "tagesschau", "url": "http://ard.example/@tagesschau", "emojis": [],
+      "note": "<p>Offizieller Account.</p>", "followers_count": 47000, "statuses_count": 61000, "last_status_at": iso(5)[:10],
+      "fields": [{"name": "Web", "value": "<a href=\"https://www.tagesschau.de\">tagesschau.de</a>", "verified_at": iso(9999)}]}
+TS_EMPTY = {**TS, "id": "51", "url": "http://leer.example/@tagesschau", "acct": "tagesschau@leer.example", "display_name": "Tagesschau", "note": "", "followers_count": 2, "statuses_count": 0, "fields": [], "last_status_at": None}
+BSKY_TS = [{"did": "did:plc:tsleer", "handle": "tagesschau24.bsky.social", "displayName": "Tagesschau"}, {"did": "did:plc:tsbot", "handle": "tagesschau.bsky.social", "displayName": "Tagesschau Bot"}]
+BSKY_FULL = {"did:plc:tsleer": {"followersCount": 4, "postsCount": 0}, "did:plc:tsbot": {"followersCount": 30000, "postsCount": 9000, "description": "Inoffizieller Bot"}, "did:plc:tom": {"followersCount": 1, "postsCount": 1}}
+TS_POSTS = []
+
+
+def ts_posts():
+    if not TS_POSTS:
+        for k in range(1500):
+            st = status(TS, "Meldung %d%s" % (k, " zum KLIMA in \u00d6sterreich" if k in (10, 1200) else ""), 3 + 120 * k)
+            S["order"].remove(st["id"])
+            del S["statuses"][st["id"]]
+            TS_POSTS.append(st)
+    return TS_POSTS
+
+
+SORTED = []  # a long hashtag timeline (#sortier), newest first
+
+
+def sorted_posts():
+    if not SORTED:
+        for k in range(300):
+            st = status(BEN, "Sortier %d #sortier" % k, 5 + 60 * k, favourites_count=k % 3, reblogs_count=0)
+            SORTED.append(st)
+        for text, ago, fav, rep in (("Sortier-Wochenhit #sortier", 3 * 1440, 500, 1), ("Sortier-Streit #sortier", 2 * 1440, 3, 90), ("Sortier-Monatshit #sortier", 11 * 1440, 5000, 2)):
+            SORTED.append(status(BEN, text, ago, favourites_count=fav, replies_count=rep))
+        for st in SORTED:  # only the search finds them
+            S["order"].remove(st["id"])
+            del S["statuses"][st["id"]]
+        SORTED.sort(key=lambda s: s["created_at"], reverse=True)
+    return SORTED
+
+
 def lpost(name, body="", url=None, mine=False, com=None, ago=0.0):
     i = nid()
     v = {"post": {"id": i, "name": name, "body": body, "ap_id": "http://mock/post/%d" % i, "published": iso(ago), "nsfw": False, "deleted": False, "removed": False},
@@ -234,6 +271,11 @@ class H(BaseHTTPRequestHandler):
         if p.startswith("/api/v1/timelines/tag/"):
             t = p.rsplit("/", 1)[1].lower()
             S["searches"].append("mastodon tag %s" % t)
+            if t == "sortier":
+                l = sorted_posts()
+                if "max_id" in self.q:
+                    l = l[[s["id"] for s in l].index(self.q["max_id"]) + 1:]
+                return self.out(200, l[:int(self.q.get("limit", 20))])
             return self.out(200, [s for s in S["statuses"].values() if "hallo" in s["content"].lower()] if "max_id" not in self.q else [])
         if p.startswith("/api/v1/timelines/"):
             ids = [i for i in S["order"] if i in S["statuses"]]
@@ -302,7 +344,13 @@ class H(BaseHTTPRequestHandler):
             return self.out(200, [{"id": i, "following": i in S["following"], "requested": False, "followed_by": True}])
         x = re.match(r"/api/v1/accounts/(\d+)(?:/(\w+))?$", p)
         if x:
-            acc, a = {"1": ME, "2": BEN}.get(x.group(1)), x.group(2)
+            acc, a = {"1": ME, "2": BEN, "50": TS, "51": TS_EMPTY}.get(x.group(1)), x.group(2)
+            if a == "statuses" and x.group(1) == "50":
+                l = ts_posts()
+                if "max_id" in self.q:
+                    l = l[[s["id"] for s in l].index(self.q["max_id"]) + 1:]
+                S["searches"].append("mastodon posts of tagesschau")
+                return self.out(200, l[:int(self.q.get("limit", 20))])
             if a == "statuses":
                 l = [s for s in S["statuses"].values() if s["account"]["id"] == acc["id"]]
                 l.sort(key=lambda s: s["created_at"], reverse=True)
@@ -316,9 +364,16 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/v2/search":
             t, k = self.q.get("q", "").lower(), self.q.get("type", "")
             S["searches"].append("mastodon %s %s" % (k, t))
+            if k == "statuses" and t == "sortier":
+                l = sorted_posts()
+                if "min_id" in self.q:
+                    t0 = datetime.fromtimestamp((int(self.q["min_id"]) >> 16) / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+                    l = [s for s in l if s["created_at"] >= t0]
+                o = int(self.q.get("offset", 0))
+                return self.out(200, {"accounts": [], "hashtags": [], "statuses": l[o:o + int(self.q.get("limit", 20))]})
             if int(self.q.get("offset", 0)) > 0:
                 return self.out(200, {"accounts": [], "hashtags": [], "statuses": []})
-            r = {"accounts": [a for a in (ME, BEN) if t.strip("@") in a["acct"]],
+            r = {"accounts": [TS_EMPTY, TS] if t.strip("@") == "tagesschau" else [a for a in (ME, BEN) if t.strip("@") in a["acct"]],
                  "hashtags": [] if t.startswith("gibtesnicht") else [{"name": t, "history": []}, {"name": "super" + t, "history": [{"day": "1", "uses": "7"}], "following": "super" + t in S["tags"]}],
                  "statuses": [s for s in S["statuses"].values() if t in s["content"].lower()][:5]}
             return self.out(200, {x: v if k in ("", x) else [] for x, v in r.items()})
@@ -330,6 +385,9 @@ class H(BaseHTTPRequestHandler):
                 S["tags"] = [y for y in S["tags"] if y != x] + ([x] if p.endswith("/follow") else [])
             return self.out(200, {"name": x, "history": [{"day": "1", "uses": "3"}], "following": x in S["tags"]})
         if p == "/api/v1/trends/tags":
+            S["searches"].append("mastodon trends")
+            if int(self.q.get("offset", 0)) > 0:
+                return self.out(200, [])
             return self.out(200, [{"name": "trendtag", "history": [{"day": "1", "uses": "42"}]}, {"name": "zweitertag", "history": [{"day": "1", "uses": "9"}]}])
         self.out(404, {"error": "mock: " + p})
 
@@ -352,6 +410,11 @@ class H(BaseHTTPRequestHandler):
         if tok != S["bsky_access"]:
             return self.out(400, {"error": "ExpiredToken", "message": "Token has expired"})
         P = S["bsky_posts"]
+        if p == "app.bsky.feed.getFeed":
+            S["searches"].append("bluesky popular feed")
+            x = json.loads(json.dumps(next(iter(P.values()))))
+            x["record"]["facets"] = [{"index": {"byteStart": 0, "byteEnd": 2}, "features": [{"$type": "app.bsky.richtext.facet#tag", "tag": t}]} for t in ("wuerfelblau", "wuerfelhimmel")]
+            return self.out(200, {"feed": [{"post": x}]})
         if p == "app.bsky.feed.getTimeline":
             return self.out(200, {"feed": [{"post": P[x]} for x in reversed(S["bsky_order"]) if x in P]})
         if p == "app.bsky.feed.getPosts":
@@ -414,12 +477,21 @@ class H(BaseHTTPRequestHandler):
             return self.out(200, {k: [{"did": "did:plc:tom", "handle": "tom.mock", "displayName": "Tom Mock"}]})
         if p == "app.bsky.actor.searchActors":
             S["searches"].append("bluesky accounts %s" % self.q["q"])
+            if self.q["q"].lower() == "tagesschau":
+                return self.out(200, {"actors": BSKY_TS})
             return self.out(200, {"actors": [{"did": "did:plc:tom", "handle": "tom.mock", "displayName": "Tom Mock"}]})
+        if p == "app.bsky.actor.getProfiles":
+            tom = {"did": "did:plc:tom", "handle": "tom.mock", "displayName": "Tom Mock"}
+            return self.out(200, {"profiles": [dict(a, **BSKY_FULL[a["did"]]) for a in BSKY_TS + [tom] if a["did"] in self.qs["actors"]]})
+        if p == "app.bsky.feed.searchPosts" and "author" in self.q:
+            S["searches"].append("bluesky inside %s %s" % (self.q["author"], self.q["q"]))
+            return self.out(200, {"posts": [x for x in P.values() if x["author"]["did"] == self.q["author"] and self.q["q"].lower() in x["record"]["text"].lower()]})
         if p == "app.bsky.feed.searchPosts":
             if self.q["q"].lower() == "#retrotag":
                 S["searches"].append("bluesky tag retrotag %s" % self.q["sort"])
                 l = [x for x in TAGGED if self.q.get("since", "") <= x["record"]["createdAt"] < self.q.get("until", "9")]
                 return self.out(200, {"posts": l})
+            S["searches"].append("bluesky sort %s %s" % (self.q.get("sort"), "since" if "since" in self.q else ""))
             S["searches"].append("bluesky %s %s" % ("tag" if "tag" in self.q else "posts", self.q.get("tag", self.q.get("q"))))
             if "tag" in self.q or self.q["q"].startswith("#"):
                 return self.out(200, {"posts": [x for x in P.values() if "bluesky-test" in x["record"]["text"].lower()]})
@@ -461,9 +533,12 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, {"posts": sorted(l, key=lambda v: -v["counts"]["score"])})
             return self.out(200, {"posts": sorted(l, key=lambda v: -v["post"]["id"])})
         if p == "/api/v3/community":
-            return self.out(200, {"community_view": com}) if self.q["name"].startswith("testcom") else self.out(404, {"error": "couldnt_find_community"})
+            return self.out(200, {"community_view": com}) if self.q["name"].startswith(("testcom", "zufall")) else self.out(404, {"error": "couldnt_find_community"})
         if p == "/api/v3/community/list":
             S["searches"].append("lemmy list %s" % self.q.get("type_"))
+            if "show_nsfw" in self.q:
+                S["searches"].append("lemmy random")
+                return self.out(200, {"communities": [dict(com, community=dict(COM, name="zufall%d" % k, title="Zufall %d" % k, nsfw=k == 3), counts={"subscribers": 9000, "posts": 50}) for k in range(1, 4)]})
             return self.out(200, {"communities": [com]})
         if p == "/api/v3/post" and self.command == "GET":
             return self.out(200, {"post_view": LP[int(self.q["id"])]})
@@ -475,6 +550,13 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/v3/search":
             k = self.q.get("type_", "All")
             S["searches"].append("lemmy %s %s" % (k, self.q["q"]))
+            S["searches"].append("lemmy sort %s" % self.q.get("sort"))
+            for x in ("creator_id", "community_id"):
+                if x in self.q:
+                    S["searches"].append("lemmy inside %s %s" % (x, self.q["q"]))
+            if k == "Users" and self.q["q"] == "tagesschau" or k == "All" and self.q["q"] == "tagesschau":
+                return self.out(200, {"users": [{"person": {"id": 90 + n, "name": "tagesschau", "actor_id": "http://leer%d.example/u/tagesschau" % n}, "counts": {"post_count": 0, "comment_count": 0}} for n in (1, 2)],
+                                      "communities": [], "posts": []})
             if int(self.q.get("page", 1)) > 1:
                 return self.out(200, {"users": [], "communities": [], "posts": []})
             maria = {"person": {"id": 2, "name": "maria", "actor_id": "http://MOCK/u/maria"}, "counts": {"post_count": 1, "comment_count": 2}}

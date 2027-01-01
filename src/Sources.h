@@ -29,6 +29,8 @@ struct PageCursor {
     std::string resolved; // e.g. Mastodon account id found by a lookup
     int page = 1;
     bool started = false;
+    int scanned = 0;        // searchIn: posts read so far
+    std::time_t oldest = 0; // ... and the date of the last one
 };
 
 // What a search looks for.
@@ -47,6 +49,16 @@ constexpr long periodSeconds(Period p) { // 0 = no limit
     }
     return 0;
 }
+
+// Wish for popular posts in a search instead of the newest ones.
+struct Ranking {
+    bool hot = false; // popular and fresh; otherwise the best of the period
+    Period period = Period::Week;
+    std::time_t since() const { // 0 = no limit
+        long s = hot ? 7 * 86400L : periodSeconds(period);
+        return s ? std::time(nullptr) - s : 0;
+    }
+};
 
 enum class Action { Like, Boost, Upvote, Downvote, Bookmark };
 
@@ -123,7 +135,8 @@ public:
     // ref = Author::id or a mention href / handle.
     virtual FetchResult profile(const std::string& ref, PageCursor& c) = 0;
     // Hashtag timeline (without '#'). Default: not supported.
-    virtual FetchResult tag(const std::string& tag, PageCursor& c) {
+    // best: popular posts, as far as the server can sort (see ranksSearch).
+    virtual FetchResult tag(const std::string& tag, PageCursor& c, const Ranking* best = nullptr) {
         FetchResult r;
         r.end = true;
         return r;
@@ -167,15 +180,28 @@ public:
     virtual std::string remove(const Post& p) { return "nicht unterst\xC3\xBCtzt"; }
     virtual std::string votePoll(Post& p, const std::vector<int>& choices) { return "nicht unterst\xC3\xBCtzt"; }
     // Search for one kind of thing, with paging. All = search().
-    virtual FetchResult find(const std::string& query, Find what, PageCursor& c) {
+    virtual FetchResult find(const std::string& query, Find what, PageCursor& c, const Ranking* best = nullptr) {
         if (what == Find::All) return search(query);
         FetchResult r;
         r.end = true;
         return r;
     }
+    // Posts of one account (or Lemmy community) that contain the words.
+    // Without a search on the server the posts are read one page after the
+    // other: then the cursor says how far it got.
+    virtual FetchResult searchIn(const Post& who, const std::string& q, PageCursor& c) {
+        FetchResult r;
+        r.end = true;
+        return r;
+    }
+    // Does the server sort found posts by popularity? Otherwise the caller
+    // reads several pages and chooses.
+    virtual bool ranksSearch() const { return false; }
     virtual bool canFind(Find what) const { return what != Find::Communities; }
     // Host name of the server.
     virtual std::string server() const { return label(); }
+    // Popular hashtags or communities to choose one at random from.
+    virtual FetchResult popular(unsigned roll) { return {}; }
     // Mastodon: hashtags that are popular today.
     virtual FetchResult trendingTags(PageCursor& c) {
         FetchResult r;

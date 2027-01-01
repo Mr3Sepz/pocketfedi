@@ -8,12 +8,14 @@
 #include "UiConst.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace ui;
 
 namespace {
 const char* const kWhat[] = {"Alles", "Beitr\xC3\xA4ge", "Profile", "Hashtags", "Communities"};
 constexpr int kWhatCount = 5;
+constexpr int kSearchPages = 10; // per account, when the server cannot sort by popularity
 
 std::string trimmed(std::string s) {
     while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
@@ -78,6 +80,8 @@ void App::openSearchPage() {
     v->box = std::make_unique<SearchBox>();
     v->box->what = searchable(lastWhat_, -1) ? lastWhat_ : Find::All;
     v->box->where = searchable(v->box->what, lastWhere_) ? lastWhere_ : -1;
+    v->box->order = lastHow_;
+    v->box->period = lastHowPeriod_;
     v->list.y = v->list.target = static_cast<float>(LIST_TOP);
     ListView* raw = pushView(std::move(v));
     searchHome(raw);
@@ -225,10 +229,22 @@ void App::setWhere(ListView* v, int where) {
     showTab(v);
 }
 
+void App::setHow(ListView* v, Order o, Period p) {
+    SearchBox& b = *v->box;
+    b.order = static_cast<int>(o);
+    b.period = p;
+    if (!b.exact) {
+        lastHow_ = b.order;
+        lastHowPeriod_ = p;
+        saveSettings();
+    }
+    showTab(v);
+}
+
 void App::loadSearch(ListView* v, bool more) {
     SearchBox& b = *v->box;
     if (b.q.empty()) return;
-    const int key = static_cast<int>(b.what);
+    const int key = b.key();
     SearchBox::Tab& tab = b.tabs[key];
     if (tab.pagers.empty())
         for (int s : searchSources(b.what)) {
@@ -237,6 +253,9 @@ void App::loadSearch(ListView* v, bool more) {
             tab.pagers.push_back(pg);
         }
     // One row per account on top: any hashtag can be followed, known or not.
+    if (b.what == Find::Tags && tab.heads.empty())
+        for (const auto& other : b.tabs) // known from another order
+            if (other.first / 10 == static_cast<int>(Find::Tags) && !other.second.heads.empty()) tab.heads = other.second.heads;
     if (b.what == Find::Tags && tab.heads.empty())
         for (size_t i = 0; i < sources_.size(); ++i) {
             auto src = sources_[i].src;
@@ -272,56 +291,191 @@ void App::loadSearch(ListView* v, bool more) {
         if (b.where >= 0 && static_cast<int>(sources_[static_cast<size_t>(pg.source)].src->platform()) != b.where) continue;
         if (pg.loading || pg.end || !pg.error.empty()) continue;
         if (more ? !pg.requested || nowMs_ - pg.lastMs < 3000 : pg.requested) continue;
-        pg.loading = pg.requested = true;
-        pg.lastMs = nowMs_;
-        auto src = sources_[static_cast<size_t>(pg.source)].src;
-        auto cursor = pg.cursor;
-        std::string q = b.q;
-        Find what = b.what;
-        bool exact = b.exact;
-        int si = pg.source, run = b.run;
-        jobs_->api(si, [this, ep = epoch_, serial = v->serial, v, i, src, cursor, q, what, exact, si, run, key] {
-            auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] {
-                if (what != Find::Tags) return src->find(q, what, *cursor);
-                // Hashtag: its posts, on the first page also similar hashtags.
-                bool first = !cursor->started;
-                FetchResult r = src->tag(q, *cursor);
-                if (first && !exact && r.error.empty()) {
-                    PageCursor c;
-                    FetchResult tags = src->find(q, Find::Tags, c);
-                    int n = 0;
-                    for (PostPtr& t : tags.posts)
-                        if (t->kind == ItemKind::Tag && n < 5) {
-                            r.posts.push_back(t);
-                            ++n;
-                        }
-                }
-                return r;
-            }));
-            jobs_->runOnMain([this, ep, serial, v, i, res, si, run, key] {
-                if (ep != epoch_ || !viewAlive(v, serial) || !v->box || v->box->run != run) return;
-                SearchBox::Tab& tab = v->box->tabs[key];
-                Pager& pg = tab.pagers[i];
-                pg.loading = false;
-                pg.end = res->end;
-                pg.error = res->error;
-                std::set<std::string> have;
-                for (const PostPtr& p : tab.all) have.insert(p->url.empty() ? p->key() : p->url);
-                for (PostPtr& p : res->posts) {
-                    stamp(p, si);
-                    // The same person/community/post through two servers: once.
-                    if (have.insert(p->url.empty() ? p->key() : p->url).second) tab.all.push_back(p);
-                }
-                if (static_cast<int>(v->box->what) == key) rebuildSearch(v);
-                dirty_ = true;
-            });
-        });
+        searchStep(v, key, i);
     }
+}
+
+// One page of one account. By popularity where the server cannot sort: reads
+// on by itself until the period is covered or the page budget is used up.
+void App::searchStep(ListView* v, int key, size_t i) {
+    SearchBox& b = *v->box;
+    Pager& pg = b.tabs[key].pagers[i];
+    pg.loading = pg.requested = true;
+    pg.lastMs = nowMs_;
+    auto src = sources_[static_cast<size_t>(pg.source)].src;
+    auto cursor = pg.cursor;
+    const bool popular = b.sortable() && b.order != 0;
+    Ranking best;
+    best.hot = b.order == static_cast<int>(Order::Hot);
+    best.period = b.period;
+    jobs_->api(pg.source, [this, ep = epoch_, serial = v->serial, v, i, src, cursor, q = b.q, what = b.what, exact = b.exact, si = pg.source, run = b.run, key, popular, best] {
+        auto res = std::make_shared<FetchResult>(guarded<FetchResult>([&] {
+            const Ranking* how = popular ? &best : nullptr;
+            if (what != Find::Tags) return src->find(q, what, *cursor, how);
+            // Hashtag: its posts, on the first page also similar hashtags.
+            bool first = !cursor->started;
+            FetchResult r = src->tag(q, *cursor, how);
+            if (first && !exact && r.error.empty()) {
+                PageCursor c;
+                FetchResult tags = src->find(q, Find::Tags, c);
+                int n = 0;
+                for (PostPtr& t : tags.posts)
+                    if (t->kind == ItemKind::Tag && n < 5) {
+                        r.posts.push_back(t);
+                        ++n;
+                    }
+            }
+            return r;
+        }));
+        jobs_->runOnMain([this, ep, serial, v, i, src, res, si, run, key, popular, best, what] {
+            if (ep != epoch_ || !viewAlive(v, serial) || !v->box || v->box->run != run) return;
+            SearchBox::Tab& tab = v->box->tabs[key];
+            Pager& pg = tab.pagers[i];
+            const bool ranked = src->ranksSearch();
+            const std::time_t start = popular && !best.hot ? best.since() : 0;
+            std::set<std::string> have;
+            for (const PostPtr& p : tab.all) have.insert(p->url.empty() ? p->key() : p->url);
+            bool old = true, fresh = false;
+            int posts = 0;
+            for (PostPtr& p : res->posts) {
+                stamp(p, si);
+                if (p->kind == ItemKind::Post) {
+                    const std::time_t t = p->createdAt ? p->createdAt : p->sortTime;
+                    ++posts;
+                    if (t >= start) old = false;
+                    if (pg.oldest == 0 || t < pg.oldest) pg.oldest = t;
+                    if (t < start) continue;
+                }
+                // The same person/community/post through two servers: once.
+                if (!have.insert(p->url.empty() ? p->key() : p->url).second) continue;
+                fresh = true;
+                tab.all.push_back(p);
+            }
+            pg.seen += posts;
+            ++pg.pages;
+            pg.end = res->end;
+            pg.error = res->error;
+            if (popular) {
+                const int budget = ranked ? 2 : best.hot ? 3 : kSearchPages;
+                const bool more = pg.error.empty() && !pg.end && posts > 0 && fresh && !(old && !ranked) && pg.pages < budget;
+                if (pg.pages > 1) pg.error.clear(); // only the rest is missing
+                if (!more && !ranked) {
+                    if (what == Find::Tags && !best.hot && !old && posts > 0 && !pg.end && pg.oldest > start)
+                        toast(std::string(platformName(src->platform())) + ": die neuesten " + std::to_string(pg.seen) + " Beitr\xC3\xA4ge durchsucht, zur\xC3\xBC" "ck bis " + shortDate(pg.oldest), 5000);
+                    pg.end = true;
+                }
+                if (more) {
+                    if (v->box->key() == key) {
+                        if (pg.pages == 1) rebuildSearch(v); // something to read at once
+                        dirty_ = true;
+                        searchStep(v, key, i);
+                        return;
+                    }
+                    pg.end = false; // another order was chosen: goes on when this one is shown again
+                    pg.requested = false;
+                }
+            }
+            pg.loading = false;
+            if (v->box->key() == key) rebuildSearch(v);
+            dirty_ = true;
+        });
+    });
+}
+
+// How likely is this the account (or community) that was meant? want: what was
+// typed, lower case, without '@'.
+double App::profileScore(const Post& p, const std::string& want) {
+    auto low = [](std::string s) {
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s;
+    };
+    const bool community = p.kind == ItemKind::Community;
+    std::string handle = low(community ? p.tagName : p.author.handle), name = low(p.author.displayName);
+    if (!handle.empty() && (handle[0] == '@' || handle[0] == '!')) handle.erase(0, 1);
+    if (handle == want && want.find_first_of("@.") != std::string::npos) return 1000; // the full name
+    const bool bsky = p.platform == Platform::Bluesky;
+    const std::string local = handle.substr(0, handle.find(bsky ? '.' : '@'));
+    auto match = [&](const std::string& s, double whole) { return s == want ? whole : s.compare(0, want.size(), want) == 0 ? whole / 2 : s.find(want) != std::string::npos ? whole / 4 : 0.0; };
+    double v = match(local, 4) + match(name, 3);
+    // Size: every factor of ten counts the same.
+    v += 1.6 * std::log10(1.0 + p.followers) + 0.6 * std::log10(1.0 + p.postsCount);
+    const bool lemmyUser = p.platform == Platform::Lemmy && !community; // "following" holds the comments
+    if (lemmyUser) v += 0.6 * std::log10(1.0 + p.following);
+    if (p.postsCount == 0 && !(lemmyUser && p.following > 0)) v -= 12; // nothing to see there
+    if (community) return v;
+    // A confirmed web site, or a domain as Bluesky handle, with that name.
+    const bool domain = bsky && handle.size() > 12 && handle.compare(handle.size() - 12, 12, ".bsky.social") != 0;
+    if (low(p.verified).find(want) != std::string::npos || (domain && local == want)) v += 6;
+    else if (!p.verified.empty()) v += 2;
+    const std::string about = low(p.body.plain()) + " " + name + " " + handle;
+    for (const char* s : {"inoffiziell", "nicht offiziell", "kein offiziell", "unofficial", "not affiliated", "parodie", "parody", "fanaccount", "fan account", "fan-account"})
+        if (about.find(s) != std::string::npos) {
+            v -= 8;
+            break;
+        }
+    if (p.iFollow) v += 4;
+    if (p.lastActive && std::time(nullptr) - p.lastActive > 365 * 86400L) v -= 3;
+    return v;
+}
+
+// Search inside one account or community.
+void App::askInside(const PostPtr& who) {
+    auto done = [this, who](const std::string& text) {
+        if (std::string q = trimmed(text); !q.empty()) openInside(who, q);
+    };
+    const std::string name = who->author.displayName;
+    if (!platform::native()) {
+        openKeyboard();
+        keyboard_->title = "Suche bei " + name;
+        keyboard_->done = done;
+        return;
+    }
+    std::string note = who->platform == Platform::Mastodon || who->platform == Platform::Pixelfed
+                           ? "Findet Beitr\xC3\xA4ge, die alle W\xC3\xB6rter enthalten. Die App liest dazu das Profil St\xC3\xBC" "ck f\xC3\xBCr St\xC3\xBC" "ck zur\xC3\xBC" "ck."
+                           : "Durchsucht alle Beitr\xC3\xA4ge.";
+    form({{"title", "Suche bei " + name}, {"note", note}, {"button", "Suchen"}, {"fields", {{{"key", "q"}, {"label", "Stichwort, zum Beispiel Klima"}, {"type", "search"}, {"value", ""}}}}},
+         [done](const std::map<std::string, std::string>& values) { done(values.count("q") ? values.at("q") : ""); });
+}
+
+void App::openInside(const PostPtr& who, const std::string& q) {
+    const int si = sourceFor(*who);
+    if (si < 0) return;
+    auto v = std::make_unique<ListView>();
+    v->kind = ViewKind::Tag;
+    v->title = "\xE2\x80\x9E" + q + "\xE2\x80\x9C bei " + who->author.displayName;
+    v->inside = who;
+    v->insideQuery = q;
+    v->list.y = v->list.target = static_cast<float>(LIST_TOP);
+    Pager pg;
+    pg.source = si;
+    pg.fetch = [who, q](Source& s, PageCursor& c) { return s.searchIn(*who, q, c); };
+    v->pagers.push_back(pg);
+    ListView* raw = pushView(std::move(v));
+    loadView(raw, false);
+}
+
+// How far the search got, with a way to go on.
+void App::insideFooter(ListView* v) {
+    if (!v->inside || v->loading) return;
+    const Pager& pg = v->pagers[0];
+    const PageCursor& c = *pg.cursor;
+    if (c.scanned == 0 && (pg.end || v->all.empty())) return; // the server searched everything
+    auto h = std::make_shared<Post>();
+    h->kind = ItemKind::Header;
+    if (pg.end) {
+        h->id = "header:end";
+        h->title = (v->all.empty() ? "Nichts gefunden in " : "Ende: ") + std::to_string(c.scanned) + " Beitr\xC3\xA4gen";
+    } else {
+        h->id = "header:more";
+        h->title = (v->all.empty() ? "Nichts bis " : "Durchsucht bis ") + shortDate(c.oldest);
+    }
+    v->list.items.push_back(h);
+    v->list.modes.push_back(CardMode::Feed);
 }
 
 void App::rebuildSearch(ListView* v) {
     SearchBox& b = *v->box;
-    SearchBox::Tab& tab = b.tabs[static_cast<int>(b.what)];
+    SearchBox::Tab& tab = b.tabs[b.key()];
     std::string want = b.q;
     if (!want.empty() && want[0] == '@') want.erase(0, 1);
     auto low = [](std::string s) {
@@ -329,36 +483,40 @@ void App::rebuildSearch(ListView* v) {
         return s;
     };
     want = low(want);
-    std::vector<PostPtr> exact, rest;
+    // The most likely one first: the name, then how big and how alive it is.
+    std::vector<PostPtr> found;
+    std::map<const Post*, double> score;
     for (const PostPtr& p : tab.all) {
         if (b.where >= 0 && static_cast<int>(p->platform) != b.where) continue;
-        // Exactly what was typed comes first.
-        bool hit = false;
-        if (p->kind == ItemKind::Community) hit = low(p->tagName).compare(0, want.size(), want) == 0 && (p->tagName.size() == want.size() || p->tagName[want.size()] == '@');
-        if (p->kind == ItemKind::Account) {
-            std::string h = low(p->author.handle);
-            if (!h.empty() && h[0] == '@') h.erase(0, 1);
-            hit = h.compare(0, want.size(), want) == 0 && (h.size() == want.size() || h[want.size()] == '@' || h[want.size()] == '.');
-        }
-        if (p->kind == ItemKind::Tag) hit = low(p->tagName) == want;
-        (hit ? exact : rest).push_back(p);
+        found.push_back(p);
+        if (p->kind == ItemKind::Account || p->kind == ItemKind::Community) score[p.get()] = profileScore(*p, want);
+        if (p->kind == ItemKind::Tag) score[p.get()] = (low(p->tagName) == want ? 100 : 0) + std::log10(1.0 + p->postsCount);
     }
-    exact.insert(exact.end(), rest.begin(), rest.end());
+    std::stable_sort(found.begin(), found.end(), [&](const PostPtr& x, const PostPtr& y) {
+        return x->kind == y->kind && x->kind != ItemKind::Post ? score[x.get()] > score[y.get()] : static_cast<int>(x->kind) < static_cast<int>(y->kind);
+    });
     v->all.clear();
     std::map<int, int> count;
-    size_t exactCount = exact.size() - rest.size();
-    for (size_t i = 0; i < exact.size(); ++i) {
-        PostPtr p = exact[i];
+    for (size_t i = 0; i < found.size(); ++i) {
+        PostPtr p = found[i];
         if (p->kind != ItemKind::Post) {
             if (b.what == Find::Tags && p->kind == ItemKind::Tag && low(p->tagName) == want) continue; // its posts are below anyway
             // "Alles" is an overview: a few of each kind, the headings lead to all of them.
             if (b.what == Find::All && ++count[static_cast<int>(p->kind)] > 4) continue;
             // rebuildView sorts by time: keep this order.
-            p->sortTime = static_cast<std::time_t>(4102444800LL) - static_cast<std::time_t>(i) + (i < exactCount ? 1000000 : 0);
+            p->sortTime = static_cast<std::time_t>(4102444800LL) - static_cast<std::time_t>(i);
         }
         v->all.push_back(p);
     }
     const bool content = !v->all.empty();
+    v->rank.clear();
+    if (b.sortable() && b.order != 0) {
+        std::vector<PostPtr> posts;
+        for (const PostPtr& p : v->all)
+            if (p->kind == ItemKind::Post) posts.push_back(p);
+        rankPosts(posts, 0, static_cast<Order>(b.order));
+        for (size_t i = 0; i < posts.size(); ++i) v->rank[posts[i].get()] = static_cast<int>(i);
+    }
     if (b.what == Find::Tags)
         for (const PostPtr& h : tab.heads)
             if (b.where < 0 || static_cast<int>(h->platform) == b.where) v->all.push_back(h);
@@ -405,7 +563,8 @@ void App::rebuildSearch(ListView* v) {
         auto h = std::make_shared<Post>();
         h->kind = ItemKind::Header;
         h->id = "header:none";
-        h->title = failed > 0 ? "Beitr\xC3\xA4ge sind gerade nicht abrufbar" : b.what == Find::All ? "Sonst nichts gefunden" : "Noch keine Beitr\xC3\xA4ge mit #" + b.q;
+        h->title = failed > 0 ? "Beitr\xC3\xA4ge sind gerade nicht abrufbar" : b.what == Find::All ? "Sonst nichts gefunden" : b.ranged() && b.period != Period::All ? "Keine Beitr\xC3\xA4ge in diesem Zeitraum (" + std::string(periodName(b.period)) + ")"
+                                                                                      : "Noch keine Beitr\xC3\xA4ge mit #" + b.q;
         v->list.items.push_back(h);
         v->list.modes.push_back(CardMode::Feed);
     }
@@ -417,6 +576,7 @@ void App::rebuildSearch(ListView* v) {
 
 std::string App::nothingFound(const SearchBox& b) const {
     std::string s = "Nichts gefunden f\xC3\xBCr \xE2\x80\x9E" + b.q + "\xE2\x80\x9C.";
+    if (b.ranged() && b.period != Period::All) s += "\n\nGesucht wurde nur im gew\xC3\xA4hlten Zeitraum (" + std::string(periodName(b.period)) + "). Ein l\xC3\xA4ngerer findet vielleicht mehr.";
     if (b.where >= 0) s += "\n\nTippe oben auf \xE2\x80\x9E" "Alle\xE2\x80\x9C, um in allen Netzwerken zu suchen.";
     if ((b.what == Find::Posts || b.what == Find::All) && (b.where < 0 || b.where == static_cast<int>(Platform::Mastodon)))
         s += "\n\nViele Mastodon-Server durchsuchen Beitr\xC3\xA4ge gar nicht oder nur eigene. Hashtags findest du dort besser.";
@@ -463,6 +623,14 @@ void App::searchHome(ListView* v) {
         case Find::Accounts: text("Findet Personen \xC3\xBC" "ber Namen oder @handle."); break;
         case Find::Tags: text("Zeigt Beitr\xC3\xA4ge mit einem Hashtag, aus allen Netzwerken gemischt oder nur aus einem. Du kannst jedem Hashtag folgen, auch wenn er nirgends vorgeschlagen wird."); break;
         case Find::Communities: text("Communities sind bei Lemmy die Themengruppen, wie Subreddits bei Reddit."); break;
+        }
+        const bool coms = !diceSources(Dice::Communities, b.where).empty(), tags = !diceSources(Dice::Tags, b.where).empty();
+        auto dice = [&](const std::string& label, const std::string& sub, Dice d) { item(Icon::Star, label, sub, [this, d, where = b.where] { rollDice(d, where); }); };
+        if ((coms || tags) && (b.what == Find::All || (b.what == Find::Communities && coms) || (b.what == Find::Tags && tags))) {
+            head("ZUF\xC3\x84LLIG ENTDECKEN");
+            if (b.what == Find::All && coms && tags) dice("\xC3\x9C" "berrasch mich", "Irgendeine beliebte Community oder ein Hashtag", Dice::Any);
+            if (b.what != Find::Tags && coms) dice("Zuf\xC3\xA4llige Community", "Eine von 600 gro\xC3\x9F" "en bei Lemmy", Dice::Communities);
+            if (b.what != Find::Communities && tags) dice("Zuf\xC3\xA4lliger Hashtag", "Gerade beliebt", Dice::Tags);
         }
         if (b.what == Find::Communities || b.what == Find::All) {
             bool first = true;
@@ -581,6 +749,11 @@ void App::drawSearchTop(ListView& v) {
     std::string shown = b.q.empty() ? placeholder(b.what) : (b.what == Find::Tags ? "#" : b.what == Find::Communities ? "!" : "") + b.q;
     text_->drawClipped(shown, f.x + S(40), f.y + (fh - text_->lineHeight(ts)) / 2, f.w - S(84), ts, FontStyle::Regular, b.q.empty() ? kDim : kText);
     addHit(f, "searchfield", [this] { searchInput(); });
+    if (b.q.empty() && v.root) {
+        drawDice(f.x + f.w - S(34), f.y + (fh - S(20)) / 2, S(20), kAccent, {44, 44, 56, 255});
+        const Dice d = b.what == Find::Communities ? Dice::Communities : b.what == Find::Tags ? Dice::Tags : Dice::Any;
+        addHit({f.x + f.w - S(46), y, S(58), S(52)}, "roll", [this, d, where = b.where] { rollDice(d, where); });
+    }
     if (!b.q.empty() && v.root) {
         shapes_->icon(Icon::Close, f.x + f.w - S(32), f.y + (fh - is) / 2, is, kDim);
         addHit({f.x + f.w - S(46), y, S(58), S(52)}, "searchclear", [this, raw] { runSearch(raw, ""); });
@@ -602,7 +775,7 @@ void App::drawSearchTop(ListView& v) {
             auto mix = [&](Uint8 a, int base) { return static_cast<Uint8>(a * 45 / 100 + base * 55 / 100); };
             shapes_->roundRect(r, ch / 2, on(i) ? SDL_Color{mix(c.r, 20), mix(c.g, 20), mix(c.b, 26), 255} : SDL_Color{36, 36, 46, 255});
             text_->draw(label, cx + S(9), ry + (ch - text_->lineHeight(cs)) / 2, cs, FontStyle::Bold, on(i) ? kText : enabled(i) ? kDim : kFaint);
-            addHit({cx - S(3), ry - S(3), w + S(6), S(38)}, std::string(line == 0 ? "what|" : "where|") + label, [tap, i] { tap(i); });
+            addHit({cx - S(3), ry - S(3), w + S(6), S(38)}, std::string(line == 0 ? "what|" : line == 1 ? "where|" : "how|") + label, [tap, i] { tap(i); });
             if (on(i)) onLeft = cx - start, onRight = onLeft + w;
             cx += w + S(5);
         }
@@ -633,4 +806,20 @@ void App::drawSearchTop(ListView& v) {
         },
         [&](int i) { return b.where == i - 1; }, [&](int i) { return searchable(b.what, i - 1); },
         [](int i) { return i == 0 ? kAccent : platformColor(static_cast<Platform>(i - 1)); }, [this, raw](int i) { setWhere(raw, i - 1); });
+    if (!b.sortable()) return;
+    static const Order kHow[] = {Order::New, Order::Top, Order::Hot, Order::Talk};
+    row(2, "Wie", 4,
+        [&](int i) { return orderName(kHow[i]) + (b.ranged() && static_cast<int>(kHow[i]) == b.order ? std::string(" \xC2\xB7 ") + periodName(b.period) : ""); },
+        [&](int i) { return static_cast<int>(kHow[i]) == b.order; }, [](int) { return true; }, [](int) { return kAccent; },
+        [this, raw](int i) {
+            const Order o = kHow[i];
+            if (o != Order::Top && o != Order::Talk) {
+                setHow(raw, o, raw->box->period);
+                return;
+            }
+            uint64_t serial = raw->serial;
+            openPeriodMenu(o, static_cast<int>(o) == raw->box->order, raw->box->period, [this, raw, serial, o](Period p) {
+                if (viewAlive(raw, serial)) setHow(raw, o, p);
+            });
+        });
 }

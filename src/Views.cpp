@@ -64,6 +64,10 @@ void App::rebuildView(ListView* v) {
     std::vector<PostPtr> sorted = v->all;
     std::stable_sort(sorted.begin(), sorted.end(), [&](const PostPtr& a, const PostPtr& b) {
         if (v->grouped && groupRank(a->kind) != groupRank(b->kind)) return groupRank(a->kind) < groupRank(b->kind);
+        if (!v->rank.empty() && a->kind == ItemKind::Post && b->kind == ItemKind::Post) {
+            auto x = v->rank.find(a.get()), y = v->rank.find(b.get());
+            if (x != v->rank.end() && y != v->rank.end()) return x->second < y->second;
+        }
         return a->sortTime > b->sortTime;
     });
     v->list.items.clear();
@@ -105,7 +109,7 @@ void App::loadView(ListView* v, bool more) {
     }
     for (size_t i = 0; i < v->pagers.size(); ++i) {
         Pager& pg = v->pagers[i];
-        if (pg.loading || pg.end || !pg.error.empty()) continue;
+        if (pg.loading || pg.end || !pg.error.empty() || v->insidePaused) continue;
         if (more && pg.requested && nowMs_ - pg.lastMs < 3000) continue; // same throttle as the feed
         if (more && !pg.requested) continue;
         if (!more && pg.requested) continue;
@@ -141,7 +145,19 @@ void App::loadView(ListView* v, bool more) {
                     stamp(p, si);
                     if (have.insert(p->key()).second) v->all.push_back(p);
                 }
+                if (v->inside && !pg.end && pg.error.empty() && pg.cursor->scanned > 0) {
+                    // Reads on by itself until a screenful is found, at most
+                    // 1000 posts at a time.
+                    if (v->all.size() < 8 && ++v->insideSteps < 5) {
+                        rebuildView(v);
+                        pg.lastMs = nowMs_ - 4000;
+                        loadView(v, true);
+                        return;
+                    }
+                    v->insidePaused = true;
+                }
                 rebuildView(v);
+                insideFooter(v);
             });
         });
     }

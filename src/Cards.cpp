@@ -5,6 +5,7 @@
 
 #include "Http.h"
 #include "Platform.h"
+#include "RichTextParse.h"
 #include "UiConst.h"
 
 #include <algorithm>
@@ -47,9 +48,8 @@ void App::openHref(const Post& p, const LaidRun& run) {
     } else if (run.span & StyleTag) {
         std::string tag = text;
         // A tag broken over two lines: take the name from the link.
-        size_t t = run.href.rfind("/tags/");
-        if (t != std::string::npos) tag = run.href.substr(t + 6);
-        else if (!run.href.empty() && run.href.find('/') == std::string::npos) tag = run.href;
+        if (std::string t = hashtagOfUrl(run.href); !t.empty()) tag = t;
+        else if (!run.href.empty() && run.href.find("://") == std::string::npos) tag = run.href; // Bluesky: the name itself
         openTag(tag);
     } else if (run.href.compare(0, 4, "http") == 0) {
         platform::openUrl(run.href);

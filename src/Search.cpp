@@ -5,6 +5,7 @@
 
 #include "Http.h"
 #include "Platform.h"
+#include "RichTextParse.h"
 #include "UiConst.h"
 
 #include <algorithm>
@@ -25,8 +26,14 @@ std::string trimmed(std::string s) {
 // "Retro Gaming" / "#RetroGaming" -> "RetroGaming"
 std::string tagOf(const std::string& q) {
     std::string t;
-    for (char c : q)
-        if (!std::isspace(static_cast<unsigned char>(c)) && c != '#') t += c;
+    for (size_t i = 0; i < q.size();) {
+        if (const size_t n = hashSign(q, i) + wideSpace(q, i)) {
+            i += n;
+            continue;
+        }
+        if (!std::isspace(static_cast<unsigned char>(q[i]))) t += q[i];
+        ++i;
+    }
     return t;
 }
 } // namespace
@@ -150,6 +157,7 @@ void App::remember(const SearchBox& b) {
 
 void App::runSearch(ListView* v, std::string q) {
     SearchBox& b = *v->box;
+    q = trimmed(plainSigns(q));
     if (q.empty()) {
         b.q.clear();
         b.tabs.clear();

@@ -296,8 +296,12 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/v1/accounts/verify_credentials":
             return self.out(200, ME)
         if p.startswith("/api/v1/timelines/tag/"):
-            t = p.rsplit("/", 1)[1].lower()
+            t = urllib.parse.unquote(p.rsplit("/", 1)[1]).lower()
             S["searches"].append("mastodon tag %s" % t)
+            if t == "japan":  # hashtags as Mastodon, Misskey and Pixelfed write them
+                a = "https://mock.example/tags/" + urllib.parse.quote("猫のいる生活")
+                return self.out(200, [dict(next(iter(S["statuses"].values())), id="777000", content='<p>Schriftprobe <a href="%s" class="mention hashtag" rel="tag">#<span>猫のいる生活</span></a> und '
+                    '<a href="https://misskey.example/tags/%s" rel="nofollow noopener">#写真</a> und <a href="https://mock.example/tags/%s" class="mention hashtag">#<span>Köln</span></a></p>' % (a, urllib.parse.quote("写真"), urllib.parse.quote("Köln")))])
             if t == "sortier":
                 l = sorted_posts()
                 if "max_id" in self.q:

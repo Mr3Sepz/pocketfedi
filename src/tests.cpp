@@ -66,6 +66,11 @@ int runTests(const std::string& fixtures) {
                                 "<a href=\"t\" class=\"mention hashtag\">#<span>tag</span></a></p>");
         check(hasSpan(rt, "@ben", StyleMention), "html mention", rt.plain());
         check(hasSpan(rt, "#tag", StyleTag), "html hashtag", rt.plain());
+        rt = parseHtml("<p><a href=\"https://misskey.io/tags/%E7%8C%AB\" rel=\"nofollow\">#\xE7\x8C\xAB</a> <a href=\"https://x.org/tags/a\">Seite</a> <a href=\"https://x.org/a\">#1</a></p>");
+        check(hasSpan(rt, "#\xE7\x8C\xAB", StyleTag) && hasSpan(rt, "Seite", StyleLink) && hasSpan(rt, "#1", StyleLink), "html hashtag without class", rt.plain());
+        check(hashtagOfUrl("https://mastodon.social/tags/%E7%8C%AB") == "\xE7\x8C\xAB" && hashtagOfUrl("https://pixelfed.social/discover/tags/K%C3%B6ln?src=hash") == "K\xC3\xB6ln" && hashtagOfUrl("https://a.b/search?tag=x%") == "x%" &&
+                  hashtagOfUrl("https://a.b/c").empty() && hashtagOfUrl("").empty(), "hashtag in an address");
+        check(plainSigns("\xE3\x80\x80\xEF\xBC\x83\xE7\x8C\xAB") == " #\xE7\x8C\xAB" && plainSigns("a#b") == "a#b" && plainSigns("").empty() && hashSign("", 3) == 0, "wide signs");
     }
     {
         RichText rt = parseHtml("<ul><li>eins</li><li>zwei</li></ul><blockquote><p>zitat</p></blockquote>");

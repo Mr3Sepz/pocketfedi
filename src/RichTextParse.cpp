@@ -205,6 +205,44 @@ bool hasClass(const std::string& tag, const char* cls) {
 
 // ------------------------------------------------------------------- HTML
 
+size_t hashSign(const std::string& s, size_t pos) {
+    if (pos < s.size() && s[pos] == '#') return 1;
+    return s.compare(std::min(pos, s.size()), 3, "\xEF\xBC\x83") == 0 ? 3 : 0;
+}
+size_t wideSpace(const std::string& s, size_t pos) { return s.compare(std::min(pos, s.size()), 3, "\xE3\x80\x80") == 0 ? 3 : 0; }
+
+std::string plainSigns(std::string s) {
+    for (size_t p = s.find("\xE3\x80\x80"); p != std::string::npos; p = s.find("\xE3\x80\x80", p)) s.replace(p, 3, " ");
+    const size_t a = std::min(s.find_first_not_of(" \t\n\r"), s.size());
+    for (auto [wide, plain] : {std::pair<const char*, const char*>{"\xEF\xBC\x83", "#"}, {"\xEF\xBC\xA0", "@"}, {"\xEF\xBC\x81", "!"}})
+        if (s.compare(a, 3, wide) == 0) s.replace(a, 3, plain);
+    return s;
+}
+
+std::string hashtagOfUrl(const std::string& url) {
+    if (url.compare(0, 4, "http") != 0) return "";
+    size_t a = std::string::npos;
+    for (const char* key : {"/tags/", "/tag/", "/hashtag/", "?tag=", "&tag="}) {
+        const size_t p = url.find(key);
+        if (p == std::string::npos) continue;
+        a = p + std::string(key).size();
+        break;
+    }
+    if (a == std::string::npos) return "";
+    const std::string name = url.substr(a, url.find_first_of("/?#&", a) - a);
+    std::string out;
+    auto hex = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; };
+    for (size_t i = 0; i < name.size(); ++i) {
+        if (name[i] == '%' && i + 2 < name.size() && hex(name[i + 1]) >= 0 && hex(name[i + 2]) >= 0) {
+            out += static_cast<char>(hex(name[i + 1]) * 16 + hex(name[i + 2]));
+            i += 2;
+        } else {
+            out += name[i];
+        }
+    }
+    return out;
+}
+
 RichText parseHtml(const std::string& html, std::vector<std::string>* images) {
     Builder b;
     struct Open {
@@ -343,6 +381,19 @@ RichText parseHtml(const std::string& html, std::vector<std::string>* images) {
             else if (hasClass(tag, "mention") || hasClass(tag, "u-url")) o.style = StyleMention;
             else if (hasClass(tag, "hashtag")) o.style = StyleTag;
             else o.style = StyleLink;
+            // Misskey and others do not mark their hashtags: "#word" that
+            // leads to the page of a hashtag.
+            if (o.style == StyleLink && !hashtagOfUrl(o.href).empty()) {
+                std::string label;
+                bool in = false;
+                const size_t end = std::min(html.find("</a", i), html.size());
+                for (size_t k = i; k < end && label.size() < 3; ++k) {
+                    if (html[k] == '<') in = true;
+                    else if (html[k] == '>') in = false;
+                    else if (!in && !std::isspace(static_cast<unsigned char>(html[k]))) label += html[k];
+                }
+                if (hashSign(label, 0)) o.style = StyleTag;
+            }
         } else if (name == "strong" || name == "b") {
             o.style = StyleBold;
         } else if (name == "em" || name == "i") {

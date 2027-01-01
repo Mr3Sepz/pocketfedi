@@ -4,6 +4,7 @@
 
 #include "Http.h"
 #include "Platform.h"
+#include "RichTextParse.h"
 #include "UiConst.h"
 
 #include <algorithm>
@@ -189,7 +190,7 @@ void App::openProfile(int source, const std::string& ref, const std::string& tit
 
 void App::openTag(const std::string& tagIn) {
     std::string tag = tagIn;
-    while (!tag.empty() && tag[0] == '#') tag.erase(0, 1);
+    while (size_t n = hashSign(tag, 0)) tag.erase(0, n);
     if (tag.empty()) return;
     if (touch) {
         openTagSearch(tag);
@@ -238,7 +239,8 @@ void App::openCommunity(int source, const std::string& nameIn) {
     loadView(raw, false);
 }
 
-void App::openSearch(const std::string& q) {
+void App::openSearch(const std::string& typed) {
+    const std::string q = plainSigns(typed);
     if (q.empty()) return;
     lastQuery_ = q;
     // "#tag" is a hashtag timeline, "!name@host" a Lemmy community.
@@ -463,7 +465,7 @@ void App::openActions(const PostPtr& p) {
                             add("\xF0\x9F\x91\xA5 " + text, [this, text, si] { openCommunity(si, text); });
                         else {
                             std::string tag = text;
-                            while (!tag.empty() && tag[0] == '#') tag.erase(0, 1);
+                            while (size_t n = hashSign(tag, 0)) tag.erase(0, n);
                             if (tag.empty()) tag = sp.href;
                             if (!tag.empty()) add("# " + tag, [this, tag] { openTag(tag); });
                         }

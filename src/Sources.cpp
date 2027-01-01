@@ -1919,23 +1919,33 @@ private:
         };
         size_t i = 0;
         while (i < t.size()) {
-            bool start = i == 0 || isSpace(t[i - 1]) || t[i - 1] == '(';
+            bool start = i == 0 || isSpace(t[i - 1]) || t[i - 1] == '(' || (i >= 3 && wideSpace(t, i - 3));
             if (start && (t.compare(i, 8, "https://") == 0 || t.compare(i, 7, "http://") == 0)) {
                 size_t e = i;
-                while (e < t.size() && !isSpace(t[e])) ++e;
+                while (e < t.size() && !isSpace(t[e]) && !wideSpace(t, e)) ++e;
                 e = trimEnd(i, e);
                 facets.push_back({{"index", {{"byteStart", i}, {"byteEnd", e}}},
                                   {"features", {{{"$type", "app.bsky.richtext.facet#link"}, {"uri", t.substr(i, e - i)}}}}});
                 i = e;
                 continue;
             }
-            if (start && t[i] == '#' && i + 1 < t.size() && !isSpace(t[i + 1]) && t[i + 1] != '#') {
-                size_t e = i + 1;
-                while (e < t.size() && !isSpace(t[e])) ++e;
-                e = trimEnd(i, e);
-                if (e > i + 1)
+            // Also the wide # and the wide space of Japanese keyboards.
+            if (const size_t sign = start ? hashSign(t, i) : 0; sign && i + sign < t.size() && !isSpace(t[i + sign]) && !wideSpace(t, i + sign) && !hashSign(t, i + sign)) {
+                const size_t b = i + sign;
+                size_t e = b;
+                while (e < t.size() && !isSpace(t[e]) && !wideSpace(t, e)) ++e;
+                e = trimEnd(b, e);
+                for (bool cut = true; cut;) { // 。 、 ！ ？ ） 」
+                    cut = false;
+                    for (const char* mark : {"\xE3\x80\x82", "\xE3\x80\x81", "\xEF\xBC\x81", "\xEF\xBC\x9F", "\xEF\xBC\x89", "\xE3\x80\x8D"})
+                        if (e >= b + 3 && t.compare(e - 3, 3, mark) == 0) {
+                            e -= 3;
+                            cut = true;
+                        }
+                }
+                if (e > b)
                     facets.push_back({{"index", {{"byteStart", i}, {"byteEnd", e}}},
-                                      {"features", {{{"$type", "app.bsky.richtext.facet#tag"}, {"tag", t.substr(i + 1, e - i - 1)}}}}});
+                                      {"features", {{{"$type", "app.bsky.richtext.facet#tag"}, {"tag", t.substr(b, e - b)}}}}});
                 i = e;
                 continue;
             }

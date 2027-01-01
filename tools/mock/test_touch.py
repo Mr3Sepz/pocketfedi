@@ -110,10 +110,11 @@ try:
     run("lost answer, retry", "idle,tap:nav|write,tap:sheet|Mastodon,compose:text=Nur einmal bitte;visibility=public,idle,wait:60,expect:sheet|Entwurf,tap:sheet|Entwurf,compose:text=Nur einmal bitte;visibility=public,idle,wait:60,toast:Gesendet")
     check(sum("Nur einmal" in x["content"] for x in mock()["mine"]) == 1, "mastodon: no double post")
     mock(fail={"/xrpc/com.atproto.repo.createRecord": {"method": "POST", "times": 1, "after": True, "code": 0}})
-    run("bluesky lost answer", "idle,tap:nav|write,tap:sheet|Bluesky,compose:text=Hallo @tom.mock https://example.org/x #test;image=" + from_pic + ";alt=Bild,idle,wait:60,toast:Gesendet,shot:m13_bsky")
+    run("bluesky lost answer", "idle,tap:nav|write,tap:sheet|Bluesky,compose:text=Hallo @tom.mock https://example.org/x　＃猫です。;image=" + from_pic + ";alt=Bild,idle,wait:60,toast:Gesendet,shot:m13_bsky")
     b = mock()["bsky"]
     check(len(b) == 1, "bluesky: no double post", len(b))
     kinds = [f["features"][0]["$type"].split("#")[1] for f in b[0]["record"]["facets"]]
+    check(b[0]["record"]["facets"][2]["features"][0]["tag"] == "猫です", "bluesky: hashtag with wide signs", b[0]["record"]["facets"])
     check(kinds == ["mention", "link", "tag"] and b[0]["embed"]["images"][0]["alt"] == "Bild", "bluesky facets and picture", b[0])
     run("bluesky reply in thread", "idle,tap:chip|Bluesky,tap:post|Bluesky-Testbeitrag,idle,tap:reply|Bluesky-Test,compose:text=Antwort im Thread,idle,wait:60,toast:Gesendet,expect:post|Antwort im Thread,shot:m14_thread")
     check(mock()["bsky"][-1]["record"].get("reply", {}).get("root", {}).get("uri", "").endswith(tuple("0123456789")), "bluesky reply refs")
@@ -158,6 +159,13 @@ try:
     check(mock()["tags"] == [], "unfollowed on the Mastodon server", mock()["tags"])
     run("unfollowed stays unfollowed", "idle,wait:10,gone:post|Fremder Fund")
     run("hashtag nobody suggests, from the general search", OPEN + "tap:what|Alles,tap:searchfield,form:q=gibtesnichtzz,idle,wait:20,shot:m54_all,expect:tag|gibtesnichtzz,tap:tag|gibtesnichtzz,idle,wait:20,expect:tagfollow|Mastodon|gibtesnichtzz,shot:m55_rare")
+    searched("hashtags in Japanese: tapped", OPEN + "tap:what|Hashtags,tap:where|Alle,tap:searchfield,form:q=japan,idle,wait:20,shot:m56_japan,tap:link|猫,idle,wait:20,shot:m57_cat,expect:tagfollow|Mastodon|猫のいる生活,back,tap:link|写,idle,wait:20,expect:tagfollow|Bluesky|写真,back,"
+             "tap:link|#K,idle,wait:20,expect:tagfollow|Mastodon|Köln", "mastodon tag 猫のいる生活", "mastodon tag 写真", "mastodon tag köln", "bluesky posts #猫のいる生活", "bluesky posts #写真")
+    searched("hashtags in Japanese: typed with wide signs", OPEN + "tap:what|Alles,tap:where|Alle,tap:searchfield,form:q=　＃猫　のいる,idle,wait:20,expect:tagfollow|Mastodon|猫のいる,tap:tagfollow|Mastodon|猫のいる,idle,toast:Du folgst #猫のいる,tap:tagfollow|Bluesky|猫のいる,idle,wait:5",
+             "mastodon tag 猫のいる", "bluesky posts #猫のいる")
+    check(mock()["tags"] == ["猫のいる"], "Japanese hashtag followed on the server", mock()["tags"])
+    run("Japanese hashtags after a restart", "idle,wait:5,tap:nav|search,tap:what|Hashtags,tap:row|Meine Hashtags,idle,wait:5,shot:m58_mine,tap:tagfollow|Bluesky|猫のいる,idle,wait:5,toast:entfolgt,tap:tagfollow|Mastodon|猫のいる,idle,wait:5")
+    check(mock()["tags"] == [], "and unfollowed", mock()["tags"])
     searched("Lemmy has no hashtags", OPEN + "tap:what|Hashtags,tap:where|Lemmy,toast:Lemmy hat keine Hashtags,tap:what|Communities,tap:where|Mastodon,toast:nur bei Lemmy")
     searched("community by name", OPEN + "tap:searchfield,form:q=!testcom@example.org,idle,wait:20,expect:account|Test-Community,tap:account|Test-Community,idle,expect:post|Lemmy-Test,back,expect:searchfield",
              "lemmy resolve !testcom@example.org", "lemmy Communities testcom", never=("mastodon", "bluesky"))

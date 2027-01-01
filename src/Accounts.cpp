@@ -94,6 +94,7 @@ Row item(Icon icon, const std::string& label, const std::string& sub, std::funct
 
 void App::reloadSources() {
     ++epoch_;
+    mediaCards_.clear();
     std::string keep = filterName();
     sources_.clear();
     warnings_.clear();

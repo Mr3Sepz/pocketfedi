@@ -255,7 +255,7 @@ void App::loadSearch(ListView* v, bool more) {
     // One row per account on top: any hashtag can be followed, known or not.
     if (b.what == Find::Tags && tab.heads.empty())
         for (const auto& other : b.tabs) // known from another order
-            if (other.first / 10 == static_cast<int>(Find::Tags) && !other.second.heads.empty()) tab.heads = other.second.heads;
+            if (other.first % 10 == static_cast<int>(Find::Tags) && !other.second.heads.empty()) tab.heads = other.second.heads;
     if (b.what == Find::Tags && tab.heads.empty())
         for (size_t i = 0; i < sources_.size(); ++i) {
             auto src = sources_[i].src;
@@ -332,7 +332,7 @@ void App::searchStep(ListView* v, int key, size_t i) {
             SearchBox::Tab& tab = v->box->tabs[key];
             Pager& pg = tab.pagers[i];
             const bool ranked = src->ranksSearch();
-            const std::time_t start = popular && !best.hot ? best.since() : 0;
+            const std::time_t start = popular && !best.hot ? best.since() : 0, until = popular ? best.until() : 0;
             std::set<std::string> have;
             for (const PostPtr& p : tab.all) have.insert(p->url.empty() ? p->key() : p->url);
             bool old = true, fresh = false;
@@ -344,7 +344,10 @@ void App::searchStep(ListView* v, int key, size_t i) {
                     ++posts;
                     if (t >= start) old = false;
                     if (pg.oldest == 0 || t < pg.oldest) pg.oldest = t;
-                    if (t < start) continue;
+                    if (t < start || (until && t >= until)) {
+                        fresh = true; // not wanted, but the page was not a repeat
+                        continue;
+                    }
                 }
                 // The same person/community/post through two servers: once.
                 if (!have.insert(p->url.empty() ? p->key() : p->url).second) continue;
@@ -356,7 +359,7 @@ void App::searchStep(ListView* v, int key, size_t i) {
             pg.end = res->end;
             pg.error = res->error;
             if (popular) {
-                const int budget = ranked ? 2 : best.hot ? 3 : kSearchPages;
+                const int budget = ranked ? src->rankedPages(best.period) : best.hot ? 3 : kSearchPages;
                 const bool more = pg.error.empty() && !pg.end && posts > 0 && fresh && !(old && !ranked) && pg.pages < budget;
                 if (pg.pages > 1) pg.error.clear(); // only the rest is missing
                 if (!more && !ranked) {
@@ -420,35 +423,49 @@ double App::profileScore(const Post& p, const std::string& want) {
 
 // Search inside one account or community.
 void App::askInside(const PostPtr& who) {
-    auto done = [this, who](const std::string& text) {
-        if (std::string q = trimmed(text); !q.empty()) openInside(who, q);
-    };
     const std::string name = who->author.displayName;
     if (!platform::native()) {
         openKeyboard();
         keyboard_->title = "Suche bei " + name;
-        keyboard_->done = done;
+        keyboard_->done = [this, who](const std::string& text) {
+            if (std::string q = trimmed(text); !q.empty()) openInside(who, q, Period::All);
+        };
         return;
     }
     std::string note = who->platform == Platform::Mastodon || who->platform == Platform::Pixelfed
-                           ? "Findet Beitr\xC3\xA4ge, die alle W\xC3\xB6rter enthalten. Die App liest dazu das Profil St\xC3\xBC" "ck f\xC3\xBCr St\xC3\xBC" "ck zur\xC3\xBC" "ck."
-                           : "Durchsucht alle Beitr\xC3\xA4ge.";
-    form({{"title", "Suche bei " + name}, {"note", note}, {"button", "Suchen"}, {"fields", {{{"key", "q"}, {"label", "Stichwort, zum Beispiel Klima"}, {"type", "search"}, {"value", ""}}}}},
-         [done](const std::map<std::string, std::string>& values) { done(values.count("q") ? values.at("q") : ""); });
+                           ? "Findet Beitr\xC3\xA4ge, die alle W\xC3\xB6rter enthalten. Die App liest dazu das Profil St\xC3\xBC" "ck f\xC3\xBCr St\xC3\xBC" "ck zur\xC3\xBC" "ck. Mit einem Datum geht es schneller."
+                           : "Findet Beitr\xC3\xA4ge mit diesen W\xC3\xB6rtern. Datum und Stichwort d\xC3\xBCrfen auch leer bleiben.";
+    form({{"title", "Suche bei " + name},
+          {"note", note},
+          {"button", "Suchen"},
+          {"fields", {{{"key", "q"}, {"label", "Stichwort"}, {"hint", "zum Beispiel Klima"}, {"type", "search"}, {"value", ""}},
+                      {{"key", "from"}, {"label", "Von (freiwillig)"}, {"hint", "10.05.2012"}, {"type", "date"}, {"value", ""}},
+                      {{"key", "to"}, {"label", "Bis (freiwillig)"}, {"hint", "14.05.2012"}, {"type", "date"}, {"value", ""}}}}},
+         [this, who](const std::map<std::string, std::string>& v) {
+             auto get = [&](const char* k) { return v.count(k) ? trimmed(v.at(k)) : std::string(); };
+             Period when = Period::All;
+             const std::string q = get("q"), from = get("from"), to = get("to");
+             if ((!from.empty() || !to.empty()) && !parseRange(from, to, when)) {
+                 toast("Das Datum konnte ich nicht lesen. Bitte so: 10.05.2012", 4000);
+                 return;
+             }
+             if (!q.empty() || when.kind == Period::Custom) openInside(who, q, when);
+         });
 }
 
-void App::openInside(const PostPtr& who, const std::string& q) {
+void App::openInside(const PostPtr& who, const std::string& q, const Period& when) {
     const int si = sourceFor(*who);
     if (si < 0) return;
     auto v = std::make_unique<ListView>();
     v->kind = ViewKind::Tag;
-    v->title = "\xE2\x80\x9E" + q + "\xE2\x80\x9C bei " + who->author.displayName;
+    v->title = (q.empty() ? periodName(when) : "\xE2\x80\x9E" + q + "\xE2\x80\x9C") + " bei " + who->author.displayName;
+    v->insideWhen = when;
     v->inside = who;
     v->insideQuery = q;
     v->list.y = v->list.target = static_cast<float>(LIST_TOP);
     Pager pg;
     pg.source = si;
-    pg.fetch = [who, q](Source& s, PageCursor& c) { return s.searchIn(*who, q, c); };
+    pg.fetch = [who, q, when](Source& s, PageCursor& c) { return s.searchIn(*who, q, when, c); };
     v->pagers.push_back(pg);
     ListView* raw = pushView(std::move(v));
     loadView(raw, false);
@@ -462,7 +479,10 @@ void App::insideFooter(ListView* v) {
     if (c.scanned == 0 && (pg.end || v->all.empty())) return; // the server searched everything
     auto h = std::make_shared<Post>();
     h->kind = ItemKind::Header;
-    if (pg.end) {
+    if (pg.end && v->insideWhen.kind == Period::Custom) {
+        h->id = "header:end";
+        h->title = (v->all.empty() ? "Nichts gefunden: " : "Ende: ") + periodName(v->insideWhen);
+    } else if (pg.end) {
         h->id = "header:end";
         h->title = (v->all.empty() ? "Nichts gefunden in " : "Ende: ") + std::to_string(c.scanned) + " Beitr\xC3\xA4gen";
     } else {
@@ -643,6 +663,10 @@ void App::searchHome(ListView* v) {
                 item(Icon::Star, "Beliebte Communities", "Auf allen Lemmy-Servern", [this, s] { openCommunityList(s, "All"); }, c);
                 if (b.what == Find::Communities) item(Icon::Home, "Communities auf " + src.server(), "Nur dieser Server", [this, s] { openCommunityList(s, "Local"); }, c);
             }
+        }
+        if ((b.what == Find::Accounts || b.what == Find::All) && (b.where < 0 || b.where == static_cast<int>(Platform::Mastodon)) && mediaSource() >= 0) {
+            head("NACHRICHTEN");
+            item(Icon::Users, "Medien im Fediverse", "Offizielle Accounts von Zeitungen und Sendern", [this] { openMedia(); }, platformColor(Platform::Mastodon));
         }
         bool tagHead = false;
         if (b.what == Find::Tags || b.what == Find::All)

@@ -744,6 +744,16 @@ void App::drawFooter(const Post& p, int x, int y, int w, int size) {
     text_->draw(pn, x + w - pw, y, size, FontStyle::Bold, platformColor(p.platform));
 }
 
+namespace {
+std::string firstLetter(const std::string& s) {
+    size_t n = 1;
+    while (n < s.size() && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) ++n;
+    std::string c = s.substr(0, n);
+    if (c.size() == 1) c[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(c[0])));
+    return c;
+}
+} // namespace
+
 // ============================================================ list rows
 
 std::string App::platformLabel(const Post& p) const {
@@ -780,6 +790,11 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
                     v->pagers[0].lastMs = nowMs_ - 4000;
                     loadView(v, true);
                 });
+            }
+            if (auto [label, tap] = p.id.compare(0, 13, "header:media:") == 0 ? mediaHeadAction(p.id) : decltype(mediaHeadAction("")){}; tap) {
+                const float tw = text_->measure(label, fs_ - S(2), FontStyle::Bold);
+                text_->draw(label, x + w - tw - S(8), y + S(7), fs_ - S(2), FontStyle::Bold, kAccent);
+                addHit({x, y - S(4), w, h + S(8)}, "media|" + p.id.substr(13), tap);
             }
             if (sv && sv->box->what == Find::All) {
                 Find to = p.title == "Profile" ? Find::Accounts : p.title == "Hashtags" ? Find::Tags : p.title == "Communities" ? Find::Communities : Find::Posts;
@@ -887,8 +902,23 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
     int textTop = big && !p.bannerUrl.empty() ? cy + S(32) : cy;
     int nameSize = big ? fs_ + S(2) : fs_;
     if (draw) {
-        text_->drawClipped(p.author.displayName, nx, textTop, ix + iw - nx, nameSize, FontStyle::Bold, kText);
-        text_->drawClipped(p.author.handle, nx, textTop + text_->lineHeight(nameSize), ix + iw - nx, small,
+        int nw = ix + iw - nx;
+        if (touch && !big && !p.listed.empty()) { // media list: follow right here
+            const bool on = p.iFollow;
+            const std::string label = p.followRef == "requested" ? "Angefragt" : on ? "Entfolgen" : "Folgen";
+            const int ts = fs_ - S(2), bh = S(36), bw = S(104);
+            SDL_Rect r{ix + iw - bw, cy + (av - bh) / 2, bw, bh};
+            if (!on) shapes_->roundRect(r, bh / 2, kAccent);
+            else shapes_->roundOutline(r, bh / 2, {92, 92, 112, 255}, kCard);
+            text_->draw(label, r.x + (bw - text_->measure(label, ts, FontStyle::Bold)) / 2, r.y + (bh - text_->lineHeight(ts)) / 2, ts, FontStyle::Bold, on ? kText : kBg);
+            addHit({r.x - S(6), r.y - S(6), bw + S(12), bh + S(12)}, "listfollow|" + p.author.handle, [this, pp, on] { runFollow(pp, !on); });
+            nw -= bw + S(10);
+            // No picture without asking every server: the first letter instead.
+            const std::string first = firstLetter(p.author.displayName);
+            text_->draw(first, ix + (av - text_->measure(first, fs_ + S(4), FontStyle::Bold)) / 2, cy + (av - text_->lineHeight(fs_ + S(4))) / 2, fs_ + S(4), FontStyle::Bold, kDim);
+        }
+        text_->drawClipped(p.author.displayName, nx, textTop, nw, nameSize, FontStyle::Bold, kText);
+        text_->drawClipped(p.author.handle, nx, textTop + text_->lineHeight(nameSize), nw, small,
                            FontStyle::Regular, kDim);
     }
     cy = std::max(cy + av, textTop + text_->lineHeight(nameSize) + smallLh) + S(6);
@@ -946,6 +976,9 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
         std::string counts;
         if (p.kind == ItemKind::Community) {
             counts = fmtCount(p.followers) + " Abonnenten  \xC2\xB7  " + fmtCount(p.postsCount) + " Beitr\xC3\xA4ge";
+        } else if (!p.listed.empty()) {
+            if (p.followers > 0) counts = fmtCount(p.followers) + " Follower";
+            if (p.lastActive > 0) counts += std::string(counts.empty() ? "" : "  \xC2\xB7  ") + "zuletzt " + dateText(p.lastActive);
         } else if (p.platform == Platform::Lemmy) {
             counts = fmtCount(p.postsCount) + " Beitr\xC3\xA4ge  \xC2\xB7  " + fmtCount(p.following) + " Kommentare";
         } else if (p.postsCount + p.followers + p.following > 0 || !touch) {
@@ -953,7 +986,7 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
                      fmtCount(p.followers) + " Follower";
         }
         if (draw) {
-            std::string pn = platformLabel(p);
+            std::string pn = p.listed.empty() ? platformLabel(p) : p.listed;
             float pw = text_->measure(pn, small, FontStyle::Bold);
             text_->drawClipped(counts, ix, cy, std::min<float>(iw * 0.8f, iw - pw - S(8)), small, FontStyle::Regular, kDim);
             text_->draw(pn, ix + iw - pw, cy, small, FontStyle::Bold, platformColor(p.platform));

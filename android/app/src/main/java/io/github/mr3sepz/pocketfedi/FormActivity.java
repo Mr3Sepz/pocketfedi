@@ -80,9 +80,10 @@ public class FormActivity extends Activity {
             e.setSingleLine(true);
             e.setContentDescription(f.optString("label"));
             boolean last = i == fs.length() - 1;
-            e.setImeOptions(search ? EditorInfo.IME_ACTION_SEARCH : last ? EditorInfo.IME_ACTION_GO : EditorInfo.IME_ACTION_NEXT);
+            boolean sends = last || type.equals("search");
+            e.setImeOptions(type.equals("search") ? EditorInfo.IME_ACTION_SEARCH : last ? EditorInfo.IME_ACTION_GO : EditorInfo.IME_ACTION_NEXT);
             e.setOnEditorActionListener((v, action, ev) -> {
-                if (!last) return false;
+                if (!sends) return false;
                 submit();
                 return true;
             });
@@ -101,6 +102,13 @@ public class FormActivity extends Activity {
                 row.addView(eye);
             } else if (type.equals("url")) {
                 e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            } else if (type.equals("date")) {
+                // Typed or chosen from the calendar
+                e.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789.-"));
+                TextView cal = Ui.text(this, "Kalender", 14, Ui.ACCENT);
+                cal.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), 0, Ui.dp(this, 12));
+                cal.setOnClickListener(v -> pickDate(e));
+                row.addView(cal);
             } else if (type.equals("number")) {
                 e.setInputType(InputType.TYPE_CLASS_NUMBER);
             } else {
@@ -136,6 +144,16 @@ public class FormActivity extends Activity {
         Ui.content(this, sv);
         if (first == null) first = fields.values().iterator().next();
         first.requestFocus();
+    }
+
+    private void pickDate(EditText e) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2})\\D(\\d{1,2})\\D(\\d{4})").matcher(e.getText().toString());
+        if (m.find()) c.set(Integer.parseInt(m.group(3)), Integer.parseInt(m.group(2)) - 1, Integer.parseInt(m.group(1)));
+        android.app.DatePickerDialog d = new android.app.DatePickerDialog(this, android.R.style.Theme_DeviceDefault_Dialog_Alert,
+                (view, year, month, day) -> e.setText(String.format(java.util.Locale.ROOT, "%02d.%02d.%04d", day, month + 1, year)),
+                c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH));
+        d.show();
     }
 
     private void submit() {

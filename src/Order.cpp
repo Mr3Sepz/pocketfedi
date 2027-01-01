@@ -9,6 +9,7 @@
 #include "App.h"
 
 #include "Http.h"
+#include "Platform.h"
 #include "UiConst.h"
 
 #include <algorithm>
@@ -29,16 +30,118 @@ double engagement(const Post& p, bool talk) {
 std::time_t written(const Post& p) { return p.createdAt ? p.createdAt : p.sortTime; }
 } // namespace
 
-const char* App::periodName(Period p) {
-    switch (p) {
+int periodKey(const Period& p) {
+    if (p.kind != Period::Custom) return p.kind;
+    static std::vector<Period> known;
+    size_t i = 0;
+    while (i < known.size() && known[i] != p) ++i;
+    if (i == known.size()) known.push_back(p);
+    return 100 + static_cast<int>(i);
+}
+
+std::string App::periodName(const Period& p) {
+    switch (p.kind) {
     case Period::Hours6: return "6 Std.";
     case Period::Day: return "24 Std.";
     case Period::Week: return "7 Tage";
     case Period::Month: return "30 Tage";
     case Period::Year: return "1 Jahr";
     case Period::All: return "Insgesamt";
+    case Period::Custom: break;
     }
-    return "";
+    auto day = [](std::time_t t, const char* f) {
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        char buf[32];
+        std::strftime(buf, sizeof buf, f, &tm);
+        return std::string(buf);
+    };
+    const std::time_t last = p.to ? p.to - 1 : 0;
+    if (!p.to) return "ab " + day(p.from, "%d.%m.%y");
+    if (!p.from) return "bis " + day(last, "%d.%m.%y");
+    if (day(p.from, "%d.%m.%y") == day(last, "%d.%m.%y")) return day(last, "%d.%m.%y");
+    return day(p.from, day(p.from, "%y") == day(last, "%y") ? "%d.%m." : "%d.%m.%y") + "\xE2\x80\x93" + day(last, "%d.%m.%y");
+}
+
+std::string App::dateText(std::time_t t) {
+    std::tm tm{};
+    localtime_r(&t, &tm);
+    char buf[32];
+    std::strftime(buf, sizeof buf, "%d.%m.%Y", &tm);
+    return buf;
+}
+
+// "10.05.2012", "10.5.12", "10052012" or "2012-05-10"; empty = open. The last
+// day counts completely.
+bool App::parseRange(const std::string& from, const std::string& to, Period& out) {
+    auto parse = [](const std::string& s, int addDays, std::time_t& t) {
+        std::vector<int> n;
+        std::vector<size_t> len;
+        for (size_t i = 0; i < s.size();) {
+            if (!std::isdigit(static_cast<unsigned char>(s[i]))) {
+                ++i;
+                continue;
+            }
+            size_t e = i;
+            while (e < s.size() && std::isdigit(static_cast<unsigned char>(s[e]))) ++e;
+            if (e - i > 8) return false;
+            n.push_back(std::atoi(s.substr(i, e - i).c_str()));
+            len.push_back(e - i);
+            i = e;
+        }
+        t = 0;
+        if (n.empty()) return s.find_first_not_of(" ") == std::string::npos;
+        int d, m, y;
+        if (n.size() == 1 && len[0] == 8) d = n[0] / 1000000, m = n[0] / 10000 % 100, y = n[0] % 10000;
+        else if (n.size() == 1 && len[0] == 6) d = n[0] / 10000, m = n[0] / 100 % 100, y = n[0] % 100;
+        else if (n.size() == 3 && len[0] == 4) y = n[0], m = n[1], d = n[2];
+        else if (n.size() == 3) d = n[0], m = n[1], y = n[2];
+        else return false;
+        if (y < 100) y += 2000;
+        std::tm tm{};
+        tm.tm_year = y - 1900;
+        tm.tm_mon = m - 1;
+        tm.tm_mday = d;
+        tm.tm_isdst = -1;
+        std::tm check = tm;
+        if (m < 1 || m > 12 || y < 1971 || y > 2100 || std::mktime(&check) < 0 || check.tm_mday != d || check.tm_mon != m - 1) return false;
+        tm.tm_mday += addDays;
+        t = std::mktime(&tm);
+        return true;
+    };
+    std::time_t a = 0, b = 0;
+    if (!parse(from, 0, a) || !parse(to, 1, b) || (!a && !b)) return false;
+    if (a && b && a >= b) { // the wrong way round
+        if (!parse(to, 0, a) || !parse(from, 1, b)) return false;
+    }
+    out = Period::between(a, b);
+    return true;
+}
+
+void App::askRange(const Period& current, std::function<void(Period)> done) {
+    const bool has = current.kind == Period::Custom;
+    const std::string a = has && current.from ? dateText(current.from) : "", b = has && current.to ? dateText(current.to - 1) : "";
+    auto take = [this, done](const std::string& from, const std::string& to) {
+        Period p;
+        if (parseRange(from, to, p)) done(p);
+        else toast("Das Datum konnte ich nicht lesen. Bitte so: 10.05.2012", 4000);
+    };
+    if (!platform::native()) { // one line: "10.05.2012-14.05.2012"
+        openKeyboard();
+        keyboard_->title = "Von-bis, z. B. 10.05.2012-14.05.2012";
+        keyboard_->text = has ? a + "-" + b : "";
+        keyboard_->done = [take](const std::string& s) {
+            size_t m = s.find('-');
+            take(s.substr(0, m), m == std::string::npos ? s : s.substr(m + 1));
+        };
+        return;
+    }
+    form({{"title", "Zeitraum"},
+          {"note", "Beide Tage z\xC3\xA4hlen mit. Ein leeres Feld hei\xC3\x9Ft: ohne Grenze."},
+          {"button", "Anzeigen"},
+          {"fields", {{{"key", "from"}, {"label", "Von"}, {"hint", "10.05.2012"}, {"type", "date"}, {"value", a}},
+                      {{"key", "to"}, {"label", "Bis"}, {"hint", "14.05.2012"}, {"type", "date"}, {"value", b}}}}},
+         [take](const std::map<std::string, std::string>& v) { take(v.count("from") ? v.at("from") : "", v.count("to") ? v.at("to") : ""); });
 }
 
 std::string App::shortDate(std::time_t t) {
@@ -66,8 +169,7 @@ std::string App::orderName(Order o) const {
 std::string App::orderLabel() const { return orderName(order_) + (ranged() ? std::string(" \xC2\xB7 ") + periodName(period_) : ""); }
 
 std::time_t App::periodStart() const {
-    long s = periodSeconds(period_);
-    return s ? std::time(nullptr) + http::clockOffset() - s : 0;
+    return period_.since(std::time(nullptr) + http::clockOffset());
 }
 
 void App::switchPool(int from) {
@@ -162,11 +264,11 @@ void App::deepStep(size_t i) {
                 fresh = true;
                 ++d.seen;
                 if (!ranked && (d.oldest == 0 || p->sortTime < d.oldest)) d.oldest = p->sortTime;
-                if (written(*p) >= start) d.found.push_back(p);
+                if (written(*p) >= start && (!period_.until() || written(*p) < period_.until())) d.found.push_back(p);
             }
             ++d.pages;
             const bool failed = !res->error.empty();
-            const bool finish = failed || res->end || !fresh || (ranked ? d.pages >= 2 : old || d.pages >= src->bestPages());
+            const bool finish = failed || res->end || !fresh || (ranked ? d.pages >= src->rankedPages(period_) : old || d.pages >= src->bestPages());
             d.covered = ranked || old;
             if (finish) {
                 st.loading = false;
@@ -190,7 +292,7 @@ void App::deepStep(size_t i) {
             }
             if (finish) {
                 d.found.clear();
-                loadLocalTags(i, start, 0);
+                loadLocalTags(i, start, period_.until());
             } else {
                 deepStep(i);
             }
@@ -353,7 +455,7 @@ void App::openPeriodMenu(Order o) {
 void App::openPeriodMenu(Order o, bool active, Period current, std::function<void(Period)> choose) {
     auto m = std::make_unique<ActionMenu>();
     m->title = orderName(o) + ": aus welchem Zeitraum?";
-    const std::pair<Period, const char*> all[] = {{Period::Hours6, "Letzte 6 Stunden"}, {Period::Day, "Letzte 24 Stunden"}, {Period::Week, "Letzte 7 Tage"},
+    const std::pair<Period::Kind, const char*> all[] = {{Period::Hours6, "Letzte 6 Stunden"}, {Period::Day, "Letzte 24 Stunden"}, {Period::Week, "Letzte 7 Tage"},
                                                   {Period::Month, "Letzte 30 Tage"},    {Period::Year, "Letztes Jahr"},     {Period::All, "Insgesamt"}};
     for (const auto& a : all) {
         Period p = a.first;
@@ -364,5 +466,11 @@ void App::openPeriodMenu(Order o, bool active, Period current, std::function<voi
         if (p == current) m->sel = static_cast<int>(m->items.size());
         m->items.push_back(std::move(it));
     }
+    ActionItem it;
+    const bool on = current.kind == Period::Custom;
+    it.label = (on && active ? "\xE2\x9C\x93 " : "") + std::string("Von \xE2\x80\x93 bis") + (on ? ": " + periodName(current) : " \xE2\x80\xA6");
+    it.run = [this, current, choose] { askRange(current, choose); };
+    if (on) m->sel = static_cast<int>(m->items.size());
+    m->items.push_back(std::move(it));
     actions_ = std::move(m);
 }

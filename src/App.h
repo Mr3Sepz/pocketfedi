@@ -4,6 +4,7 @@
 #include "Icons.h"
 #include "Images.h"
 #include "Jobs.h"
+#include "MediaList.h"
 #include "Model.h"
 #include "Sources.h"
 #include "Text.h"
@@ -112,6 +113,8 @@ struct Page {
     int height = 0;
 };
 
+int periodKey(const Period& p); // a number for each period, also for every pair of dates
+
 // The phone's search: query, WHAT and WHERE, results per WHAT.
 struct SearchBox {
     std::string q;
@@ -130,7 +133,7 @@ struct SearchBox {
     };
     std::map<int, Tab> tabs; // by key()
     // Every WHAT and every kind of ranking has its own results.
-    int key() const { return static_cast<int>(what) * 10 + (!sortable() || order == 0 ? 0 : ranged() ? 2 + static_cast<int>(period) : 1); }
+    int key() const { return static_cast<int>(what) + 10 * (!sortable() || order == 0 ? 0 : ranged() ? 2 + periodKey(period) : 1); }
     float scroll[3] = {0, 0, 0}; // the rows of choices
     int width[3] = {0, 0, 0};
     int shownChoice[3] = {-1, -1, -1};
@@ -143,11 +146,18 @@ struct Recent {
 };
 
 // A pushed screen above the feed.
+// The list of media accounts: what is shown of it.
+struct MediaBox {
+    std::string language = "*"; // as shown ("Deutsch"), "*" = all
+    std::string q;
+};
+
 struct ListView {
     ViewKind kind = ViewKind::Thread;
     uint64_t serial = 0;   // tells views apart that reuse the same memory
     std::unique_ptr<Page> page;
     std::unique_ptr<SearchBox> box; // phone search
+    std::unique_ptr<MediaBox> media; // list of media accounts
     bool root = false;     // main page of the bottom bar (no back arrow)
     std::string title;
     CardList list;
@@ -160,6 +170,7 @@ struct ListView {
     int diceWhere = -1;       // network asked for, -1 = any
     PostPtr inside;           // search within this account or community
     std::string insideQuery;
+    Period insideWhen = Period::All;
     int insideSteps = 0;
     bool insidePaused = false; // enough found: goes on when asked to
     int dice = 0;             // opened at random: Dice + 1, offers "another one"
@@ -409,11 +420,29 @@ private:
     void openCommunityList(int source, const std::string& listing);
     void openTrends(int source);
     void askInside(const PostPtr& who);
-    void openInside(const PostPtr& who, const std::string& q);
+    void openInside(const PostPtr& who, const std::string& q, const Period& when);
     void insideFooter(ListView* v);
     static double profileScore(const Post& p, const std::string& want);
     // --- random community or hashtag (Random.cpp)
     enum class Dice { Any, Communities, Tags };
+    // Media.cpp: list of media accounts
+    int mediaSource() const;
+    void openMedia();
+    void readMedia();
+    void setMedia(std::vector<MediaEntry> list);
+    void loadMedia();
+    void pasteMedia();
+    void showMedia();
+    void searchMedia(ListView* v);
+    void chooseMediaLanguage(ListView* v);
+    void rebuildMedia(ListView* v);
+    std::pair<std::string, std::function<void()>> mediaHeadAction(const std::string& id);
+    std::vector<MediaEntry> media_;
+    std::map<std::string, PostPtr> mediaCards_; // by handle
+    std::time_t mediaLoaded_ = 0;
+    uint32_t mediaTried_ = 0;
+    bool mediaRead_ = false, mediaLoading_ = false;
+
     struct DicePool { // what one account offers
         std::vector<PostPtr> items;
         uint32_t loadedMs = 0;
@@ -486,7 +515,7 @@ private:
     // Top and Talk look at a period and have a pool of posts per period.
     Period period_ = Period::Day;
     bool ranged() const { return order_ == Order::Top || order_ == Order::Talk; }
-    int poolKey() const { return ranged() ? 1 + static_cast<int>(period_) : 0; }
+    int poolKey() const { return ranged() ? 1 + periodKey(period_) : 0; }
     struct Deep { // search for the best posts of one account
         PageCursor cursor;
         int pages = 0, seen = 0;
@@ -521,7 +550,10 @@ private:
     void rankPosts(std::vector<PostPtr>& items, size_t frozen, Order order) const;
     std::string orderName(Order o) const;
     std::string orderLabel() const;
-    static const char* periodName(Period p);
+    static std::string periodName(const Period& p);
+    static bool parseRange(const std::string& from, const std::string& to, Period& out);
+    static std::string dateText(std::time_t t); // "14.05.2012"
+    void askRange(const Period& current, std::function<void(Period)> done);
     static std::string shortDate(std::time_t t); // "14:05 Uhr", "28.12.", "28.12.25"
     // --- loading screens (Loading.cpp)
     bool feedLoading() const;

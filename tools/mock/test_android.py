@@ -186,6 +186,15 @@ def typ(s):
     time.sleep(0.4)
 
 
+def enter():
+    """Sends the form. On a slow emulator the first key can get lost."""
+    for _ in range(3):
+        sh("input keyevent 66")
+        time.sleep(1.5)
+        if not node("", 0, "EditText"):
+            return
+
+
 def fill(label, value):
     if tapui(label, cls="EditText"):
         sh("input keyevent KEYCODE_MOVE_END")
@@ -532,13 +541,50 @@ tap("account|tagesschau")
 idle()
 tap("inside")
 time.sleep(1.5)
-if node("Stichwort, zum Beispiel Klima"):
+if node("Stichwort"):
     typ("klima")
-    sh("input keyevent 66")
+    enter()
 idle(60)
 check(find("post|Meldung 10 ", 5) and find("searchon", 2), "Suche im Profil", [h[4] for h in hits()[2]][:8])
 shot("suche_im_profil")
 back()
+# between two dates, one typed, one from the calendar
+tap("inside")
+time.sleep(1.5)
+day = time.strftime("%d.%m.%Y", time.localtime(time.time() - 100 * 86400))
+fill("Von (freiwillig)", day)
+fill("Bis (freiwillig)", day)
+shot("datum_formular")
+if tapui("Kalender"):
+    time.sleep(1.5)
+    shot("datum_kalender")
+    if not tapui("OK"):
+        back()
+    time.sleep(1)
+enter()
+idle(60)
+check(find("post|Meldung 1", 5) and not find("post|Meldung 10 ", 0), "Suche im Profil nach Datum", [h[4] for h in hits()[2]][:8])
+shot("suche_nach_datum")
+back()
+back()
+# the list of media accounts, pasted (the web page is left alone here)
+if find("searchclear", 1):
+    tap("searchclear")
+tap("row|Medien im")
+time.sleep(1)
+shot("medien_start")
+tap("row|Accounts einf")
+time.sleep(1.5)
+typ("@ben@anderswo.example @zwei@blatt.example")
+enter()
+idle()
+check(find("listfollow|@ben@anderswo.example", 5) and find("media|language", 1), "Medienliste", [h[4] for h in hits()[2]][:8])
+tap("listfollow|@zwei")
+idle()
+tap("listfollow|@ben")
+idle()
+time.sleep(1)
+shot("medien_liste")
 back()
 tap("where|Alle")
 tap("what|Communities")
@@ -553,7 +599,7 @@ idle()
 check(find("dice", 5), "Zufall: noch einmal")
 back()
 # scrolls by itself and keeps the screen on only then
-KEEP = "dumpsys window windows | grep -c KEEP_SCREEN_ON"
+KEEP = "(dumpsys window windows; dumpsys power) | grep -c -e KEEP_SCREEN_ON -e \"SCREEN_BRIGHT_WAKE_LOCK.*WindowManager\""
 tap("nav|feed")
 tap("chip|Alle")
 time.sleep(1)

@@ -151,6 +151,7 @@ struct Post : std::enable_shared_from_this<Post> {
     int followers = 0, following = 0, postsCount = 0;
     std::string verified;       // confirmed web sites ("tagesschau.de"), Bluesky: "Bluesky"
     std::time_t lastActive = 0; // newest post, 0 = unknown
+    std::string listed;         // from the media list: software of its server; the id is still the handle
     std::string tagName;         // Tag: without '#'; Community: name@host
 
     std::string parentId;        // reply parent (thread building)

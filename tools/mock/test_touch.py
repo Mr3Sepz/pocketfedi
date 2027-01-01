@@ -185,16 +185,39 @@ try:
     pages = mock()["searches"].count("mastodon tag sortier")
     check(pages <= 1 + 6 + 10, "not more than 10 pages per search", pages)
     run("order of the search survives a restart", OPEN + "tap:what|Hashtags,expect:how|Top,shot:m65_kept,tap:how|Neueste,tap:what|Alles,gone:how|Top,tap:where|Alle")
+    # ---- between two dates
+    day = lambda n, f="%d.%m.%Y": time.strftime(f, time.localtime(time.time() - n * 86400))
+    searched("hashtag between two dates", OPEN + "tap:what|Hashtags,tap:where|Alle,tap:searchfield,form:q=sortier,idle,wait:20,tap:how|Top,tap:sheet|Von,form:from=" + day(12) + ";to=" + day(10) +
+             ",idle,wait:40,idle,found:Sortier-Monatshit,gone:post|Sortier-Wochenhit,shot:m83_tag,tap:how|Neueste", "jump to a date", "bluesky sort top since")
+    searched("profile between two dates, with and without a word", OPEN + "tap:what|Profile,tap:where|Mastodon,tap:searchfield,form:q=tagesschau,idle,wait:20,tap:account|tagesschau,idle,wait:20,tap:inside,"
+             "form:q=;from=" + day(101) + ";to=" + day(99) + ",idle,wait:30,idle,expect:post|Meldung 1,gone:post|Meldung 10 ,shot:m84_inside,back,tap:inside,form:q=klima;from=" + day(101) + ";to=" + day(99) +
+             ",idle,wait:30,idle,found:Meldung 1200,back,tap:inside,form:q=klima;from=" + day(60) + ";to=" + day(50) + ",idle,wait:30,idle,gone:post|", "jump to a date")
     # ---- the real account first
     run("profiles: the real one first, empty ones last", OPEN + "tap:what|Profile,tap:searchfield,form:q=tagesschau,idle,wait:20,shot:m71_people,top:tagesschau@ard.example|Tagesschau Bot|||,"
         "tap:what|Alles,idle,wait:20,top:tagesschau@ard.example|Tagesschau Bot||,shot:m72_people_all")
     # ---- search inside an account
+    was = mock()["searches"].count("mastodon posts of tagesschau")
     searched("search inside a Mastodon account", OPEN + "tap:what|Profile,tap:where|Mastodon,tap:searchfield,form:q=tagesschau,idle,wait:20,tap:account|tagesschau,idle,wait:20,shot:m73_profile,tap:inside,called:\"search\","
              "form:q=klima öster,idle,wait:60,idle,expect:post|Meldung 10 ,gone:post|Meldung 1200,expect:searchon,shot:m74_inside,tap:searchon,idle,wait:60,idle,expect:post|Meldung 1200,gone:searchon,back,expect:inside")
-    n = mock()["searches"].count("mastodon posts of tagesschau")
+    n = mock()["searches"].count("mastodon posts of tagesschau") - was
     check(n <= 1 + 25 + 15 + 2, "pages read", n)
     searched("search inside Bluesky and Lemmy", OPEN + "tap:what|Profile,tap:where|Bluesky,tap:searchfield,form:q=@tom,idle,wait:20,tap:account|Tom,idle,tap:inside,form:q=test,idle,wait:20,expect:post|Bluesky-Test,back,back,"
              "tap:where|Alle,tap:what|Communities,tap:searchfield,form:q=testcom,idle,wait:20,tap:account|Test-Com,idle,tap:inside,form:q=lemmy,idle,wait:20", "bluesky inside did:plc:tom test", "lemmy inside community_id lemmy")
+    # ---- the list of media accounts: loaded by hand, once, kept
+    with open(os.path.join(work, "config.ini"), "a") as f:
+        f.write("\n[media]\nlist_url = %s/fediverse/overview.html\n" % HOST)
+    mock(medialist="broken")
+    searched("media list: page not readable, then pasted", OPEN + "tap:what|Profile,shot:m85_home,tap:row|Medien im,shot:m86_empty,tap:row|Liste laden,idle,wait:10,toast:anders aufgebaut,tap:row|Liste laden,toast:warte eine Minute,"
+             "tap:row|Accounts einf,form:list=nichts,toast:keinen Account,tap:row|Accounts einf,form:list=Handle \"@ben@anderswo.example\" \"@zwei@blatt.example\",idle,toast:2 Accounts,expect:account|ben,expect:account|zwei,expect:media|language",
+             "media page", never=("media data",))
+    os.remove(os.path.join(work, "media_list.json"))
+    mock(medialist="ok")
+    searched("media list: load, language, search, follow, profile", OPEN + "tap:what|Alles,tap:row|Medien im,tap:row|Liste laden,idle,wait:10,idle,toast:1303 Medien,top:Ben Zeitung|Tagblatt 1||,gone:account|The Mock,shot:m87_list,"
+             "tap:media|language,shot:m88_lang,tap:sheet|Alle,top:The Mock Times|Ben Zeitung|,tap:media|language,tap:sheet|Deutsch,tap:media|search,form:q=eingeschl,idle,expect:account|Eingeschlafenes,gone:account|Ben,shot:m89_search,"
+             "tap:media|search,form:q=,idle,tap:listfollow|@ben@,idle,toast:Du folgst,expect:listfollow|@ben@,tap:account|Ben Zeitung,idle,wait:10,expect:button|Entfolgen,back,tap:listfollow|@ben@,idle,toast:Entfolgt,scroll:30000,wait:5,shot:m90_far",
+             "media page", "media data", "mastodon accounts ben@anderswo.example")
+    mock(clear_log=True)
+    searched("media list: kept after a restart, once a day", OPEN + "tap:what|Alles,tap:row|Medien im,idle,top:Ben Zeitung|,tap:media|list,shot:m91_menu,tap:sheet|Neu von,toast:erst von heute", never=("media",))
     # ---- random
     searched("random community, again, back", OPEN + "tap:what|Communities,shot:m66_home,tap:row|Zufällige,idle,wait:20,expect:dice,shot:m67_random,tap:dice,idle,wait:20,expect:dice,back,expect:searchfield,tap:roll,idle,wait:20,expect:dice",
              "lemmy random", never=("mastodon", "bluesky"))
@@ -223,6 +246,10 @@ try:
         "expect:post|Wochen-Hit,gone:post|Monats-Hit,tap:order,tap:sheet|Neueste,idle,wait:5,gone:period,gone:post|Wochen-Hit,tap:period?" .replace(",tap:period?", ""))
     log = [x for x in mock()["log"] if "timelines/home" in x]
     check(len(log) <= 12 + 20 + 1, "never more than 20 pages per account", len(log))
+    searched("feed: top between two dates", "idle," + TOP + "shot:m80_menu,tap:sheet|Von,called:\"from\",form:from=" + day(13) + ";to=" + day(11) + ",idle,wait:20,idle,expect:post|Monats-Hit,gone:post|Wochen-Hit,shot:m81_range,"
+             "tap:period,tap:sheet|✓ Von,form:from=" + day(3, "%d%m%Y") + ";to=" + day(5, "%Y-%m-%d") + ",idle,wait:20,idle,expect:post|Wochen-Hit,gone:post|Monats-Hit", "jump to a date")
+    run("dates survive a restart, unreadable and empty ones", "idle,wait:10,idle,expect:post|Wochen-Hit,gone:post|Monats-Hit,tap:period,tap:sheet|✓ Von,form:from=31.02.2026;to=,toast:nicht lesen,tap:period,tap:sheet|✓ Von,form:from=;to=,toast:nicht lesen,"
+        "tap:period,tap:sheet|✓ Von,form:from=10.05.2012;to=14.05.2012,idle,wait:10,idle,shot:m82_2012,gone:post|,tap:order,tap:sheet|Neueste,idle,expect:post|")
     run("likes follow into the other order", "idle,tap:chip|Lemmy," + TOP + "tap:sheet|Letzte 24,idle,wait:5,tap:up|Lemmy-Hit von heute,idle,tap:order,tap:sheet|Neueste,idle,wait:5,shot:m43_liked,tap:chip|Alle")
     run("empty period", "idle,tap:chip|Lemmy," + TOP + "tap:sheet|Letzte 6 ,idle,wait:5,shot:m44_six,tap:order,tap:sheet|Neueste,idle")
     run("change while loading", "wait:2," + TOP + "tap:sheet|Letzte 30,wait:6,tap:period,tap:sheet|Letzte 24,wait:4,tap:order,tap:sheet|Neueste,idle,wait:5,expect:post|,tap:order,tap:sheet|Top,tap:sheet|Letzte 30,idle,wait:5,idle,expect:post|Monats-Hit,tap:chip|Mastodon,idle,scroll:200000,wait:3,scroll:200000,wait:3,scroll:200000,wait:3,shot:m45_end,tap:order,tap:sheet|Neueste,idle")

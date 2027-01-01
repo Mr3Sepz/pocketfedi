@@ -36,28 +36,42 @@ struct PageCursor {
 // What a search looks for.
 enum class Find { All, Posts, Accounts, Tags, Communities };
 
-// Period of the "best of" lists.
-enum class Period { Hours6, Day, Week, Month, Year, All };
-constexpr long periodSeconds(Period p) { // 0 = no limit
-    switch (p) {
-    case Period::Hours6: return 6 * 3600L;
-    case Period::Day: return 24 * 3600L;
-    case Period::Week: return 7 * 86400L;
-    case Period::Month: return 30 * 86400L;
-    case Period::Year: return 365 * 86400L;
-    case Period::All: return 0;
+// Period of the "best of" lists: up to now, or between two dates.
+struct Period {
+    enum Kind { Hours6, Day, Week, Month, Year, All, Custom };
+    Kind kind = Week;
+    std::time_t from = 0, to = 0; // Custom only; to = first second after it, 0 = open
+    Period(Kind k = Week) : kind(k) {}
+    static Period between(std::time_t from, std::time_t to) {
+        Period p(Custom);
+        p.from = from;
+        p.to = to;
+        return p;
     }
-    return 0;
-}
+    bool operator==(const Period& o) const { return kind == o.kind && from == o.from && to == o.to; }
+    bool operator!=(const Period& o) const { return !(*this == o); }
+    std::time_t since(std::time_t now = std::time(nullptr)) const { // 0 = no limit
+        switch (kind) {
+        case Hours6: return now - 6 * 3600L;
+        case Day: return now - 24 * 3600L;
+        case Week: return now - 7 * 86400L;
+        case Month: return now - 30 * 86400L;
+        case Year: return now - 365 * 86400L;
+        case All: return 0;
+        case Custom: return from;
+        }
+        return 0;
+    }
+    std::time_t until() const { return kind == Custom ? to : 0; } // 0 = now
+    bool contains(std::time_t t, std::time_t now = std::time(nullptr)) const { return t >= since(now) && (until() == 0 || t < until()); }
+};
 
 // Wish for popular posts in a search instead of the newest ones.
 struct Ranking {
     bool hot = false; // popular and fresh; otherwise the best of the period
     Period period = Period::Week;
-    std::time_t since() const { // 0 = no limit
-        long s = hot ? 7 * 86400L : periodSeconds(period);
-        return s ? std::time(nullptr) - s : 0;
-    }
+    std::time_t since() const { return hot ? std::time(nullptr) - 7 * 86400L : period.since(); } // 0 = no limit
+    std::time_t until() const { return hot ? 0 : period.until(); }
 };
 
 enum class Action { Like, Boost, Upvote, Downvote, Bookmark };
@@ -129,6 +143,9 @@ public:
     virtual FetchResult best(Period p, PageCursor& c) = 0;
     virtual bool ranked() const { return false; }
     virtual int bestPages() const { return 20; }
+    // Pages of a ranking by the server. More when it cannot search by date and
+    // the caller has to pick out the posts between two days.
+    virtual int rankedPages(const Period& p) const { return 2; }
     virtual ThreadResult thread(const Post& post) = 0;
 
     // Profile: first page starts with an ItemKind::Account header item.
@@ -189,7 +206,7 @@ public:
     // Posts of one account (or Lemmy community) that contain the words.
     // Without a search on the server the posts are read one page after the
     // other: then the cursor says how far it got.
-    virtual FetchResult searchIn(const Post& who, const std::string& q, PageCursor& c) {
+    virtual FetchResult searchIn(const Post& who, const std::string& q, const Period& when, PageCursor& c) {
         FetchResult r;
         r.end = true;
         return r;

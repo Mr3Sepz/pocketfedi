@@ -3,6 +3,7 @@
 #include "Http.h"
 #include "Images.h"
 #include "ImageUtil.h"
+#include "MediaList.h"
 #include "Model.h"
 #include "RichTextParse.h"
 #include "Sources.h"
@@ -254,6 +255,33 @@ int runTests(const std::string& fixtures) {
     }
 
 #ifdef POCKETFEDI_AVIF
+    // --- list of media accounts
+    {
+        const std::string url = "https://fingolas.eu/fediverse/overview.html";
+        auto l = parseMediaList("{\"data\":[{\"Nr.\":1,\"Name\":\"National Geographic\",\"Handle\":\"NationalGeographic@flipboard.com\",\"Followers\":6034756,\"Last Status\":\"2026-12-16T00:00:00.000Z\",\"Software\":\"Flipboard\",\"For Import\":\"@NationalGeographic@flipboard.com\",\"Bio\":\"a@b.example\"},"
+                                "{\"Name\":\"\",\"For Import\":\"@tagesschau@ard.social\",\"Language\":\"GER\",\"Followers\":95964},{\"Name\":\"kein Account\"},{\"For Import\":\"@Tagesschau@ard.social\"}]}");
+        check(l.size() == 2 && l[0].name == "National Geographic" && l[0].followers == 6034756 && l[0].software == "Flipboard" && l[0].last == 1797422400, "media json", std::to_string(l.size()) + " " + (l.empty() ? "" : std::to_string(l[0].last)));
+        check(l.size() == 2 && l[1].handle == "@tagesschau@ard.social" && l[1].name == "tagesschau" && languageName(l[1].language) == "Deutsch", "media json defaults");
+        l = parseMediaList("<TABLE><thead><tr><th>Handle</th><th>Country</th><th>Language </th><th>Followers</th><th>Last Status</th><th>Software</th><th>URL</th></tr></thead><tbody>"
+                           "<tr class=x><td><a href=\"https://ard.social/@tagesschau\">@tagesschau@ard.social</a></td><td>DE</td><td>GER</td><td>95.964</td><td>16th Dec 2026</td><td>Mastodon</td><td>https://ard.social/@tagesschau</td></tr>"
+                           "<tr><td>@ct_Magazin@social.heise.de<td><td>GER<td>15.014<td>1st Mar 2024<td>Mastodon<td></tr></table>");
+        check(l.size() == 2 && l[0].followers == 95964 && l[0].last == 1797422400 && l[0].language == "GER" && l[1].handle == "@ct_Magazin@social.heise.de" && l[1].followers == 15014, "media html table", std::to_string(l.size()));
+        l = parseMediaList("<html><script>var rows = [{\"Handle\": \"@a@b.example\", \"Bio\": \"]}\\\" x\", \"Followers\": 3}, {\"Handle\": \"@c@d.example\"}]; los(rows);</script></html>");
+        check(l.size() == 2 && l[0].followers == 3, "media rows in a script", std::to_string(l.size()));
+        l = parseMediaList("[[\"Handle\",\"Language\",\"Followers\"],[\"@a@b.example\",\"ENG\",12],[\"@c@d.example\",\"GER\",7]]");
+        check(l.size() == 2 && l[1].language == "GER" && l[1].followers == 7, "media rows with titles", std::to_string(l.size()));
+        l = parseMediaList("\"Handle\"\n\"@tazgetroete@mastodon.social\"\n\"@heiseonline@social.heise.de\"\nkeins@ @ a@b");
+        check(l.size() == 2 && l[1].handle == "@heiseonline@social.heise.de", "media csv", std::to_string(l.size()));
+        check(parseMediaList("").empty() && parseMediaList("{}").empty() && parseMediaList("<html>[\"Handle\"").empty() && parseMediaList("[[[[[[1]]]]]]").empty(), "media nothing");
+        std::time_t loaded = 0;
+        auto again = mediaListFromJson(mediaListToJson({{"@a@b.example", "A \xC3\xA4 \xFF", "GER", "Ghost", 5, 99}}, 1234), loaded);
+        check(again.size() == 1 && loaded == 1234 && again[0].followers == 5 && again[0].last == 99 && again[0].software == "Ghost", "media copy");
+        auto u = mediaDataUrls("<script src=\"https://code.jquery.com/jquery.js\"></script>$('#e').DataTable({\n // ajax: 'alt.json',\n ajax: 'https://script.google.com/macros/s/AK-x_1/exec',\n language: {url: '//cdn.datatables.net/i18n/de-DE.json'}})", url);
+        check(u.size() == 1 && u[0] == "https://script.google.com/macros/s/AK-x_1/exec", "media address: plain", u.empty() ? "-" : u[0]);
+        u = mediaDataUrls("<script src='js/app.js?v=2'></script> x = {\"ajax\": {\n \"url\": \"/data/list.php?a=1&amp;b=2\" }}; fetch(`./echo.json`)", url);
+        check(u.size() == 3 && u[0] == "https://fingolas.eu/data/list.php?a=1&b=2" && u[1] == "https://fingolas.eu/fediverse/echo.json" && u[2] == "https://fingolas.eu/fediverse/js/app.js?v=2", "media addresses: object, fetch, script", std::to_string(u.size()));
+    }
+
     // --- AVIF: colours of the four quarters (red, green / blue, yellow)
     {
         auto quarter = [](const Rgba& r, int qx, int qy) {

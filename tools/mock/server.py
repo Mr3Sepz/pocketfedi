@@ -21,6 +21,16 @@ S = {
 }
 
 
+def below(l, max_id):
+    """Posts older than max_id: an id of the list, or a date made into an id."""
+    ids = [s["id"] for s in l]
+    if max_id in ids:
+        return l[ids.index(max_id) + 1:]
+    S["searches"].append("jump to a date")
+    t = datetime.fromtimestamp((int(max_id) >> 16) / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    return [s for s in l if s["created_at"] < t]
+
+
 def iso(minutes_ago=0.0):
     return (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
@@ -208,6 +218,8 @@ class H(BaseHTTPRequestHandler):
                     S["slow"] = js["slow"]
                 if "fail" in js:
                     S["fail"].update(js["fail"])
+                if "medialist" in js:
+                    S["medialist"] = js["medialist"]
                 if js.get("clear_log"):
                     S["log"], S["searches"] = [], []
                 if "history" in js:  # a long home timeline, one post every half hour
@@ -264,6 +276,21 @@ class H(BaseHTTPRequestHandler):
             S["apps"] += 1
             assert js["redirect_uris"].startswith("pocketfedi://"), js
             return self.out(200, {"client_id": "client%d" % S["apps"], "client_secret": "geheim"})
+        if p == "/fediverse/overview.html":  # the list of media accounts
+            S["searches"].append("media page")
+            if S.get("medialist") == "broken":
+                return self.out(200, raw=b"<html><body>Umgebaut</body></html>", ctype="text/html")
+            return self.out(200, raw=b"""<html><head><script src="https://cdn.datatables.net/2.3.1/js/dataTables.js"></script></head><body><table><thead><tr><th>Handle</th><th>Language</th></tr></thead></table>
+<script>new DataTable('#t', {language: {url: '//cdn.datatables.net/plug-ins/2.3.1/i18n/en-GB.json'},
+  // ajax: 'alt.json',
+  ajax: 'daten/medien.json', columns: [{data: 'Handle'}]});</script></body></html>""", ctype="text/html")
+        if p == "/fediverse/daten/medien.json":
+            S["searches"].append("media data")
+            rows = [{"Name": "Ben Zeitung", "Handle": "ben@anderswo.example", "For Import": "@ben@anderswo.example", "Country": "DE", "Language": "GER", "Followers": 95964, "Last Status": iso(60), "Software": "Mastodon", "Bio": "nicht @der@richtige.example"},
+                    {"Name": "Eingeschlafenes Blatt", "For Import": "@alt@blatt.example", "Language": "GER", "Followers": 999999, "Last Status": "2024-03-01T10:00:00.000Z", "Software": "Flipboard"},
+                    {"Name": "The Mock Times", "For Import": "@times@mock.example", "Language": "ENG", "Followers": "1.234.567", "Last Status": iso(5), "Software": "Ghost"}]
+            rows += [{"Name": "Tagblatt %d" % k, "For Import": "@blatt%d@presse.example" % k, "Language": "GER" if k % 3 else "FRE", "Followers": 5000 - k, "Last Status": iso(60 * k % 900), "Software": "Mastodon"} for k in range(1300)]
+            return self.out(200, {"data": rows})
         if tok not in S["tokens"]:
             return self.out(401, {"error": "The access token is invalid"})
         if p == "/api/v1/accounts/verify_credentials":
@@ -274,14 +301,14 @@ class H(BaseHTTPRequestHandler):
             if t == "sortier":
                 l = sorted_posts()
                 if "max_id" in self.q:
-                    l = l[[s["id"] for s in l].index(self.q["max_id"]) + 1:]
+                    l = below(l, self.q["max_id"])
                 return self.out(200, l[:int(self.q.get("limit", 20))])
             return self.out(200, [s for s in S["statuses"].values() if "hallo" in s["content"].lower()] if "max_id" not in self.q else [])
         if p.startswith("/api/v1/timelines/"):
             ids = [i for i in S["order"] if i in S["statuses"]]
             ids.sort(key=lambda i: S["statuses"][i]["created_at"], reverse=True)
-            if "max_id" in self.q and self.q["max_id"] in ids:
-                ids = ids[ids.index(self.q["max_id"]) + 1:]
+            if "max_id" in self.q:
+                ids = [x["id"] for x in below([S["statuses"][i] for i in ids], self.q["max_id"])]
             return self.out(200, [S["statuses"][i] for i in ids[:int(self.q.get("limit", 20))]])
         if p in ("/api/v2/media", "/api/v1/media") and m == "POST":
             f = self.multipart(data, ctype)
@@ -348,7 +375,7 @@ class H(BaseHTTPRequestHandler):
             if a == "statuses" and x.group(1) == "50":
                 l = ts_posts()
                 if "max_id" in self.q:
-                    l = l[[s["id"] for s in l].index(self.q["max_id"]) + 1:]
+                    l = below(l, self.q["max_id"])
                 S["searches"].append("mastodon posts of tagesschau")
                 return self.out(200, l[:int(self.q.get("limit", 20))])
             if a == "statuses":
@@ -369,6 +396,8 @@ class H(BaseHTTPRequestHandler):
                 if "min_id" in self.q:
                     t0 = datetime.fromtimestamp((int(self.q["min_id"]) >> 16) / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
                     l = [s for s in l if s["created_at"] >= t0]
+                if "max_id" in self.q:
+                    l = below(l, self.q["max_id"])
                 o = int(self.q.get("offset", 0))
                 return self.out(200, {"accounts": [], "hashtags": [], "statuses": l[o:o + int(self.q.get("limit", 20))]})
             if int(self.q.get("offset", 0)) > 0:

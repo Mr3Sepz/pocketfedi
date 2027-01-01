@@ -467,7 +467,16 @@ public:
         return timeline(maxId_, 30);
     }
     // Mastodon keeps the newest 800 posts of a home timeline: 20 pages.
-    FetchResult best(Period, PageCursor& c) override { return timeline(c.value, 40); }
+    FetchResult best(Period p, PageCursor& c) override {
+        jumpTo(p.until(), c);
+        return timeline(c.value, 40);
+    }
+    // Mastodon's ids contain the time (ms << 16). Starts reading at a date
+    // instead of today.
+    static std::string idAt(std::time_t t) { return std::to_string((static_cast<unsigned long long>(t) * 1000ULL) << 16); }
+    void jumpTo(std::time_t until, PageCursor& c) const {
+        if (until > 0 && platform_ == Platform::Mastodon && c.value.empty()) c.value = idAt(until);
+    }
 
     FetchResult timeline(std::string& maxId, int limit) {
         FetchResult r;
@@ -576,21 +585,25 @@ public:
     FetchResult tag(const std::string& tag, PageCursor& c, const Ranking* best) override {
         FetchResult r;
         c.started = true;
+        if (best) jumpTo(best->until(), c);
         return statusPage(base_ + "/api/v1/timelines/tag/" + http::urlEncode(tag) + (best ? "?limit=40" : "?limit=30"), c, r);
     }
 
-    FetchResult searchIn(const Post& who, const std::string& q, PageCursor& c) override {
+    FetchResult searchIn(const Post& who, const std::string& q, const Period& when, PageCursor& c) override {
         FetchResult r;
         // What the server finds itself goes back furthest, but only few
         // servers know all posts and not every account allows it.
-        if (!c.started && !token_.empty() && platform_ == Platform::Mastodon) {
+        if (!c.started && !token_.empty() && platform_ == Platform::Mastodon && !q.empty()) {
             json j;
-            std::string ignored;
-            if (parseJson(http::get(base_ + "/api/v2/search?type=statuses&limit=40&account_id=" + who.id + "&q=" + http::urlEncode(q), auth()), j, ignored))
+            std::string ignored, url = base_ + "/api/v2/search?type=statuses&limit=40&account_id=" + who.id + "&q=" + http::urlEncode(q);
+            if (when.since() > 0) url += "&min_id=" + idAt(when.since());
+            if (when.until() > 0) url += "&max_id=" + idAt(when.until());
+            if (parseJson(http::get(url, auth()), j, ignored))
                 for (const auto& st : obj(j, "statuses"))
-                    if (PostPtr p = parseMastodon(st, platform_, host_)) r.posts.push_back(p);
+                    if (PostPtr p = parseMastodon(st, platform_, host_); p && when.contains(p->createdAt)) r.posts.push_back(p);
         }
         c.started = true;
+        jumpTo(when.until(), c);
         // The rest: read the posts of the account backwards, 200 per step.
         for (int i = 0; i < 5; ++i) {
             std::string url = base_ + "/api/v1/accounts/" + who.id + "/statuses?limit=40&exclude_reblogs=true";
@@ -611,7 +624,11 @@ public:
                 c.value = str(st, "id");
                 ++c.scanned;
                 c.oldest = c.oldest ? std::min(c.oldest, p->createdAt) : p->createdAt;
-                if (containsWords(*p, q)) r.posts.push_back(p);
+                if (when.contains(p->createdAt) && containsWords(*p, q)) r.posts.push_back(p);
+            }
+            if (c.oldest && c.oldest < when.since()) { // everything from here on is too old
+                r.end = true;
+                return r;
             }
         }
         return r;
@@ -699,9 +716,10 @@ public:
         const int limit = best || what == Find::Accounts ? 40 : 20;
         std::string url = base_ + "/api/v2/search?type=" + (what == Find::Accounts ? "accounts" : what == Find::Tags ? "hashtags" : "statuses") +
                           "&limit=" + std::to_string(limit) + "&q=" + http::urlEncode(q);
-        // Mastodon's ids contain the time (ms << 16): only posts of the period.
-        if (best && platform_ == Platform::Mastodon && best->since() > 0)
-            url += "&min_id=" + std::to_string((static_cast<unsigned long long>(best->since()) * 1000ULL) << 16);
+        if (best && platform_ == Platform::Mastodon) { // only posts of the period
+            if (best->since() > 0) url += "&min_id=" + idAt(best->since());
+            if (best->until() > 0) url += "&max_id=" + idAt(best->until());
+        }
         // Paging and looking on other servers need a login.
         if (!token_.empty()) url += c.page > 1 ? "&offset=" + std::to_string((c.page - 1) * limit) : "&resolve=true";
         json j;
@@ -878,7 +896,10 @@ public:
         if (a.kind != ItemKind::Account) return "nicht unterst\xC3\xBCtzt";
         json j;
         std::string error;
-        if (!parseJson(http::postJson(base_ + "/api/v1/accounts/" + a.id + (on ? "/follow" : "/unfollow"), "{}", auth()), j,
+        // From the media list: only the handle is known.
+        const std::string id = a.id[0] == '@' ? resolveAccount(a.id, error) : a.id;
+        if (id.empty()) return error;
+        if (!parseJson(http::postJson(base_ + "/api/v1/accounts/" + id + (on ? "/follow" : "/unfollow"), "{}", auth()), j,
                        error))
             return error;
         a.iFollow = flag(j, "following") || flag(j, "requested") || (on && !j.contains("following"));
@@ -1399,7 +1420,7 @@ public:
         }
     }
 
-    FetchResult searchIn(const Post& who, const std::string& q, PageCursor& c) override {
+    FetchResult searchIn(const Post& who, const std::string& q, const Period& when, PageCursor& c) override {
         FetchResult r;
         if (c.started && c.value.empty()) {
             r.end = true;
@@ -1408,7 +1429,9 @@ public:
         c.started = true;
         std::string base;
         if (!api(base, r.error)) return r;
-        std::string url = base + "/xrpc/app.bsky.feed.searchPosts?sort=latest&limit=50&author=" + http::urlEncode(who.id) + "&q=" + http::urlEncode(q);
+        std::string url = base + "/xrpc/app.bsky.feed.searchPosts?sort=latest&limit=50&author=" + http::urlEncode(who.id) + span(when.since(), when.until()) + "&q=" +
+                          // Without a word: everything of this account.
+                          http::urlEncode(q.empty() ? "from:" + (who.author.handle[0] == '@' ? who.author.handle.substr(1) : who.author.handle) : q);
         if (!c.value.empty()) url += "&cursor=" + http::urlEncode(c.value);
         json j;
         if (!call(url, j, r.error)) return r;
@@ -1430,8 +1453,10 @@ public:
     static std::string sorting(const Ranking* best, int limit) {
         if (!best) return "sort=latest&limit=" + std::to_string(limit);
         // Rounded to minutes, so that all pages ask for the same span.
-        std::time_t since = best->since() / 60 * 60;
-        return "sort=top&limit=50" + (since > 0 ? "&since=" + http::urlEncode(isoTime(since)) : std::string());
+        return "sort=top&limit=50" + span(best->since() / 60 * 60, best->until());
+    }
+    static std::string span(std::time_t since, std::time_t until) {
+        return (since > 0 ? "&since=" + http::urlEncode(isoTime(since)) : std::string()) + (until > 0 ? "&until=" + http::urlEncode(isoTime(until)) : std::string());
     }
 
     FetchResult tag(const std::string& tag, PageCursor& c, const Ranking* best) override {
@@ -2191,37 +2216,52 @@ public:
 
     bool ranked() const override { return true; }
     FetchResult best(Period p, PageCursor& c) override { return listPosts(c, topSort(p), 50); }
-    FetchResult searchIn(const Post& who, const std::string& q, PageCursor& c) override {
+    FetchResult searchIn(const Post& who, const std::string& q, const Period& when, PageCursor& c) override {
         FetchResult r;
         if (!user_.empty() && !login(r.error)) return r;
-        json j;
         const bool community = who.kind == ItemKind::Community;
-        if (!lget(base_ + "/api/v3/search?listing_type=All&sort=New&limit=50&type_=" + (community ? "Posts" : "All") + "&page=" + std::to_string(c.page) +
-                      (community ? "&community_id=" : "&creator_id=") + who.numericId + "&q=" + http::urlEncode(q), j, r.error))
-            return r;
-        c.started = true;
-        ++c.page;
-        for (const auto& pv : obj(j, "posts"))
-            if (PostPtr p = parseLemmyPost(pv, host_)) r.posts.push_back(p);
-        for (const auto& cv : obj(j, "comments"))
-            if (PostPtr p = parseLemmyComment(cv)) {
-                p->replyTo = "\xE2\x80\x9E" + p->community + "\xE2\x80\x9C";
-                p->community.clear();
-                r.posts.push_back(p);
-            }
-        r.end = obj(j, "posts").size() < 50 && obj(j, "comments").size() < 50;
+        for (int i = 0; i < 5; ++i) { // with a date further back: several pages at once
+            json j;
+            if (!lget(base_ + "/api/v3/search?listing_type=All&sort=New&limit=50&type_=" + (community ? "Posts" : "All") + "&page=" + std::to_string(c.page) +
+                          (community ? "&community_id=" : "&creator_id=") + who.numericId + "&q=" + http::urlEncode(q), j, r.error))
+                return r;
+            c.started = true;
+            ++c.page;
+            bool old = false;
+            auto add = [&](PostPtr p) {
+                old |= p->createdAt < when.since();
+                if (when.contains(p->createdAt)) r.posts.push_back(p);
+            };
+            for (const auto& pv : obj(j, "posts"))
+                if (PostPtr p = parseLemmyPost(pv, host_)) add(p);
+            for (const auto& cv : obj(j, "comments"))
+                if (PostPtr p = parseLemmyComment(cv)) {
+                    p->replyTo = "\xE2\x80\x9E" + p->community + "\xE2\x80\x9C";
+                    p->community.clear();
+                    add(p);
+                }
+            r.end = old || (obj(j, "posts").size() < 50 && obj(j, "comments").size() < 50);
+            if (r.end || !r.posts.empty()) break;
+        }
         return r;
     }
 
     bool ranksSearch() const override { return true; }
-    static const char* topSort(Period p) {
-        switch (p) {
+    // Lemmy cannot search between two dates: the smallest ranking that reaches
+    // back far enough, the caller leaves out the rest.
+    int rankedPages(const Period& p) const override { return p.kind == Period::Custom ? 10 : 2; }
+    static const char* topSort(const Period& p) {
+        switch (p.kind) {
         case Period::Hours6: return "TopSixHour";
         case Period::Day: return "TopDay";
         case Period::Week: return "TopWeek";
         case Period::Month: return "TopMonth";
         case Period::Year: return "TopYear";
         case Period::All: return "TopAll";
+        case Period::Custom: {
+            const long days = p.from > 0 ? (std::time(nullptr) - p.from) / 86400 + 1 : 100000;
+            return days <= 7 ? "TopWeek" : days <= 28 ? "TopMonth" : days <= 89 ? "TopThreeMonths" : days <= 180 ? "TopSixMonths" : days <= 270 ? "TopNineMonths" : days <= 364 ? "TopYear" : "TopAll";
+        }
         }
         return "TopDay";
     }

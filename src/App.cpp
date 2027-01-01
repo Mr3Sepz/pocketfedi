@@ -118,10 +118,16 @@ void App::startSources() {
     if (saved.load(opt_.baseDir + "/settings.ini", ignored)) {
         fs_ = std::clamp(saved.getInt("display", "font_size", fs_), 12, 26);
         showSensitive_ = saved.getBool("display", "show_sensitive", showSensitive_);
+        auto readPeriod = [&](const std::string& name, int normal) {
+            Period p(static_cast<Period::Kind>(std::clamp(saved.getInt("display", name, normal), 0, 6)));
+            if (p.kind != Period::Custom) return p;
+            Period c = Period::between(saved.getInt("display", name + "_from", 0), saved.getInt("display", name + "_to", 0));
+            return c.from || c.to ? c : Period(static_cast<Period::Kind>(normal));
+        };
         order_ = static_cast<Order>(std::clamp(saved.getInt("display", "order", 0), 0, 4));
-        period_ = static_cast<Period>(std::clamp(saved.getInt("display", "period", 1), 0, 5));
+        period_ = readPeriod("period", 1);
         lastHow_ = std::clamp(saved.getInt("display", "search_order", 0), 0, 3);
-        lastHowPeriod_ = static_cast<Period>(std::clamp(saved.getInt("display", "search_period", 2), 0, 5));
+        lastHowPeriod_ = readPeriod("search_period", 2);
         autoScroll_ = saved.getBool("display", "auto_scroll", false);
         autoSpeed_ = std::clamp(saved.getInt("display", "auto_speed", 3), 1, 10);
         volume_ = std::clamp(saved.getInt("display", "volume", volume_), 0, 130);
@@ -254,6 +260,9 @@ bool App::feedLoading() const {
 std::string App::emptyFeedText() const {
     if (!ranged()) return "Keine Beitr\xC3\xA4ge.";
     if (period_ == Period::All) return "Keine Beitr\xC3\xA4ge gefunden.";
+    if (period_.kind == Period::Custom)
+        return "Keine Beitr\xC3\xA4ge vom " + periodName(period_) + " gefunden.\n\nDie Timeline reicht oft nur einige Tage zur\xC3\xBC" "ck. \xC3\x84ltere Beitr\xC3\xA4ge findest du in der Suche, mit einem "
+               "Stichwort oder Hashtag und \xE2\x80\x9ETop\xE2\x80\x9C, oder mit der Suche in einem Profil.";
     return std::string("Keine Beitr\xC3\xA4ge aus diesem Zeitraum (") + periodName(period_) + ").";
 }
 
@@ -475,7 +484,10 @@ void App::rebuildVisible() {
     const std::time_t start = ranged() ? periodStart() : 0;
     for (const PostPtr& p : all_) {
         if (!filterMatches(*p)) continue;
-        if (start && (p->createdAt ? p->createdAt : p->sortTime) < start) continue;
+        if (ranged()) {
+            const std::time_t t = p->createdAt ? p->createdAt : p->sortTime;
+            if (t < start || (period_.until() && t >= period_.until())) continue;
+        }
         if (!p->url.empty()) {
             auto it = urls.emplace(p->url, p->source);
             if (!it.second && it.first->second != p->source) continue;
@@ -964,7 +976,9 @@ void App::saveSettings() {
     }
     std::fprintf(f, "; written by pocketfedi (menu). Delete to use config.ini values again.\n[display]\n");
     std::fprintf(f, "font_size = %d\nshow_sensitive = %s\nvolume = %d\norder = %d\nperiod = %d\nsearch_order = %d\nsearch_period = %d\nauto_scroll = %s\nauto_speed = %d\n", savedFs_, showSensitive_ ? "true" : "false",
-                 volume_, static_cast<int>(order_), static_cast<int>(period_), lastHow_, static_cast<int>(lastHowPeriod_), autoScroll_ ? "true" : "false", autoSpeed_);
+                 volume_, static_cast<int>(order_), static_cast<int>(period_.kind), lastHow_, static_cast<int>(lastHowPeriod_.kind), autoScroll_ ? "true" : "false", autoSpeed_);
+    for (const auto& [name, p] : {std::pair<const char*, Period>{"period", period_}, {"search_period", lastHowPeriod_}})
+        if (p.kind == Period::Custom) std::fprintf(f, "%s_from = %lld\n%s_to = %lld\n", name, static_cast<long long>(p.from), name, static_cast<long long>(p.to));
     if (!recent_.empty()) {
         std::fprintf(f, "[search]\n");
         for (size_t i = 0; i < recent_.size(); ++i) {

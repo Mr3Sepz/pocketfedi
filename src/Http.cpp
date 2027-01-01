@@ -1,8 +1,15 @@
 #include "Http.h"
 
 #include <curl/curl.h>
+#ifdef CURL_STATICLIB // our own mbedTLS
+#include <mbedtls/build_info.h>
+#ifndef MBEDTLS_THREADING_C
+#error "mbedTLS needs MBEDTLS_THREADING_C: several threads load at once"
+#endif
+#endif
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <mutex>
@@ -181,13 +188,28 @@ HttpResponse perform(const HttpRequest& req) {
     curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION,
                      +[](void*, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int { return g_abort ? 1 : 0; });
-    CURLcode rc = curl_easy_perform(c);
+    CURLcode rc = CURLE_OK;
+    for (int attempt = 0;; ++attempt) {
+        rc = curl_easy_perform(c);
+        // Connection lost: try again. What is sent only if nothing of it has
+        // left yet, so that no post is made twice.
+        const bool get = req.method == "GET";
+        const bool lost = rc == CURLE_SSL_CONNECT_ERROR || (get && !sink.tooBig && (rc == CURLE_RECV_ERROR || rc == CURLE_SEND_ERROR || rc == CURLE_GOT_NOTHING || rc == CURLE_PARTIAL_FILE));
+        if (!lost || attempt >= 2) break;
+        const size_t host = req.url.find("://");
+        std::fprintf(stderr, "again: %s, %s\n", curl_easy_strerror(rc), host == std::string::npos ? "" : req.url.substr(host + 3, req.url.find('/', host + 3) - host - 3).c_str());
+        for (int i = 0; i < (attempt ? 12 : 3) && !g_abort; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        if (g_abort) break;
+        r = HttpResponse();
+    }
     if (rc != CURLE_OK) {
         r.error = sink.tooBig ? "Datei zu groß" : curl_easy_strerror(rc);
         if (rc == CURLE_PEER_FAILED_VERIFICATION || rc == CURLE_SSL_CACERT_BADFILE)
             r.error = "Verschlüsselte Verbindung abgelehnt - stimmen Datum und Uhrzeit des Geräts?";
         else if (rc == CURLE_COULDNT_RESOLVE_HOST) r.error = "Server nicht gefunden (Internetverbindung? Adresse?)";
         else if (rc == CURLE_COULDNT_CONNECT) r.error = "Server nicht erreichbar";
+        else if (rc == CURLE_SSL_CONNECT_ERROR) r.error = "Sichere Verbindung fehlgeschlagen";
+        else if (rc == CURLE_RECV_ERROR || rc == CURLE_SEND_ERROR || rc == CURLE_GOT_NOTHING || rc == CURLE_PARTIAL_FILE) r.error = "Verbindung unterbrochen";
         else if (rc == CURLE_OPERATION_TIMEDOUT) r.error = "Zeitüberschreitung - Server antwortet nicht";
     } else {
         curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &r.status);

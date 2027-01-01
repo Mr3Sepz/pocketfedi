@@ -115,6 +115,7 @@ void App::drawImage(ImageEntry* e, const SDL_Rect& r, bool cover, bool alignTop,
 
 void App::openViewer(const PostPtr& p, int index) {
     if (p->media.empty()) return;
+    images_->forgetFailed(); // a tap on a picture that did not load: once more
     const Media& m = p->media[static_cast<size_t>(std::clamp(index, 0, static_cast<int>(p->media.size()) - 1))];
     if (!m.videoUrl.empty() && platform::native()) {
         platform::playVideo(resolveUrl(m.videoUrl), p->author.displayName, m.kind == MediaKind::Gifv);

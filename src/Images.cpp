@@ -178,13 +178,22 @@ ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
         ImageEntry* e = it->second.get();
         e->lastUse = frameNo_;
         if (e->wanted) *e->wanted = frameNo_;
+        // Still in sight after 10, 30, 90 seconds: once more.
+        static const uint32_t waits[] = {10000, 30000, 90000};
+        if (e->state == ImageEntry::Failed && e->again && e->tries <= 3 && SDL_GetTicks() - e->failedAt > waits[e->tries - 1]) request(e, key, url, cls);
         return e;
     }
     auto entry = std::make_unique<ImageEntry>();
     ImageEntry* e = entry.get();
     e->lastUse = frameNo_;
-    e->wanted = std::make_shared<std::atomic<uint64_t>>(frameNo_);
     entries_[key] = std::move(entry);
+    request(e, key, url, cls);
+    return e;
+}
+
+void ImageCache::request(ImageEntry* e, const std::string& key, const std::string& url, ImageClass cls) {
+    e->state = ImageEntry::Queued;
+    e->wanted = std::make_shared<std::atomic<uint64_t>>(frameNo_);
     ++pending_;
 
     ClassSpec sp = spec(cls);
@@ -210,6 +219,7 @@ ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
             return;
         }
         auto img = std::make_shared<DecodedImage>();
+        auto again = std::make_shared<bool>(false);
         // Disk cache first (not for demo:// files, they are local anyway).
         bool cacheable = !diskDir_.empty() && url.compare(0, 7, "demo://") != 0;
         std::string cachePath = cacheable ? diskcache::pathFor(diskDir_, url) : "";
@@ -225,6 +235,7 @@ ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
             req.maxBytes = 40u << 20;
             HttpResponse resp = http::perform(req);
             if (!resp.ok()) {
+                *again = resp.status == 0 || resp.status == 429 || resp.status >= 500;
                 img->error = resp.status ? "HTTP " + std::to_string(resp.status) : resp.error;
             } else {
                 *img = decodeImage(resp.body, sp.maxW, sp.maxH, sp.animBytes);
@@ -239,7 +250,7 @@ ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
                 }
             }
         }
-        jobs_.runOnMain([this, key, url, img, alive]() {
+        jobs_.runOnMain([this, key, url, img, again, alive]() {
             if (!*alive) return;
             auto it = entries_.find(key);
             if (it == entries_.end()) return;
@@ -248,6 +259,9 @@ ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
             if (!img->ok()) {
                 e->state = ImageEntry::Failed;
                 e->error = img->error;
+                e->again = *again;
+                ++e->tries;
+                e->failedAt = SDL_GetTicks();
                 std::fprintf(stderr, "image %s: %s\n", url.c_str(), img->error.c_str());
                 return;
             }
@@ -286,7 +300,6 @@ ImageEntry* ImageCache::get(const std::string& url, ImageClass cls) {
             evict();
         });
     });
-    return e;
 }
 
 SDL_Texture* ImageCache::texture(ImageEntry* e, uint32_t nowMs) const {

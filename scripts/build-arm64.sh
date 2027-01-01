@@ -33,10 +33,18 @@ if [ ! -f "$PREFIX/lib/libSDL2-2.0.so" ]; then
   cmake --install "$WORK/SDL2/build-arm64"
 fi
 
+# The app loads from several threads at once: without the locks mbedTLS mixes
+# up its keys (failed connections, even crashes). curl must see the same setting.
+if ! grep -q "^#define MBEDTLS_THREADING_C" "$PREFIX/include/mbedtls/mbedtls_config.h" 2>/dev/null; then
+  rm -f "$PREFIX/lib/libmbedtls.a" "$PREFIX/lib/libcurl.a"
+fi
 if [ ! -f "$PREFIX/lib/libmbedtls.a" ]; then
   [ -d "$WORK/mbedtls" ] || git clone --depth 1 --branch $MBEDTLS_VERSION \
       --recurse-submodules --shallow-submodules \
       https://github.com/Mbed-TLS/mbedtls.git "$WORK/mbedtls"
+  for o in MBEDTLS_THREADING_C MBEDTLS_THREADING_PTHREAD; do
+    python3 "$WORK/mbedtls/scripts/config.py" -f "$WORK/mbedtls/include/mbedtls/mbedtls_config.h" set $o
+  done
   cmake -S "$WORK/mbedtls" -B "$WORK/mbedtls/build-arm64" -DCMAKE_TOOLCHAIN_FILE="$TC" \
     -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release \
     -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF -DMBEDTLS_FATAL_WARNINGS=OFF -DUSE_SHARED_MBEDTLS_LIBRARY=OFF \

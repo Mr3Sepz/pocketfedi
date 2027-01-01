@@ -10,6 +10,9 @@ mkdir -p "$SRC"
 get() { [ -d "$SRC/$1" ] || git clone -q --depth 1 --branch "$2" --recurse-submodules --shallow-submodules "$3" "$SRC/$1"; }
 get SDL release-2.32.10 https://github.com/libsdl-org/SDL.git
 get mbedtls "${MBEDTLS:-v3.6.8}" https://github.com/Mbed-TLS/mbedtls.git
+# The app loads from several threads at once: without the locks mbedTLS mixes
+# up its keys (failed connections, even crashes). curl must see the same setting.
+for o in MBEDTLS_THREADING_C MBEDTLS_THREADING_PTHREAD; do python3 "$SRC/mbedtls/scripts/config.py" -f "$SRC/mbedtls/include/mbedtls/mbedtls_config.h" set $o; done
 get curl "${CURL:-curl-8_24_0}" https://github.com/curl/curl.git
 get libwebp v1.6.0 https://github.com/webmproject/libwebp.git
 get dav1d 1.5.5 https://github.com/videolan/dav1d.git

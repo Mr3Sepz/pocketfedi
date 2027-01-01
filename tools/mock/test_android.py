@@ -844,6 +844,7 @@ except (IndexError, ValueError):
 print(adb("install", "-r", RELEASE, timeout=240).strip())
 
 lc = adb("logcat", "-d", timeout=120)
+check("SSL connect error" not in lc and "SSL peer" not in lc, "verschlüsselte Verbindungen halten", [l[-150:] for l in lc.splitlines() if "again: " in l][:5])
 crash = [l for l in lc.splitlines() if re.search(r"FATAL EXCEPTION|Fatal signal|beginning of crash|ANR in io.github.mr3sepz|pocketfedi: action", l)]
 check(not crash, "keine Abstürze", "\n".join(crash[:8]))
 if crash:

@@ -24,6 +24,9 @@ struct ImageEntry {
     int srcW = 0, srcH = 0; // original size
     size_t bytes = 0;
     std::string error;
+    bool again = false;     // failed on the way: worth another try later
+    int tries = 0;
+    uint32_t failedAt = 0;
     uint64_t lastUse = 0;
     std::shared_ptr<std::atomic<uint64_t>> wanted; // last frame it was asked for
     bool animated() const { return frames.size() > 1; }
@@ -62,6 +65,7 @@ public:
 
 private:
     void evict();
+    void request(ImageEntry* e, const std::string& key, const std::string& url, ImageClass cls);
     SDL_Renderer* renderer_;
     Jobs& jobs_;
     size_t budget_;

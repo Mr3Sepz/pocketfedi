@@ -266,6 +266,20 @@ try:
     mock(slow=0)
 
     # ---- trouble
+    # ---- connections that break off
+    import shutil
+    for d in os.listdir(work):
+        if "cache" in d and os.path.isdir(os.path.join(work, d)):
+            shutil.rmtree(os.path.join(work, d))
+    mock(clear_log=True, fail={"/api/v1/timelines/home": {"times": 2, "after": True, "code": 0}, "/files/avif.avif": {"times": 2, "after": True, "code": 0}})
+    e = run("lost connections are tried again", "idle,wait:60,idle,tap:chip|Lemmy,idle,wait:60,expect:post|Bild im AVIF,wait:200,idle,shot:m92_again")
+    check(e.count("again: ") >= 4 and "image http" not in e and "0 B" not in e.split("images: ")[-1][:6], "picture arrives in the end", e[-800:])
+    mock(fail={"/files/avif.avif": {"times": 3, "after": True, "code": 0}})
+    for d in os.listdir(work):
+        if "cache" in d and os.path.isdir(os.path.join(work, d)):
+            shutil.rmtree(os.path.join(work, d))
+    e = run("a picture that failed comes back on a tap", "idle,wait:60,idle,tap:chip|Lemmy,idle,wait:60,expect:post|Bild im AVIF,wait:300,idle,shot:m93_failed,tap:media0|Bild im AVIF,idle,wait:60,shot:m94_viewer,back,wait:60,idle,shot:m95_back")
+    check("Verbindung unterbrochen" in e, "three losses are shown", e[-800:])
     mock(fail={"/api/v1/timelines/home": {"times": 1, "code": 429}})
     run("429 pauses this account only", "idle,expect:error,expect:post|Lemmy-Test,shot:m21_error,tap:error,expect:row|Mastodon,shot:m22_status")
     mock(clear_log=True)

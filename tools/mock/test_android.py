@@ -186,6 +186,22 @@ def typ(s):
     time.sleep(0.4)
 
 
+def say(s):
+    """Types into the open form and makes sure that it arrived."""
+    for _ in range(3):
+        typ(s)
+        n = node(s, 2, "EditText")
+        if n:
+            return
+        print("     Text kam nicht an:", s, "| Fokus:", [x.get("text") or x.get("class") for x in ui().iter("node") if x.get("focused") == "true"])
+        n = node("", 2, "EditText")
+        if not n:
+            return
+        sh("input tap %d %d" % (n[1], n[2]))
+        sh("input keyevent 123 " + "67 " * (len(s) + 2))  # away with half a word
+        time.sleep(0.5)
+
+
 def enter():
     """Sends the form. On a slow emulator the first key can get lost."""
     for _ in range(3):
@@ -502,7 +518,7 @@ shot("suche_start")
 tap("what|Communities")
 tap("searchfield")
 if node("Community, zum Beispiel memes"):
-    typ("test")
+    say("test")
     enter()
 idle()
 check(find("account|Test-Community"), "Suche: Community", hits()[2][:8])
@@ -511,7 +527,7 @@ tap("searchclear")
 tap("what|Hashtags")
 tap("searchfield")
 time.sleep(1.5)
-typ("japan")
+say("japan")
 enter()
 idle()
 shot("japanisch")
@@ -523,7 +539,7 @@ back()
 tap("searchclear")
 tap("searchfield")
 time.sleep(1.5)
-typ("test")
+say("test")
 enter()
 idle()
 check("mastodon tag test" in mock()["searches"] and "bluesky posts #test" in mock()["searches"], "Suche: Hashtag überall", mock()["searches"][-6:])
@@ -550,7 +566,7 @@ tap("searchfield")
 time.sleep(1.5)
 for _ in range(12):  # the last word is still in the field
     sh("input keyevent 123 67")
-typ("tagesschau")
+say("tagesschau")
 enter()
 idle()
 l = [h[4] for h in hits()[2] if h[4].startswith("account|")]
@@ -563,7 +579,7 @@ idle()
 tap("inside")
 time.sleep(1.5)
 if node("Stichwort"):
-    typ("klima")
+    say("klima")
     enter()
 idle(60)
 check(find("post|Meldung 10 ", 5) and find("searchon", 2), "Suche im Profil", [h[4] for h in hits()[2]][:8])
@@ -596,7 +612,7 @@ time.sleep(1)
 shot("medien_start")
 tap("row|Accounts einf")
 time.sleep(1.5)
-typ("@ben@anderswo.example @zwei@blatt.example")
+say("@ben@anderswo.example @zwei@blatt.example")
 enter()
 idle()
 check(find("listfollow|@ben@anderswo.example", 5) and find("media|language", 1), "Medienliste", [h[4] for h in hits()[2]][:8])
@@ -783,7 +799,7 @@ if MODE == "full":
     back()
     tap("searchfield")
     if node("Community, zum Beispiel memes"):
-        typ("memes")
+        say("memes")
         enter()
     idle(40)
     check(find("account|", 5), "echte Suche: Community memes")
@@ -811,7 +827,7 @@ if MODE == "full":
     tap("what|Profile")
     tap("searchfield")
     time.sleep(1.5)
-    typ("tagesschau")
+    say("tagesschau")
     enter()
     idle(40)
     shot("live_tagesschau")

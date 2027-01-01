@@ -6,6 +6,8 @@ import android.text.InputType;
 import android.text.method.HideReturnsTransformationMethod;
 import android.text.method.PasswordTransformationMethod;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -24,6 +26,7 @@ public class FormActivity extends Activity {
     private final Map<String, EditText> fields = new LinkedHashMap<>();
     private JSONObject spec;
     private boolean done;
+    private EditText typing; // the field used last
 
     @Override
     protected void onCreate(Bundle state) {
@@ -87,6 +90,12 @@ public class FormActivity extends Activity {
                 submit();
                 return true;
             });
+            // Enter on a real keyboard; otherwise it may only move on to the next button.
+            e.setOnKeyListener((v, code, ev) -> {
+                if (!sends || (code != KeyEvent.KEYCODE_ENTER && code != KeyEvent.KEYCODE_NUMPAD_ENTER)) return false;
+                if (ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0) submit();
+                return true;
+            });
             LinearLayout row = Ui.row(this);
             row.addView(e, Ui.lp(0, -2, 1));
             if (type.equals("password")) {
@@ -144,6 +153,21 @@ public class FormActivity extends Activity {
         Ui.content(this, sv);
         if (first == null) first = fields.values().iterator().next();
         first.requestFocus();
+        typing = first;
+    }
+
+    // Real keyboards: with the first key Android can move the focus to a
+    // button. Letters belong into the field that was used last.
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent ev) {
+        View f = getCurrentFocus();
+        if (f instanceof EditText) {
+            typing = (EditText) f;
+        } else if (typing != null && ev.getAction() == KeyEvent.ACTION_DOWN && ev.getUnicodeChar() > ' ' && !ev.isCtrlPressed() && !ev.isAltPressed()) {
+            typing.requestFocus();
+            typing.setSelection(typing.getText().length());
+        }
+        return super.dispatchKeyEvent(ev);
     }
 
     private void pickDate(EditText e) {

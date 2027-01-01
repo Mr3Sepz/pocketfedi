@@ -1,0 +1,1332 @@
+01-01 17:23:06.525  2455  2455 W libc    : Unable to set property "sys.usb.ffs.mtp.ready" to "1": connection failed; errno=13 (Permission denied)
+01-01 17:23:11.525  3841  3867 E GEL_DELAYED_EVENT_DEBUG: Failed delayed event dispatch, no dispatchers.
+01-01 17:23:12.244  1606  1662 I PackageManager.DexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/vmdl22364838.tmp/base.apk pkg=io.github.mr3sepz.pocketfedi.test isa=x86_64 dexoptFlags=boot_complete,debuggable,public target-filter=quicken oatDir=/data/app/vmdl22364838.tmp/oat sharedLibraries=null
+01-01 17:23:31.696  3952  3952 W dex2oat : Verification of void org.libsdl.app.SDL.loadLibrary(java.lang.String) took 124.207ms
+01-01 17:23:37.133  1914  1914 D ImsResolver: maybeAddedImsService, packageName: io.github.mr3sepz.pocketfedi.test
+01-01 17:23:38.249  2170  4428 I FontLog : Package io.github.mr3sepz.pocketfedi.test has no metadata [CONTEXT service_id=132 ]
+01-01 17:23:38.251  2170  4416 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi.test flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+01-01 17:23:38.336  2170  4416 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://7AvYQpxH62ptXVCeGj3jB1u37XNxHDrorP7zGIg8nBDpaxw4eqRGCefOhfhBHX9UDlJt89u4GRQqkeH8EGtzLA==@io.github.mr3sepz.pocketfedi.test/ was not found. Marking affiliation data as stale...
+01-01 17:23:38.369  1772  4397 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi.test flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+01-01 17:23:38.372  1772  4431 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi.test flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+01-01 17:23:38.903  1606  3243 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi.test flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+01-01 17:23:38.903  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi.test flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+01-01 17:23:38.903  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi.test flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+01-01 17:23:38.903  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi.test flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+01-01 17:24:49.042  1606  1928 I ActivityManager: START u0 {flg=0x10000000 cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity (has extras)} from uid 2000
+01-01 17:24:49.062  1606  4598 I ActivityManager: Start proc 4741:io.github.mr3sepz.pocketfedi.test/u0a77 for activity io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity
+01-01 17:24:49.383  4741  4741 V SDL     : Device: generic_x86_64
+01-01 17:24:49.383  4741  4741 V SDL     : Model: Android SDK built for x86_64
+01-01 17:24:49.383  4741  4741 V SDL     : onCreate()
+01-01 17:24:49.387  4741  4741 V SDL     : nativeSetupJNI()
+01-01 17:24:49.387  4741  4741 V SDL     : AUDIO nativeSetupJNI()
+01-01 17:24:49.387  4741  4741 V SDL     : CONTROLLER nativeSetupJNI()
+01-01 17:24:49.396  4741  4741 V SDL     : onStart()
+01-01 17:24:49.397  4741  4741 V SDL     : onResume()
+01-01 17:24:49.421  4741  4741 V SDL     : surfaceCreated()
+01-01 17:24:49.421  4741  4741 V SDL     : surfaceChanged()
+01-01 17:24:49.422  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:24:49.422  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:24:49.428  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:24:49.431  4741  4763 V SDL     : Running main function SDL_main from library /data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/lib/x86_64/libmain.so
+01-01 17:24:49.431  4741  4763 V SDL     : nativeRunMain()
+01-01 17:24:49.617  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity: +567ms
+01-01 17:24:49.631  4741  4763 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:24:54.748  4741  4774 D ProfileInstaller: Installing profile for io.github.mr3sepz.pocketfedi.test
+01-01 17:25:07.272  4808  4808 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:07.315  4808  4808 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:07.415  4808  4808 D AndroidRuntime: Shutting down VM
+01-01 17:25:07.462  4741  4763 I SDL/APP : Geste: tippen welcome|demo
+01-01 17:25:11.678  4858  4858 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:11.741  4858  4858 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:11.784  4858  4858 D AndroidRuntime: Shutting down VM
+01-01 17:25:11.841  4741  4763 I SDL/APP : Geste: tippen media0|Jedes. Einzelne. Mal.
+01-01 17:25:13.590  4878  4878 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:13.638  4878  4878 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:13.721  4881  4881 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:13.728  4878  4878 D AndroidRuntime: Shutting down VM
+01-01 17:25:13.771  4881  4881 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:13.802  4741  4741 V SDL     : onPause()
+01-01 17:25:14.075  4881  4881 D AndroidRuntime: Shutting down VM
+01-01 17:25:14.078  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:25:14.078  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:25:15.332  4944  4944 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:15.394  4944  4944 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:15.799  4944  4944 D AndroidRuntime: Shutting down VM
+01-01 17:25:18.330  4956  4956 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:18.384  4956  4956 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:18.415  4956  4956 D AndroidRuntime: Shutting down VM
+01-01 17:25:18.419  4741  4741 V SDL     : onResume()
+01-01 17:25:18.568  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:25:18.631  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:25:21.996  4988  4988 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:22.061  4988  4988 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:22.066  4988  4988 D AndroidRuntime: Shutting down VM
+01-01 17:25:25.266  5007  5007 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:25.329  5007  5007 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:26.254  5007  5007 D AndroidRuntime: Shutting down VM
+01-01 17:25:26.317  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1035 in 888 ms
+01-01 17:25:28.787  5025  5025 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:28.858  5025  5025 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:29.767  5025  5025 D AndroidRuntime: Shutting down VM
+01-01 17:25:29.826  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1042 in 877 ms
+01-01 17:25:32.271  5043  5043 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:32.329  5043  5043 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:33.413  5043  5043 D AndroidRuntime: Shutting down VM
+01-01 17:25:33.415  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1026 in 1066 ms
+01-01 17:25:35.948  5062  5062 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:36.003  5062  5062 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:36.943  5062  5062 D AndroidRuntime: Shutting down VM
+01-01 17:25:36.997  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1083 in 898 ms
+01-01 17:25:39.476  5080  5080 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:39.520  5080  5080 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:40.491  5080  5080 D AndroidRuntime: Shutting down VM
+01-01 17:25:40.540  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1035 in 862 ms
+01-01 17:25:42.994  5098  5098 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:43.040  5098  5098 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:44.024  5098  5098 D AndroidRuntime: Shutting down VM
+01-01 17:25:44.024  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1014 in 950 ms
+01-01 17:25:46.560  5117  5117 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:46.623  5117  5117 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:47.643  5117  5117 D AndroidRuntime: Shutting down VM
+01-01 17:25:47.643  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1064 in 960 ms
+01-01 17:25:50.137  5135  5135 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:50.182  5135  5135 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:51.197  5135  5135 D AndroidRuntime: Shutting down VM
+01-01 17:25:51.199  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1067 in 936 ms
+01-01 17:25:53.685  5153  5153 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:53.747  5153  5153 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:54.763  5153  5153 D AndroidRuntime: Shutting down VM
+01-01 17:25:54.793  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1030 in 928 ms
+01-01 17:25:57.241  5173  5173 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:25:57.285  5173  5173 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:25:58.240  5173  5173 D AndroidRuntime: Shutting down VM
+01-01 17:25:58.291  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1018 in 910 ms
+01-01 17:26:00.693  5191  5191 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:00.739  5191  5191 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:01.721  5191  5191 D AndroidRuntime: Shutting down VM
+01-01 17:26:01.772  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1030 in 970 ms
+01-01 17:26:04.230  5209  5209 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:04.293  5209  5209 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:05.222  5209  5209 D AndroidRuntime: Shutting down VM
+01-01 17:26:05.267  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1033 in 874 ms
+01-01 17:26:07.724  5229  5229 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:07.782  5229  5229 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:08.853  5229  5229 D AndroidRuntime: Shutting down VM
+01-01 17:26:08.856  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1031 in 994 ms
+01-01 17:26:11.385  5247  5247 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:11.435  5247  5247 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:12.387  5247  5247 D AndroidRuntime: Shutting down VM
+01-01 17:26:12.389  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1045 in 877 ms
+01-01 17:26:14.851  5265  5265 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:14.922  5265  5265 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:15.901  4741  4763 I SDL/APP : Geste: ziehen 540,1569 nach 540,1032 in 933 ms
+01-01 17:26:15.906  5265  5265 D AndroidRuntime: Shutting down VM
+01-01 17:26:19.272  5297  5297 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:19.317  5297  5297 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:19.425  4741  4763 I SDL/APP : Geste: tippen media0|Kurzes Testvideo mit Ton 🎬#video|
+01-01 17:26:19.425  5297  5297 D AndroidRuntime: Shutting down VM
+01-01 17:26:19.429  1606  1928 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.PlayerActivity (has extras)} from uid 10077
+01-01 17:26:19.440  4741  4741 V SDL     : onPause()
+01-01 17:26:19.617  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:26:19.629  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:26:20.800  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.PlayerActivity: +1s331ms
+01-01 17:26:21.094  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:26:21.094  4741  4741 V SDL     : nativePause()
+01-01 17:26:21.206  4741  4741 V SDL     : onStop()
+01-01 17:26:24.368  5429  5429 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:24.713  5429  5429 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:26:29.860  5429  5429 D AndroidRuntime: Shutting down VM
+01-01 17:26:30.204  5571  5571 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:30.242  5571  5571 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:26:31.264  5571  5571 D AndroidRuntime: Shutting down VM
+01-01 17:26:32.074  5586  5586 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:32.109  5586  5586 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:26:33.132  5586  5586 D AndroidRuntime: Shutting down VM
+01-01 17:26:33.257  5607  5607 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:33.291  5607  5607 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:26:34.310  5607  5607 D AndroidRuntime: Shutting down VM
+01-01 17:26:35.118  5623  5623 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:35.157  5623  5623 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:26:36.181  5623  5623 D AndroidRuntime: Shutting down VM
+01-01 17:26:36.289  5636  5636 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:36.322  5636  5636 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:36.327  5636  5636 D AndroidRuntime: Shutting down VM
+01-01 17:26:36.328  4741  4741 V SDL     : onStart()
+01-01 17:26:36.329  4741  4741 V SDL     : onResume()
+01-01 17:26:36.340  4741  4741 V SDL     : surfaceCreated()
+01-01 17:26:36.340  4741  4741 V SDL     : surfaceChanged()
+01-01 17:26:36.340  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:26:36.340  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:26:36.344  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:26:36.345  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:26:36.345  4741  4741 V SDL     : nativeResume()
+01-01 17:26:36.346  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:26:38.970  5682  5682 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:39.019  5682  5682 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:39.107  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:26:39.112  5682  5682 D AndroidRuntime: Shutting down VM
+01-01 17:26:40.503  5707  5707 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:40.556  5707  5707 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:40.701  5707  5707 D AndroidRuntime: Shutting down VM
+01-01 17:26:40.702  4741  4763 I SDL/APP : Geste: tippen chip|Alle
+01-01 17:26:42.212  5736  5736 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:42.259  5736  5736 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:42.349  5736  5736 D AndroidRuntime: Shutting down VM
+01-01 17:26:42.402  4741  4763 I SDL/APP : Geste: tippen nav|menu
+01-01 17:26:44.073  5766  5766 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:44.125  5766  5766 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:44.193  4741  4763 I SDL/APP : Geste: tippen row|Beispiele beenden
+01-01 17:26:44.195  5766  5766 D AndroidRuntime: Shutting down VM
+01-01 17:26:45.290  5787  5787 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:45.375  5787  5787 D AndroidRuntime: Calling main entry com.android.commands.pm.Pm
+01-01 17:26:45.383  5787  5787 I AndroidRuntime: VM exiting with result code 1.
+01-01 17:26:46.086  5826  5826 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:46.152  5826  5826 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:46.232  4741  4763 I SDL/APP : Geste: tippen welcome|add
+01-01 17:26:46.233  5826  5826 D AndroidRuntime: Shutting down VM
+01-01 17:26:48.499  5856  5856 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:48.598  5856  5856 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:48.673  5856  5856 D AndroidRuntime: Shutting down VM
+01-01 17:26:48.678  4741  4763 I SDL/APP : Geste: tippen sheet|Mastodon
+01-01 17:26:48.679  1606  2047 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:26:48.687  4741  4741 V SDL     : onPause()
+01-01 17:26:48.734  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:26:48.761  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:26:48.988  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +299ms
+01-01 17:26:49.042  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:26:49.042  4741  4741 V SDL     : nativePause()
+01-01 17:26:49.090  4741  4741 V SDL     : onStop()
+01-01 17:26:49.616  5879  5879 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:49.666  5879  5879 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:26:50.750  5879  5879 D AndroidRuntime: Shutting down VM
+01-01 17:26:50.884  5899  5899 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:50.921  5899  5899 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:26:51.940  5899  5899 D AndroidRuntime: Shutting down VM
+01-01 17:26:52.056  5913  5913 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:52.093  5913  5913 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:52.100  5913  5913 D AndroidRuntime: Shutting down VM
+01-01 17:26:52.897  5923  5923 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:52.930  5923  5923 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:52.936  5923  5923 D AndroidRuntime: Shutting down VM
+01-01 17:26:53.038  5933  5933 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:53.079  5933  5933 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:53.161  5933  5933 D AndroidRuntime: Shutting down VM
+01-01 17:26:53.257  5943  5943 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:53.289  5943  5943 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:53.354  5943  5943 D AndroidRuntime: Shutting down VM
+01-01 17:26:53.451  5955  5955 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:53.483  5955  5955 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:53.954  5955  5955 D AndroidRuntime: Shutting down VM
+01-01 17:26:54.664  5977  5977 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:54.700  5977  5977 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:26:55.717  5977  5977 D AndroidRuntime: Shutting down VM
+01-01 17:26:55.819  5991  5991 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:26:55.852  5991  5991 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:26:55.855  5991  5991 D AndroidRuntime: Shutting down VM
+01-01 17:26:55.928  4741  4741 V SDL     : onStart()
+01-01 17:26:55.928  4741  4741 V SDL     : onResume()
+01-01 17:26:55.964  4741  4741 V SDL     : surfaceCreated()
+01-01 17:26:55.964  4741  4741 V SDL     : surfaceChanged()
+01-01 17:26:55.964  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:26:55.964  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:26:56.003  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:26:56.005  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:26:56.005  4741  4741 V SDL     : nativeResume()
+01-01 17:26:56.009  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:26:56.096  4741  4741 V SDL     : onPause()
+01-01 17:26:56.128  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:26:56.215  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:27:01.744  6016  6016 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:01.815  6016  6016 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:02.912  6016  6016 D AndroidRuntime: Shutting down VM
+01-01 17:27:03.120  6034  6034 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:03.222  6034  6034 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:04.297  6034  6034 D AndroidRuntime: Shutting down VM
+01-01 17:27:04.516  6050  6050 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:04.590  6050  6050 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:04.601  6050  6050 D AndroidRuntime: Shutting down VM
+01-01 17:27:06.525  6062  6062 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:06.617  6062  6062 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:07.776  6062  6062 D AndroidRuntime: Shutting down VM
+01-01 17:27:08.015  6076  6076 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:08.069  6076  6076 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:08.082  6076  6076 D AndroidRuntime: Shutting down VM
+01-01 17:27:08.883  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:27:08.884  4741  4741 V SDL     : nativePause()
+01-01 17:27:08.970  4741  4741 V SDL     : onStop()
+01-01 17:27:15.053  6268  6268 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:15.093  6268  6268 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:16.180  6268  6268 D AndroidRuntime: Shutting down VM
+01-01 17:27:16.338  6290  6290 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:16.379  6290  6290 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:17.406  6290  6290 D AndroidRuntime: Shutting down VM
+01-01 17:27:17.513  6310  6310 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:17.548  6310  6310 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:17.555  6310  6310 D AndroidRuntime: Shutting down VM
+01-01 17:27:17.567  1606  4369 I ActivityManager: START u0 {act=android.intent.action.VIEW cat=[android.intent.category.BROWSABLE] dat=pocketfedi://oauth?code=code5057&state=c123283863331ce4d00751f40c45f58f flg=0x14000000 cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.OAuthActivity (has extras)} from uid 10053
+01-01 17:27:17.598  4741  4741 V SDL     : onStart()
+01-01 17:27:17.794  4741  4741 V SDL     : surfaceCreated()
+01-01 17:27:17.795  4741  4741 V SDL     : surfaceChanged()
+01-01 17:27:17.795  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:27:17.795  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:27:17.801  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:27:17.804  1606  3535 I ActivityManager: START u0 {flg=0x34000000 cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity (has extras)} from uid 10077
+01-01 17:27:17.806  1606  3535 W ActivityManager: Duplicate finish request for ActivityRecord{1867ea7 u0 io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.OAuthActivity t6 f}
+01-01 17:27:18.132  4741  4741 V SDL     : onResume()
+01-01 17:27:18.151  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:27:18.151  4741  4741 V SDL     : nativeResume()
+01-01 17:27:18.260  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:27:22.147  6385  6385 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:22.210  6385  6385 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:22.250  6385  6385 D AndroidRuntime: Shutting down VM
+01-01 17:27:22.297  4741  4763 I SDL/APP : Geste: tippen nav|menu
+01-01 17:27:23.751  6410  6410 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:23.808  6410  6410 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:23.970  6410  6410 D AndroidRuntime: Shutting down VM
+01-01 17:27:24.015  4741  4763 I SDL/APP : Geste: tippen row|Konten verwalten
+01-01 17:27:25.435  6435  6435 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:25.495  6435  6435 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:25.507  6435  6435 D AndroidRuntime: Shutting down VM
+01-01 17:27:25.543  4741  4763 I SDL/APP : Geste: tippen row|Konto hinzufügen
+01-01 17:27:26.940  6462  6462 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:27.015  6462  6462 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:27.097  4741  4763 I SDL/APP : Geste: tippen sheet|Bluesky
+01-01 17:27:27.098  6462  6462 D AndroidRuntime: Shutting down VM
+01-01 17:27:27.099  1606  4598 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:27:27.115  4741  4741 V SDL     : onPause()
+01-01 17:27:27.163  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:27:27.185  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:27:27.361  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +235ms (total +9s761ms)
+01-01 17:27:27.425  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:27:27.425  4741  4741 V SDL     : nativePause()
+01-01 17:27:27.487  4741  4741 V SDL     : onStop()
+01-01 17:27:27.946  6475  6475 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:27.981  6475  6475 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:29.053  6475  6475 D AndroidRuntime: Shutting down VM
+01-01 17:27:29.228  6488  6488 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:29.261  6488  6488 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:29.265  6488  6488 D AndroidRuntime: Shutting down VM
+01-01 17:27:30.072  6498  6498 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:30.103  6498  6498 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:30.107  6498  6498 D AndroidRuntime: Shutting down VM
+01-01 17:27:30.200  6508  6508 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:30.233  6508  6508 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:30.314  6508  6508 D AndroidRuntime: Shutting down VM
+01-01 17:27:30.412  6519  6519 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:30.456  6519  6519 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:30.527  6519  6519 D AndroidRuntime: Shutting down VM
+01-01 17:27:30.622  6531  6531 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:30.653  6531  6531 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:30.687  6531  6531 D AndroidRuntime: Shutting down VM
+01-01 17:27:31.196  6544  6544 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:31.256  6544  6544 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:32.274  6544  6544 D AndroidRuntime: Shutting down VM
+01-01 17:27:32.380  6558  6558 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:32.412  6558  6558 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:32.419  6558  6558 D AndroidRuntime: Shutting down VM
+01-01 17:27:33.238  6572  6572 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:33.271  6572  6572 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:33.274  6572  6572 D AndroidRuntime: Shutting down VM
+01-01 17:27:33.370  6582  6582 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:33.403  6582  6582 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:33.495  6582  6582 D AndroidRuntime: Shutting down VM
+01-01 17:27:33.592  6592  6592 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:33.625  6592  6592 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:33.687  6592  6592 D AndroidRuntime: Shutting down VM
+01-01 17:27:33.781  6604  6604 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:33.813  6604  6604 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:33.878  6604  6604 D AndroidRuntime: Shutting down VM
+01-01 17:27:34.386  6615  6615 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:34.443  6615  6615 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:35.467  6615  6615 D AndroidRuntime: Shutting down VM
+01-01 17:27:35.571  6629  6629 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:35.604  6629  6629 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:35.614  6629  6629 D AndroidRuntime: Shutting down VM
+01-01 17:27:36.424  6640  6640 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:36.457  6640  6640 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:36.463  6640  6640 D AndroidRuntime: Shutting down VM
+01-01 17:27:36.597  6650  6650 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:36.635  6650  6650 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:36.996  6650  6650 D AndroidRuntime: Shutting down VM
+01-01 17:27:37.091  6661  6661 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:37.128  6661  6661 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:37.197  6661  6661 D AndroidRuntime: Shutting down VM
+01-01 17:27:37.292  6674  6674 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:37.327  6674  6674 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:37.649  6674  6674 D AndroidRuntime: Shutting down VM
+01-01 17:27:38.350  6689  6689 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:38.383  6689  6689 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:38.389  6689  6689 D AndroidRuntime: Shutting down VM
+01-01 17:27:38.557  6701  6701 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:38.597  6701  6701 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:39.616  6701  6701 D AndroidRuntime: Shutting down VM
+01-01 17:27:39.743  6716  6716 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:39.776  6716  6716 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:39.781  6716  6716 D AndroidRuntime: Shutting down VM
+01-01 17:27:39.802  4741  4741 V SDL     : onStart()
+01-01 17:27:39.802  4741  4741 V SDL     : onResume()
+01-01 17:27:39.833  4741  4741 V SDL     : surfaceCreated()
+01-01 17:27:39.833  4741  4741 V SDL     : surfaceChanged()
+01-01 17:27:39.833  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:27:39.833  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:27:39.836  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:27:39.837  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:27:39.837  4741  4741 V SDL     : nativeResume()
+01-01 17:27:39.855  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:27:41.446  6747  6747 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:41.520  6747  6747 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:41.597  6747  6747 D AndroidRuntime: Shutting down VM
+01-01 17:27:41.643  4741  4763 I SDL/APP : Geste: tippen nav|menu
+01-01 17:27:43.070  6772  6772 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:43.139  6772  6772 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:43.215  6772  6772 D AndroidRuntime: Shutting down VM
+01-01 17:27:43.216  4741  4763 I SDL/APP : Geste: tippen row|Konten verwalten
+01-01 17:27:44.624  6797  6797 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:44.689  6797  6797 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:44.819  6797  6797 D AndroidRuntime: Shutting down VM
+01-01 17:27:44.820  4741  4763 I SDL/APP : Geste: tippen row|Konto hinzufügen
+01-01 17:27:46.272  6823  6823 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:46.322  6823  6823 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:46.459  6823  6823 D AndroidRuntime: Shutting down VM
+01-01 17:27:46.506  4741  4763 I SDL/APP : Geste: tippen sheet|Lemmy
+01-01 17:27:46.513  1606  3535 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:27:46.515  4741  4741 V SDL     : onPause()
+01-01 17:27:46.563  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:27:46.594  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:27:46.770  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +248ms
+01-01 17:27:46.791  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:27:46.791  4741  4741 V SDL     : nativePause()
+01-01 17:27:46.844  4741  4741 V SDL     : onStop()
+01-01 17:27:47.279  6836  6836 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:47.329  6836  6836 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:48.398  6836  6836 D AndroidRuntime: Shutting down VM
+01-01 17:27:48.628  6849  6849 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:48.661  6849  6849 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:48.666  6849  6849 D AndroidRuntime: Shutting down VM
+01-01 17:27:49.470  6859  6859 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:49.503  6859  6859 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:49.507  6859  6859 D AndroidRuntime: Shutting down VM
+01-01 17:27:49.604  6869  6869 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:49.636  6869  6869 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:49.706  6869  6869 D AndroidRuntime: Shutting down VM
+01-01 17:27:49.804  6880  6880 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:49.839  6880  6880 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:49.947  6880  6880 D AndroidRuntime: Shutting down VM
+01-01 17:27:50.053  6892  6892 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:50.088  6892  6892 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:50.402  6892  6892 D AndroidRuntime: Shutting down VM
+01-01 17:27:50.920  6905  6905 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:50.971  6905  6905 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:51.995  6905  6905 D AndroidRuntime: Shutting down VM
+01-01 17:27:52.104  6919  6919 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:52.140  6919  6919 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:52.149  6919  6919 D AndroidRuntime: Shutting down VM
+01-01 17:27:52.962  6929  6929 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:52.994  6929  6929 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:52.997  6929  6929 D AndroidRuntime: Shutting down VM
+01-01 17:27:53.093  6939  6939 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:53.127  6939  6939 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:53.233  6939  6939 D AndroidRuntime: Shutting down VM
+01-01 17:27:53.329  6949  6949 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:53.363  6949  6949 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:53.430  6949  6949 D AndroidRuntime: Shutting down VM
+01-01 17:27:53.526  6961  6961 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:53.563  6961  6961 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:53.670  6961  6961 D AndroidRuntime: Shutting down VM
+01-01 17:27:54.201  6972  6972 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:54.250  6972  6972 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:55.270  6972  6972 D AndroidRuntime: Shutting down VM
+01-01 17:27:55.378  6987  6987 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:55.412  6987  6987 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:55.422  6987  6987 D AndroidRuntime: Shutting down VM
+01-01 17:27:56.232  6998  6998 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:56.264  6998  6998 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:56.268  6998  6998 D AndroidRuntime: Shutting down VM
+01-01 17:27:56.362  7008  7008 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:56.394  7008  7008 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:56.482  7008  7008 D AndroidRuntime: Shutting down VM
+01-01 17:27:56.579  7018  7018 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:56.611  7018  7018 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:56.677  7018  7018 D AndroidRuntime: Shutting down VM
+01-01 17:27:56.772  7030  7030 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:56.806  7030  7030 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:56.838  7030  7030 D AndroidRuntime: Shutting down VM
+01-01 17:27:57.526  7044  7044 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:57.561  7044  7044 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:57.569  7044  7044 D AndroidRuntime: Shutting down VM
+01-01 17:27:57.728  7056  7056 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:57.765  7056  7056 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:27:58.787  7056  7056 D AndroidRuntime: Shutting down VM
+01-01 17:27:58.908  7070  7070 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:27:58.943  7070  7070 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:27:58.947  7070  7070 D AndroidRuntime: Shutting down VM
+01-01 17:27:58.972  4741  4741 V SDL     : onStart()
+01-01 17:27:58.972  4741  4741 V SDL     : onResume()
+01-01 17:27:59.000  4741  4741 V SDL     : surfaceCreated()
+01-01 17:27:59.000  4741  4741 V SDL     : surfaceChanged()
+01-01 17:27:59.000  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:27:59.000  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:27:59.004  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:27:59.005  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:27:59.005  4741  4741 V SDL     : nativeResume()
+01-01 17:27:59.068  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:27:59.189  1399  2091 E SurfaceFlinger: Failed to find layer (io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity#0) in layer parent (no-parent).
+01-01 17:28:05.340  7129  7129 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:05.389  7129  7129 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:05.463  7129  7129 D AndroidRuntime: Shutting down VM
+01-01 17:28:05.464  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:28:06.856  7154  7154 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:06.921  7154  7154 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:07.031  4741  4763 I SDL/APP : Geste: tippen order
+01-01 17:28:07.032  7154  7154 D AndroidRuntime: Shutting down VM
+01-01 17:28:09.218  7185  7185 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:09.280  7185  7185 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:09.338  4741  4763 I SDL/APP : Geste: tippen sheet|Top: die beliebtesten …
+01-01 17:28:09.343  7185  7185 D AndroidRuntime: Shutting down VM
+01-01 17:28:11.661  7216  7216 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:11.720  7216  7216 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:11.811  7216  7216 D AndroidRuntime: Shutting down VM
+01-01 17:28:11.816  4741  4763 I SDL/APP : Geste: tippen sheet|Letzte 24 Stunden
+01-01 17:28:14.131  7255  7255 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:14.198  7255  7255 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:14.211  7255  7255 D AndroidRuntime: Shutting down VM
+01-01 17:28:14.260  4741  4763 I SDL/APP : Geste: tippen period
+01-01 17:28:15.603  7282  7282 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:15.668  7282  7282 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:15.737  4741  4763 I SDL/APP : Geste: tippen sheet|Letzte 7 Tage
+01-01 17:28:15.748  7282  7282 D AndroidRuntime: Shutting down VM
+01-01 17:28:19.304  7328  7328 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:19.373  7328  7328 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:19.437  4741  4763 I SDL/APP : Geste: tippen order
+01-01 17:28:19.442  7328  7328 D AndroidRuntime: Shutting down VM
+01-01 17:28:20.903  7353  7353 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:20.961  7353  7353 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:21.028  7353  7353 D AndroidRuntime: Shutting down VM
+01-01 17:28:21.082  4741  4763 I SDL/APP : Geste: tippen sheet|Neueste zuerst
+01-01 17:28:22.940  7386  7386 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:23.002  7386  7386 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:23.088  4741  4763 I SDL/APP : Geste: tippen nav|menu
+01-01 17:28:23.089  7386  7386 D AndroidRuntime: Shutting down VM
+01-01 17:28:24.901  7419  7419 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:24.961  7419  7419 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:25.020  7419  7419 D AndroidRuntime: Shutting down VM
+01-01 17:28:25.067  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:28:26.478  7449  7449 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:26.532  7449  7449 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:26.763  7449  7449 D AndroidRuntime: Shutting down VM
+01-01 17:28:26.766  4741  4763 I SDL/APP : Geste: tippen nav|write
+01-01 17:28:28.168  7474  7474 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:28.226  7474  7474 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:28.372  4741  4763 I SDL/APP : Geste: tippen sheet|Mastodon  @testerin@10.0.2.2:8123
+01-01 17:28:28.373  1606  4121 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.ComposeActivity (has extras)} from uid 10077
+01-01 17:28:28.375  7474  7474 D AndroidRuntime: Shutting down VM
+01-01 17:28:28.380  4741  4741 V SDL     : onPause()
+01-01 17:28:28.387  4741  4741 I zygote64: Rejecting re-init on previously-failed class java.lang.Class<io.github.mr3sepz.pocketfedi.ComposeActivity$$ExternalSyntheticLambda0>: java.lang.NoClassDefFoundError: Failed resolution of: Landroid/graphics/ImageDecoder$OnHeaderDecodedListener;
+01-01 17:28:28.387  4741  4741 I zygote64: Caused by: java.lang.ClassNotFoundException: Didn't find class "android.graphics.ImageDecoder$OnHeaderDecodedListener" on path: DexPathList[[zip file "/data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/base.apk"],nativeLibraryDirectories=[/data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/lib/x86_64, /data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/base.apk!/lib/x86_64, /system/lib64, /vendor/lib64]]
+01-01 17:28:28.388  4741  4741 I zygote64: Rejecting re-init on previously-failed class java.lang.Class<io.github.mr3sepz.pocketfedi.ComposeActivity$$ExternalSyntheticLambda0>: java.lang.NoClassDefFoundError: Failed resolution of: Landroid/graphics/ImageDecoder$OnHeaderDecodedListener;
+01-01 17:28:28.388  4741  4741 I zygote64: Caused by: java.lang.ClassNotFoundException: Didn't find class "android.graphics.ImageDecoder$OnHeaderDecodedListener" on path: DexPathList[[zip file "/data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/base.apk"],nativeLibraryDirectories=[/data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/lib/x86_64, /data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/base.apk!/lib/x86_64, /system/lib64, /vendor/lib64]]
+01-01 17:28:28.389  4741  4741 I zygote64: Rejecting re-init on previously-failed class java.lang.Class<io.github.mr3sepz.pocketfedi.ComposeActivity$$ExternalSyntheticLambda0>: java.lang.NoClassDefFoundError: Failed resolution of: Landroid/graphics/ImageDecoder$OnHeaderDecodedListener;
+01-01 17:28:28.389  4741  4741 I zygote64: Caused by: java.lang.ClassNotFoundException: Didn't find class "android.graphics.ImageDecoder$OnHeaderDecodedListener" on path: DexPathList[[zip file "/data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/base.apk"],nativeLibraryDirectories=[/data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/lib/x86_64, /data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/base.apk!/lib/x86_64, /system/lib64, /vendor/lib64]]
+01-01 17:28:28.463  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:28:28.539  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:28:28.783  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.ComposeActivity: +401ms
+01-01 17:28:28.862  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:28:28.862  4741  4741 V SDL     : nativePause()
+01-01 17:28:28.901  4741  4741 V SDL     : onStop()
+01-01 17:28:29.256  7490  7490 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:29.292  7490  7490 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:28:30.343  7490  7490 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@1ff1b; boundsInParent: Rect(0, 0 - 996, 0); boundsInScreen: Rect(42, 625 - 1038, 625); packageName: io.github.mr3sepz.pocketfedi.test; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; contentDescription: null; viewIdResName: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+01-01 17:28:30.354  7490  7490 D AndroidRuntime: Shutting down VM
+01-01 17:28:30.559  7505  7505 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:30.593  7505  7505 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:31.098  7505  7505 D AndroidRuntime: Shutting down VM
+01-01 17:28:31.797  7522  7522 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:31.830  7522  7522 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:31.854  7522  7522 D AndroidRuntime: Shutting down VM
+01-01 17:28:32.055  7533  7533 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:32.089  7533  7533 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:32.095  7533  7533 D AndroidRuntime: Shutting down VM
+01-01 17:28:32.101  4741  4741 V SDL     : onStart()
+01-01 17:28:32.101  4741  4741 V SDL     : onResume()
+01-01 17:28:32.117  4741  4741 V SDL     : surfaceCreated()
+01-01 17:28:32.117  4741  4741 V SDL     : surfaceChanged()
+01-01 17:28:32.118  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:28:32.118  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:28:32.121  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:28:32.228  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:28:32.228  4741  4741 V SDL     : nativeResume()
+01-01 17:28:32.241  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:28:33.721  7578  7578 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:33.789  7578  7578 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:33.865  7578  7578 D AndroidRuntime: Shutting down VM
+01-01 17:28:33.912  4741  4763 I SDL/APP : Geste: tippen nav|write
+01-01 17:28:35.296  7608  7608 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:35.357  7608  7608 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:35.407  7608  7608 D AndroidRuntime: Shutting down VM
+01-01 17:28:35.465  4741  4763 I SDL/APP : Geste: tippen sheet|Mastodon  @testerin@10.0.2.2:8123
+01-01 17:28:35.467  1606  4620 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.ComposeActivity (has extras)} from uid 10077
+01-01 17:28:35.472  4741  4741 V SDL     : onPause()
+01-01 17:28:35.497  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:28:35.520  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:28:35.649  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.ComposeActivity: +170ms
+01-01 17:28:35.709  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:28:35.709  4741  4741 V SDL     : nativePause()
+01-01 17:28:35.788  4741  4741 V SDL     : onStop()
+01-01 17:28:36.212  7621  7621 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:36.249  7621  7621 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:28:37.296  7621  7621 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@24677; boundsInParent: Rect(0, 0 - 996, 0); boundsInScreen: Rect(42, 625 - 1038, 625); packageName: io.github.mr3sepz.pocketfedi.test; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; contentDescription: null; viewIdResName: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+01-01 17:28:37.311  7621  7621 D AndroidRuntime: Shutting down VM
+01-01 17:28:37.554  7637  7637 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:37.591  7637  7637 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:28:38.603  7637  7637 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@24680; boundsInParent: Rect(0, 0 - 996, 0); boundsInScreen: Rect(42, 625 - 1038, 625); packageName: io.github.mr3sepz.pocketfedi.test; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; contentDescription: null; viewIdResName: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+01-01 17:28:38.610  7637  7637 D AndroidRuntime: Shutting down VM
+01-01 17:28:38.718  7652  7652 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:38.760  7652  7652 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:38.763  7652  7652 D AndroidRuntime: Shutting down VM
+01-01 17:28:38.822  4741  4741 V SDL     : onStart()
+01-01 17:28:38.822  4741  4741 V SDL     : onResume()
+01-01 17:28:38.856  4741  4741 V SDL     : surfaceCreated()
+01-01 17:28:38.856  4741  4741 V SDL     : surfaceChanged()
+01-01 17:28:38.858  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:28:38.862  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:28:38.886  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:28:38.886  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:28:38.886  4741  4741 V SDL     : nativeResume()
+01-01 17:28:38.965  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:28:39.137  1399  2091 E SurfaceFlinger: Failed to find layer (io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.ComposeActivity#0) in layer parent (no-parent).
+01-01 17:28:40.671  7688  7688 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:40.720  7688  7688 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:40.803  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:28:40.813  7688  7688 D AndroidRuntime: Shutting down VM
+01-01 17:28:42.635  7720  7720 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:42.707  7720  7720 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:42.837  7720  7720 D AndroidRuntime: Shutting down VM
+01-01 17:28:42.839  4741  4763 I SDL/APP : Geste: tippen chip|Lemmy
+01-01 17:28:45.817  7753  7753 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:45.864  7753  7753 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:45.984  4741  4763 I SDL/APP : Geste: tippen up|Lemmy-Testbeitrag
+01-01 17:28:45.984  7753  7753 D AndroidRuntime: Shutting down VM
+01-01 17:28:47.492  7779  7779 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:47.549  7779  7779 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:47.633  7779  7779 D AndroidRuntime: Shutting down VM
+01-01 17:28:47.686  4741  4763 I SDL/APP : Geste: tippen chip|Bluesky
+01-01 17:28:49.050  7805  7805 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:49.117  7805  7805 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:49.178  7805  7805 D AndroidRuntime: Shutting down VM
+01-01 17:28:49.178  4741  4763 I SDL/APP : Geste: tippen like|Bluesky-Testbeitrag
+01-01 17:28:51.017  7834  7834 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:51.083  7834  7834 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:51.187  7834  7834 D AndroidRuntime: Shutting down VM
+01-01 17:28:51.229  4741  4763 I SDL/APP : Geste: tippen reply|Bluesky-Testbeitrag
+01-01 17:28:51.230  1606  4620 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.ComposeActivity (has extras)} from uid 10077
+01-01 17:28:51.239  4741  4741 V SDL     : onPause()
+01-01 17:28:51.314  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:28:51.417  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:28:51.653  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.ComposeActivity: +409ms
+01-01 17:28:51.729  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:28:51.729  4741  4741 V SDL     : nativePause()
+01-01 17:28:51.779  4741  4741 V SDL     : onStop()
+01-01 17:28:52.012  7847  7847 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:52.049  7847  7847 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:28:53.103  7847  7847 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@28a1a; boundsInParent: Rect(0, 0 - 996, 0); boundsInScreen: Rect(42, 758 - 1038, 758); packageName: io.github.mr3sepz.pocketfedi.test; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; contentDescription: null; viewIdResName: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+01-01 17:28:53.112  7847  7847 D AndroidRuntime: Shutting down VM
+01-01 17:28:53.346  7862  7862 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:53.404  7862  7862 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:54.202  7862  7862 D AndroidRuntime: Shutting down VM
+01-01 17:28:54.699  7877  7877 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:54.752  7877  7877 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:28:55.764  7877  7877 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@28a26; boundsInParent: Rect(0, 0 - 996, 0); boundsInScreen: Rect(42, 758 - 1038, 758); packageName: io.github.mr3sepz.pocketfedi.test; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; contentDescription: null; viewIdResName: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+01-01 17:28:55.771  7877  7877 D AndroidRuntime: Shutting down VM
+01-01 17:28:55.879  7892  7892 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:55.911  7892  7892 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:55.915  7892  7892 D AndroidRuntime: Shutting down VM
+01-01 17:28:55.987  4741  4741 V SDL     : onStart()
+01-01 17:28:55.987  4741  4741 V SDL     : onResume()
+01-01 17:28:56.017  4741  4741 V SDL     : surfaceCreated()
+01-01 17:28:56.018  4741  4741 V SDL     : surfaceChanged()
+01-01 17:28:56.018  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:28:56.018  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:28:56.020  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:28:56.020  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:28:56.020  4741  4741 V SDL     : nativeResume()
+01-01 17:28:56.040  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:28:57.441  7923  7923 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:57.510  7923  7923 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:57.610  4741  4763 I SDL/APP : Geste: tippen nav|search
+01-01 17:28:57.611  7923  7923 D AndroidRuntime: Shutting down VM
+01-01 17:28:59.463  7953  7953 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:28:59.526  7953  7953 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:28:59.597  7953  7953 D AndroidRuntime: Shutting down VM
+01-01 17:28:59.650  4741  4763 I SDL/APP : Geste: tippen what|Communities
+01-01 17:29:01.053  7978  7978 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:01.111  7978  7978 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:01.182  7978  7978 D AndroidRuntime: Shutting down VM
+01-01 17:29:01.183  4741  4763 I SDL/APP : Geste: tippen searchfield
+01-01 17:29:01.184  1606  4121 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:29:01.196  4741  4741 V SDL     : onPause()
+01-01 17:29:01.217  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:29:01.244  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:29:01.422  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +224ms
+01-01 17:29:01.460  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:29:01.460  4741  4741 V SDL     : nativePause()
+01-01 17:29:01.519  4741  4741 V SDL     : onStop()
+01-01 17:29:02.010  7991  7991 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:02.045  7991  7991 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:03.138  7991  7991 D AndroidRuntime: Shutting down VM
+01-01 17:29:03.314  8006  8006 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:03.347  8006  8006 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:03.372  8006  8006 D AndroidRuntime: Shutting down VM
+01-01 17:29:03.876  8018  8018 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:03.927  8018  8018 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:04.950  8018  8018 D AndroidRuntime: Shutting down VM
+01-01 17:29:05.056  8032  8032 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:05.089  8032  8032 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:05.095  4741  4741 V SDL     : onStart()
+01-01 17:29:05.095  4741  4741 V SDL     : onResume()
+01-01 17:29:05.113  4741  4741 V SDL     : surfaceCreated()
+01-01 17:29:05.113  4741  4741 V SDL     : surfaceChanged()
+01-01 17:29:05.113  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:29:05.113  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:29:05.117  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:29:05.096  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:29:05.118  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:29:05.118  4741  4741 V SDL     : nativeResume()
+01-01 17:29:05.119  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:29:05.121  8032  8032 D AndroidRuntime: Shutting down VM
+01-01 17:29:05.117  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:29:06.825  8046  8046 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:06.918  8046  8046 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:07.958  8046  8046 D AndroidRuntime: Shutting down VM
+01-01 17:29:09.577  8091  8091 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:09.643  8091  8091 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:09.721  8091  8091 D AndroidRuntime: Shutting down VM
+01-01 17:29:09.722  4741  4763 I SDL/APP : Geste: tippen searchclear
+01-01 17:29:11.144  8117  8117 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:11.224  8117  8117 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:11.327  8117  8117 D AndroidRuntime: Shutting down VM
+01-01 17:29:11.329  4741  4763 I SDL/APP : Geste: tippen what|Hashtags
+01-01 17:29:12.731  8142  8142 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:12.797  8142  8142 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:12.913  8142  8142 D AndroidRuntime: Shutting down VM
+01-01 17:29:12.961  4741  4763 I SDL/APP : Geste: tippen searchfield
+01-01 17:29:12.963  1606  3243 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:29:12.967  4741  4741 V SDL     : onPause()
+01-01 17:29:13.004  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:29:13.015  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:29:13.165  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +185ms
+01-01 17:29:13.224  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:29:13.224  4741  4741 V SDL     : nativePause()
+01-01 17:29:13.267  4741  4741 V SDL     : onStop()
+01-01 17:29:15.234  8155  8155 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:15.275  8155  8155 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:15.399  8155  8155 D AndroidRuntime: Shutting down VM
+01-01 17:29:15.936  8166  8166 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:15.972  8166  8166 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:16.989  8166  8166 D AndroidRuntime: Shutting down VM
+01-01 17:29:17.100  8179  8179 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:17.133  8179  8179 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:17.138  4741  4741 V SDL     : onStart()
+01-01 17:29:17.138  4741  4741 V SDL     : onResume()
+01-01 17:29:17.145  4741  4741 V SDL     : surfaceCreated()
+01-01 17:29:17.145  4741  4741 V SDL     : surfaceChanged()
+01-01 17:29:17.145  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:29:17.145  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:29:17.147  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:29:17.149  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:29:17.149  4741  4741 V SDL     : nativeResume()
+01-01 17:29:17.149  8179  8179 D AndroidRuntime: Shutting down VM
+01-01 17:29:17.171  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:29:17.148  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 4 lines
+01-01 17:29:18.836  8193  8193 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:18.921  8193  8193 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:19.972  8193  8193 D AndroidRuntime: Shutting down VM
+01-01 17:29:21.484  8231  8231 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:21.532  8231  8231 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:21.618  8231  8231 D AndroidRuntime: Shutting down VM
+01-01 17:29:21.661  4741  4763 I SDL/APP : Geste: tippen link|猫
+01-01 17:29:23.383  8253  8253 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:23.444  8253  8253 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:23.457  8253  8253 D AndroidRuntime: Shutting down VM
+01-01 17:29:24.993  8278  8278 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:25.048  8278  8278 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:25.138  8278  8278 D AndroidRuntime: Shutting down VM
+01-01 17:29:25.139  4741  4763 I SDL/APP : Geste: tippen searchclear
+01-01 17:29:26.624  8306  8306 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:26.683  8306  8306 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:26.757  8306  8306 D AndroidRuntime: Shutting down VM
+01-01 17:29:26.805  4741  4763 I SDL/APP : Geste: tippen searchfield
+01-01 17:29:26.808  1606  1801 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:29:26.818  4741  4741 V SDL     : onPause()
+01-01 17:29:26.852  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:29:26.948  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:29:27.136  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +314ms
+01-01 17:29:27.173  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:29:27.174  4741  4741 V SDL     : nativePause()
+01-01 17:29:27.230  4741  4741 V SDL     : onStop()
+01-01 17:29:29.081  8319  8319 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:29.114  8319  8319 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:29.147  8319  8319 D AndroidRuntime: Shutting down VM
+01-01 17:29:29.651  8330  8330 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:29.704  8330  8330 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:30.724  8330  8330 D AndroidRuntime: Shutting down VM
+01-01 17:29:30.831  8343  8343 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:30.862  8343  8343 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:30.870  4741  4741 V SDL     : onStart()
+01-01 17:29:30.870  4741  4741 V SDL     : onResume()
+01-01 17:29:30.896  4741  4741 V SDL     : surfaceCreated()
+01-01 17:29:30.896  4741  4741 V SDL     : surfaceChanged()
+01-01 17:29:30.896  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:29:30.896  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:29:30.898  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:29:30.899  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:29:30.899  4741  4741 V SDL     : nativeResume()
+01-01 17:29:30.900  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:29:30.902  8343  8343 D AndroidRuntime: Shutting down VM
+01-01 17:29:30.898  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:29:32.595  8357  8357 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:32.692  8357  8357 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:33.730  8357  8357 D AndroidRuntime: Shutting down VM
+01-01 17:29:35.337  8398  8398 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:35.392  8398  8398 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:35.498  8398  8398 D AndroidRuntime: Shutting down VM
+01-01 17:29:35.498  4741  4763 I SDL/APP : Geste: tippen where|Mastodon
+01-01 17:29:38.046  8426  8426 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:38.095  8426  8426 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:38.140  8426  8426 D AndroidRuntime: Shutting down VM
+01-01 17:29:38.184  4741  4763 I SDL/APP : Geste: tippen tagfollow|Mastodon|test
+01-01 17:29:41.367  8460  8460 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:41.420  8460  8460 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:41.503  8460  8460 D AndroidRuntime: Shutting down VM
+01-01 17:29:41.546  4741  4763 I SDL/APP : Geste: tippen tagfollow|Mastodon|test
+01-01 17:29:44.230  8479  8479 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:44.281  8479  8479 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:44.285  8479  8479 D AndroidRuntime: Shutting down VM
+01-01 17:29:45.819  8506  8506 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:45.876  8506  8506 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:45.956  8506  8506 D AndroidRuntime: Shutting down VM
+01-01 17:29:46.000  4741  4763 I SDL/APP : Geste: tippen nav|search
+01-01 17:29:47.411  8531  8531 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:47.476  8531  8531 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:47.534  8531  8531 D AndroidRuntime: Shutting down VM
+01-01 17:29:47.535  4741  4763 I SDL/APP : Geste: tippen where|Alle
+01-01 17:29:48.979  8556  8556 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:49.058  8556  8556 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:49.200  8556  8556 D AndroidRuntime: Shutting down VM
+01-01 17:29:49.202  4741  4763 I SDL/APP : Geste: tippen what|Profile
+01-01 17:29:50.626  8581  8581 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:50.675  8581  8581 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:50.757  8581  8581 D AndroidRuntime: Shutting down VM
+01-01 17:29:50.798  4741  4763 I SDL/APP : Geste: tippen searchfield
+01-01 17:29:50.802  1606  2449 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:29:50.808  4741  4741 V SDL     : onPause()
+01-01 17:29:50.857  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:29:50.891  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:29:50.998  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +187ms
+01-01 17:29:51.059  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:29:51.059  4741  4741 V SDL     : nativePause()
+01-01 17:29:51.112  4741  4741 V SDL     : onStop()
+01-01 17:29:53.090  8592  8592 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:53.124  8592  8592 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:53.130  8592  8592 D AndroidRuntime: Shutting down VM
+01-01 17:29:53.228  8602  8602 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:53.261  8602  8602 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:53.266  8602  8602 D AndroidRuntime: Shutting down VM
+01-01 17:29:53.360  8612  8612 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:53.394  8612  8612 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:53.399  8612  8612 D AndroidRuntime: Shutting down VM
+01-01 17:29:53.497  8622  8622 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:53.536  8622  8622 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:53.550  8622  8622 D AndroidRuntime: Shutting down VM
+01-01 17:29:53.657  8632  8632 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:53.690  8632  8632 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:53.694  8632  8632 D AndroidRuntime: Shutting down VM
+01-01 17:29:53.793  8642  8642 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:53.828  8642  8642 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:53.833  8642  8642 D AndroidRuntime: Shutting down VM
+01-01 17:29:53.928  8652  8652 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:53.960  8652  8652 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:53.966  8652  8652 D AndroidRuntime: Shutting down VM
+01-01 17:29:54.099  8662  8662 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:54.133  8662  8662 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:54.139  8662  8662 D AndroidRuntime: Shutting down VM
+01-01 17:29:54.236  8672  8672 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:54.271  8672  8672 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:54.276  8672  8672 D AndroidRuntime: Shutting down VM
+01-01 17:29:54.376  8682  8682 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:54.410  8682  8682 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:54.415  8682  8682 D AndroidRuntime: Shutting down VM
+01-01 17:29:54.524  8692  8692 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:54.580  8692  8692 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:54.588  8692  8692 D AndroidRuntime: Shutting down VM
+01-01 17:29:54.691  8702  8702 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:54.724  8702  8702 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:54.729  8702  8702 D AndroidRuntime: Shutting down VM
+01-01 17:29:54.827  8714  8714 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:54.859  8714  8714 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:55.005  8714  8714 D AndroidRuntime: Shutting down VM
+01-01 17:29:55.512  8726  8726 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:55.551  8726  8726 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:56.584  8726  8726 D AndroidRuntime: Shutting down VM
+01-01 17:29:56.703  8739  8739 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:56.737  8739  8739 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:29:56.744  4741  4741 V SDL     : onStart()
+01-01 17:29:56.744  4741  4741 V SDL     : onResume()
+01-01 17:29:56.762  4741  4741 V SDL     : surfaceCreated()
+01-01 17:29:56.762  4741  4741 V SDL     : surfaceChanged()
+01-01 17:29:56.762  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:29:56.762  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:29:56.766  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:29:56.745  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:29:56.766  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:29:56.766  4741  4741 V SDL     : nativeResume()
+01-01 17:29:56.767  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:29:56.769  8739  8739 D AndroidRuntime: Shutting down VM
+01-01 17:29:56.927  1399  1418 E SurfaceFlinger: Failed to find layer (io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity#0) in layer parent (no-parent).
+01-01 17:29:58.495  8753  8753 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:29:58.568  8753  8753 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:29:56.766  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:29:59.595  8753  8753 D AndroidRuntime: Shutting down VM
+01-01 17:30:01.177  8793  8793 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:01.230  8793  8793 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:01.323  8793  8793 D AndroidRuntime: Shutting down VM
+01-01 17:30:01.367  4741  4763 I SDL/APP : Geste: tippen where|Mastodon
+01-01 17:30:03.721  8819  8819 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:03.775  8819  8819 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:03.893  8819  8819 D AndroidRuntime: Shutting down VM
+01-01 17:30:03.934  4741  4763 I SDL/APP : Geste: tippen account|tagesschau
+01-01 17:30:05.791  8848  8848 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:05.877  8848  8848 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:06.004  4741  4763 I SDL/APP : Geste: tippen inside
+01-01 17:30:06.011  1606  1801 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:30:06.016  4741  4741 V SDL     : onPause()
+01-01 17:30:06.016  8848  8848 D AndroidRuntime: Shutting down VM
+01-01 17:30:06.056  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:30:06.096  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:30:06.283  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +264ms
+01-01 17:30:06.358  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:30:06.358  4741  4741 V SDL     : nativePause()
+01-01 17:30:06.401  4741  4741 V SDL     : onStop()
+01-01 17:30:08.348  8861  8861 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:08.394  8861  8861 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:09.413  8861  8861 D AndroidRuntime: Shutting down VM
+01-01 17:30:09.522  8877  8877 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:09.554  8877  8877 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:09.574  8877  8877 D AndroidRuntime: Shutting down VM
+01-01 17:30:10.095  8888  8888 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:10.142  8888  8888 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:11.159  8888  8888 D AndroidRuntime: Shutting down VM
+01-01 17:30:11.269  8904  8904 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:11.303  8904  8904 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:11.310  4741  4741 V SDL     : onStart()
+01-01 17:30:11.310  4741  4741 V SDL     : onResume()
+01-01 17:30:11.329  4741  4741 V SDL     : surfaceCreated()
+01-01 17:30:11.329  4741  4741 V SDL     : surfaceChanged()
+01-01 17:30:11.329  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:30:11.329  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:30:11.332  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:30:11.310  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:30:11.332  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:30:11.333  4741  4741 V SDL     : nativeResume()
+01-01 17:30:11.368  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:30:11.332  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:30:11.531  8904  8904 D AndroidRuntime: Shutting down VM
+01-01 17:30:13.203  8918  8918 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:13.312  8918  8918 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:14.374  8918  8918 D AndroidRuntime: Shutting down VM
+01-01 17:30:15.486  8947  8947 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:15.538  8947  8947 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:15.550  8947  8947 D AndroidRuntime: Shutting down VM
+01-01 17:30:17.105  8973  8973 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:17.174  8973  8973 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:17.237  4741  4763 I SDL/APP : Geste: tippen inside
+01-01 17:30:17.238  1606  4144 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:30:17.239  8973  8973 D AndroidRuntime: Shutting down VM
+01-01 17:30:17.247  4741  4741 V SDL     : onPause()
+01-01 17:30:17.269  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:30:17.292  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:30:17.407  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +152ms
+01-01 17:30:17.461  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:30:17.461  4741  4741 V SDL     : nativePause()
+01-01 17:30:17.503  4741  4741 V SDL     : onStop()
+01-01 17:30:19.570  8986  8986 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:19.608  8986  8986 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:20.628  8986  8986 D AndroidRuntime: Shutting down VM
+01-01 17:30:20.740  9000  9000 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:20.774  9000  9000 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:20.782  9000  9000 D AndroidRuntime: Shutting down VM
+01-01 17:30:21.579  9015  9015 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:21.612  9015  9015 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:21.615  9015  9015 D AndroidRuntime: Shutting down VM
+01-01 17:30:21.713  9025  9025 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:21.748  9025  9025 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:21.825  9025  9025 D AndroidRuntime: Shutting down VM
+01-01 17:30:21.934  9035  9035 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:21.969  9035  9035 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:22.035  9035  9035 D AndroidRuntime: Shutting down VM
+01-01 17:30:22.138  9047  9047 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:22.171  9047  9047 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:22.204  9047  9047 D AndroidRuntime: Shutting down VM
+01-01 17:30:22.731  9058  9058 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:22.782  9058  9058 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:23.799  9058  9058 D AndroidRuntime: Shutting down VM
+01-01 17:30:23.911  9072  9072 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:23.944  9072  9072 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:23.951  9072  9072 D AndroidRuntime: Shutting down VM
+01-01 17:30:24.757  9082  9082 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:24.789  9082  9082 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:24.792  9082  9082 D AndroidRuntime: Shutting down VM
+01-01 17:30:24.890  9092  9092 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:24.924  9092  9092 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:24.987  9092  9092 D AndroidRuntime: Shutting down VM
+01-01 17:30:25.090  9102  9102 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:25.129  9102  9102 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:25.186  9102  9102 D AndroidRuntime: Shutting down VM
+01-01 17:30:25.282  9114  9114 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:25.317  9114  9114 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:25.411  9114  9114 D AndroidRuntime: Shutting down VM
+01-01 17:30:26.109  9130  9130 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:26.151  9130  9130 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:27.173  9130  9130 D AndroidRuntime: Shutting down VM
+01-01 17:30:27.286  9145  9145 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:27.319  9145  9145 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:27.328  9145  9145 D AndroidRuntime: Shutting down VM
+01-01 17:30:27.387  1399  1399 D SurfaceFlinger: duplicate layer name: changing io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity to io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity#1
+01-01 17:30:27.836  4741  4761 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:30:29.819  9162  9162 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:29.859  9162  9162 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:30.952  9162  9162 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@4279c; boundsInParent: Rect(0, 0 - 918, 888); boundsInScreen: Rect(70, 764 - 70, 1652); packageName: io.github.mr3sepz.pocketfedi.test; className: android.view.View; text: null; error: null; maxTextLength: -1; contentDescription: null; viewIdResName: android:id/month_view; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: true; actions: [AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+01-01 17:30:30.960  9162  9162 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@42f1e; boundsInParent: Rect(0, 0 - 918, 888); boundsInScreen: Rect(988, 764 - 988, 1652); packageName: io.github.mr3sepz.pocketfedi.test; className: android.view.View; text: null; error: null; maxTextLength: -1; contentDescription: null; viewIdResName: android:id/month_view; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: true; actions: [AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+01-01 17:30:30.980  9162  9162 D AndroidRuntime: Shutting down VM
+01-01 17:30:31.105  9175  9175 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:31.139  9175  9175 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:31.144  9175  9175 D AndroidRuntime: Shutting down VM
+01-01 17:30:32.959  9185  9185 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:32.994  9185  9185 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:33.002  4741  4741 V SDL     : onStart()
+01-01 17:30:33.002  4741  4741 V SDL     : onResume()
+01-01 17:30:33.017  4741  4741 V SDL     : surfaceCreated()
+01-01 17:30:33.017  4741  4741 V SDL     : surfaceChanged()
+01-01 17:30:33.017  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:30:33.017  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:30:33.019  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:30:33.021  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:30:33.021  4741  4741 V SDL     : nativeResume()
+01-01 17:30:33.021  9185  9185 D AndroidRuntime: Shutting down VM
+01-01 17:30:33.112  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:30:34.708  9198  9198 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:34.772  9198  9198 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:33.021  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 4 lines
+01-01 17:30:35.803  9198  9198 D AndroidRuntime: Shutting down VM
+01-01 17:30:37.001  9227  9227 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:37.069  9227  9227 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:37.074  9227  9227 D AndroidRuntime: Shutting down VM
+01-01 17:30:38.062  9237  9237 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:38.147  9237  9237 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:38.153  9237  9237 D AndroidRuntime: Shutting down VM
+01-01 17:30:39.701  9264  9264 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:39.799  9264  9264 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:39.853  9264  9264 D AndroidRuntime: Shutting down VM
+01-01 17:30:39.856  4741  4763 I SDL/APP : Geste: tippen searchclear
+01-01 17:30:41.385  9289  9289 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:41.460  9289  9289 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:41.544  9289  9289 D AndroidRuntime: Shutting down VM
+01-01 17:30:41.585  4741  4763 I SDL/APP : Geste: tippen row|Medien im Fediverse
+01-01 17:30:44.454  9319  9319 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:44.506  9319  9319 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:44.647  9319  9319 D AndroidRuntime: Shutting down VM
+01-01 17:30:44.648  4741  4763 I SDL/APP : Geste: tippen row|Accounts einfügen
+01-01 17:30:44.649  1606  4144 I ActivityManager: START u0 {cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity (has extras)} from uid 10077
+01-01 17:30:44.654  4741  4741 V SDL     : onPause()
+01-01 17:30:44.689  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:30:44.737  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:30:44.827  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.FormActivity: +171ms
+01-01 17:30:44.879  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:30:44.879  4741  4741 V SDL     : nativePause()
+01-01 17:30:44.930  4741  4741 V SDL     : onStop()
+01-01 17:30:46.990  9332  9332 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:47.028  9332  9332 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:48.142  9332  9332 D AndroidRuntime: Shutting down VM
+01-01 17:30:48.660  9347  9347 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:48.720  9347  9347 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:49.739  9347  9347 D AndroidRuntime: Shutting down VM
+01-01 17:30:49.846  9360  9360 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:49.879  9360  9360 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:49.887  4741  4741 V SDL     : onStart()
+01-01 17:30:49.887  4741  4741 V SDL     : onResume()
+01-01 17:30:49.903  4741  4741 V SDL     : surfaceCreated()
+01-01 17:30:49.903  4741  4741 V SDL     : surfaceChanged()
+01-01 17:30:49.903  4741  4741 V SDL     : Window size: 1080x2211
+01-01 17:30:49.903  4741  4741 V SDL     : Device size: 1080x2400
+01-01 17:30:49.888  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:30:49.907  4741  4741 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:30:49.907  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:30:49.907  4741  4741 V SDL     : nativeResume()
+01-01 17:30:49.921  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:30:50.012  9360  9360 D AndroidRuntime: Shutting down VM
+01-01 17:30:51.706  9374  9374 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:51.794  9374  9374 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:30:49.907  4741  4741 I chatty  : uid=10077(u0_a77) io.github.mr3sepz.pocketfedi.test identical 1 line
+01-01 17:30:52.840  9374  9374 D AndroidRuntime: Shutting down VM
+01-01 17:30:54.103  9413  9413 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:54.171  9413  9413 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:54.287  9413  9413 D AndroidRuntime: Shutting down VM
+01-01 17:30:54.331  4741  4763 I SDL/APP : Geste: tippen listfollow|@zwei@blatt.example
+01-01 17:30:56.190  9443  9443 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:56.250  9443  9443 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:56.373  9443  9443 D AndroidRuntime: Shutting down VM
+01-01 17:30:56.376  4741  4763 I SDL/APP : Geste: tippen listfollow|@ben@anderswo.example
+01-01 17:30:59.118  9462  9462 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:30:59.190  9462  9462 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:30:59.204  9462  9462 D AndroidRuntime: Shutting down VM
+01-01 17:31:00.749  9487  9487 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:00.807  9487  9487 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:00.880  9487  9487 D AndroidRuntime: Shutting down VM
+01-01 17:31:00.922  4741  4763 I SDL/APP : Geste: tippen where|Alle
+01-01 17:31:02.349  9512  9512 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:02.398  9512  9512 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:02.441  9512  9512 D AndroidRuntime: Shutting down VM
+01-01 17:31:02.444  4741  4763 I SDL/APP : Geste: tippen what|Communities
+01-01 17:31:05.262  9545  9545 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:05.326  9545  9545 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:05.399  4741  4763 I SDL/APP : Geste: tippen row|Zufällige Community
+01-01 17:31:05.399  9545  9545 D AndroidRuntime: Shutting down VM
+01-01 17:31:07.635  9581  9581 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:07.686  9581  9581 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:07.748  9581  9581 D AndroidRuntime: Shutting down VM
+01-01 17:31:07.748  4741  4763 I SDL/APP : Geste: tippen dice
+01-01 17:31:09.175  9597  9597 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:09.243  9597  9597 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:09.256  9597  9597 D AndroidRuntime: Shutting down VM
+01-01 17:31:10.786  9624  9624 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:10.841  9624  9624 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:10.864  9624  9624 D AndroidRuntime: Shutting down VM
+01-01 17:31:10.908  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:31:12.372  9649  9649 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:12.421  9649  9649 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:12.473  4741  4763 I SDL/APP : Geste: tippen chip|Alle
+01-01 17:31:12.473  9649  9649 D AndroidRuntime: Shutting down VM
+01-01 17:31:15.109  9684  9684 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:15.187  9684  9684 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:15.249  4741  4763 I SDL/APP : Geste: tippen nav|menu
+01-01 17:31:15.249  9684  9684 D AndroidRuntime: Shutting down VM
+01-01 17:31:16.748  9709  9709 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:16.814  9709  9709 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:16.895  4741  4763 I SDL/APP : Geste: tippen row|Einstellungen
+01-01 17:31:16.897  9709  9709 D AndroidRuntime: Shutting down VM
+01-01 17:31:18.326  9734  9734 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:18.395  9734  9734 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:18.533  9734  9734 D AndroidRuntime: Shutting down VM
+01-01 17:31:18.534  4741  4763 I SDL/APP : Geste: tippen row|Automatisch scrollen
+01-01 17:31:19.428  9744  9744 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:19.477  9744  9744 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:19.482  9744  9744 D AndroidRuntime: Shutting down VM
+01-01 17:31:21.032  9771  9771 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:21.116  9771  9771 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:21.169  9771  9771 D AndroidRuntime: Shutting down VM
+01-01 17:31:21.214  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:31:30.086  9813  9813 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:30.162  9813  9813 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:30.241  9813  9813 D AndroidRuntime: Shutting down VM
+01-01 17:31:30.288  4741  4763 I SDL/APP : Geste: tippen autoscroll
+01-01 17:31:32.647  9841  9841 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:32.704  9841  9841 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:32.865  9841  9841 D AndroidRuntime: Shutting down VM
+01-01 17:31:32.866  4741  4763 I SDL/APP : Geste: tippen nav|menu
+01-01 17:31:34.283  9866  9866 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:34.342  9866  9866 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:34.408  9866  9866 D AndroidRuntime: Shutting down VM
+01-01 17:31:34.411  4741  4763 I SDL/APP : Geste: tippen row|Einstellungen
+01-01 17:31:35.889  9891  9891 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:35.976  9891  9891 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:36.027  4741  4763 I SDL/APP : Geste: tippen row|Automatisch scrollen
+01-01 17:31:36.032  9891  9891 D AndroidRuntime: Shutting down VM
+01-01 17:31:36.937  9901  9901 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:36.989  9901  9901 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:37.004  9901  9901 D AndroidRuntime: Shutting down VM
+01-01 17:31:38.544  9928  9928 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:38.607  9928  9928 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:38.677  9928  9928 D AndroidRuntime: Shutting down VM
+01-01 17:31:38.679  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:31:41.165  9955  9955 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:41.224  9955  9955 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:41.307  9955  9955 D AndroidRuntime: Shutting down VM
+01-01 17:31:41.313  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:31:42.733  9982  9982 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:42.787  9982  9982 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:42.796  9982  9982 D AndroidRuntime: Shutting down VM
+01-01 17:31:42.849  4741  4763 I SDL/APP : Geste: tippen nav|bell
+01-01 17:31:45.093 10021 10021 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:45.158 10021 10021 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:45.259  4741  4763 I SDL/APP : Geste: tippen nav|feed
+01-01 17:31:45.264 10021 10021 D AndroidRuntime: Shutting down VM
+01-01 17:31:46.639 10046 10046 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:46.718 10046 10046 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:46.771 10046 10046 D AndroidRuntime: Shutting down VM
+01-01 17:31:46.821  4741  4763 I SDL/APP : Geste: tippen chip|Alle
+01-01 17:31:48.201 10071 10071 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:48.272 10071 10071 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:48.336 10071 10071 D AndroidRuntime: Shutting down VM
+01-01 17:31:48.385  4741  4763 I SDL/APP : Geste: tippen more|Bild im AVIF-Format
+01-01 17:31:50.102 10101 10101 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:50.159 10101 10101 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:50.317 10101 10101 D AndroidRuntime: Shutting down VM
+01-01 17:31:50.376  4741  4763 I SDL/APP : Geste: tippen sheet|Link teilen
+01-01 17:31:50.381  4741  4741 V SDL     : onPause()
+01-01 17:31:50.399  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:31:50.437  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:31:52.211 10156 10176 I GAv4    :   adb shell setprop log.tag.GAv4 DEBUG
+01-01 17:31:53.603 10266 10266 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:53.691 10266 10266 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+01-01 17:31:54.867 10266 10266 D AndroidRuntime: Shutting down VM
+01-01 17:31:55.131 10287 10287 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:55.179 10287 10287 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:55.207 10287 10287 D AndroidRuntime: Shutting down VM
+01-01 17:31:55.210  4741  4741 V SDL     : onWindowFocusChanged(): true
+01-01 17:31:55.334  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:31:55.342  4741  4741 V SDL     : onResume()
+01-01 17:31:56.230 10307 10307 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:31:56.296 10307 10307 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:31:56.307  4741  4741 V SDL     : onPause()
+01-01 17:31:56.323 10307 10307 D AndroidRuntime: Shutting down VM
+01-01 17:31:56.328  4741  4741 V SDL     : onWindowFocusChanged(): false
+01-01 17:31:56.345  4741  4741 V SDL     : nativeFocusChanged()
+01-01 17:31:56.430  4741  4741 V SDL     : surfaceDestroyed()
+01-01 17:31:56.430  4741  4741 V SDL     : nativePause()
+01-01 17:31:56.483  4741  4741 V SDL     : onStop()
+01-01 17:31:57.859  1606  1801 W ActivityManager: Invalid packageName: io.github.mr3sepz.pocketfedi.test
+01-01 17:31:58.873  1606  4175 I ActivityManager: Force stopping io.github.mr3sepz.pocketfedi.test appid=10077 user=0: from pid 10351
+01-01 17:31:58.873  1606  4175 I ActivityManager: Killing 4741:io.github.mr3sepz.pocketfedi.test/u0a77 (adj 700): stop io.github.mr3sepz.pocketfedi.test
+01-01 17:31:58.876  1606  4175 I ActivityManager:   Force finishing activity ActivityRecord{eeded36 u0 io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity t6}
+01-01 17:31:58.902  1606  1801 I ActivityManager: START u0 {flg=0x10000000 cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity (has extras)} from uid 2000
+01-01 17:31:58.942  1606  4494 I ActivityManager: Start proc 10357:io.github.mr3sepz.pocketfedi.test/u0a77 for activity io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity
+01-01 17:31:59.014 10357 10357 V SDL     : Device: generic_x86_64
+01-01 17:31:59.014 10357 10357 V SDL     : Model: Android SDK built for x86_64
+01-01 17:31:59.014 10357 10357 V SDL     : onCreate()
+01-01 17:31:59.030 10357 10357 V SDL     : nativeSetupJNI()
+01-01 17:31:59.030 10357 10357 V SDL     : AUDIO nativeSetupJNI()
+01-01 17:31:59.030 10357 10357 V SDL     : CONTROLLER nativeSetupJNI()
+01-01 17:31:59.074 10357 10357 V SDL     : onStart()
+01-01 17:31:59.075 10357 10357 V SDL     : onResume()
+01-01 17:31:59.171 10357 10357 V SDL     : surfaceCreated()
+01-01 17:31:59.171 10357 10357 V SDL     : surfaceChanged()
+01-01 17:31:59.172 10357 10357 V SDL     : Window size: 1080x2211
+01-01 17:31:59.172 10357 10357 V SDL     : Device size: 1080x2400
+01-01 17:31:59.179 10357 10379 V SDL     : Running main function SDL_main from library /data/app/io.github.mr3sepz.pocketfedi.test-YoPCplC15VJ1HazAiA2UEA==/lib/x86_64/libmain.so
+01-01 17:31:59.179 10357 10379 V SDL     : nativeRunMain()
+01-01 17:31:59.181 10357 10357 V SDL     : onWindowFocusChanged(): true
+01-01 17:31:59.333  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity: +401ms
+01-01 17:31:59.336 10357 10379 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:32:03.768 10412 10412 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:32:03.833 10412 10412 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:32:03.838 10357 10357 V SDL     : onPause()
+01-01 17:32:03.850 10412 10412 D AndroidRuntime: Shutting down VM
+01-01 17:32:03.870 10357 10357 V SDL     : onWindowFocusChanged(): false
+01-01 17:32:03.922 10357 10357 V SDL     : nativeFocusChanged()
+01-01 17:32:03.947 10357 10357 V SDL     : surfaceDestroyed()
+01-01 17:32:03.947 10357 10357 V SDL     : nativePause()
+01-01 17:32:04.031 10357 10357 V SDL     : onStop()
+01-01 17:32:04.197 10357 10428 D ProfileInstaller: Installing profile for io.github.mr3sepz.pocketfedi.test
+01-01 17:32:05.881  1606  1801 I ActivityManager: START u0 {flg=0x10000000 cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity (has extras)} from uid 2000
+01-01 17:32:05.902 10357 10357 V SDL     : onStart()
+01-01 17:32:05.902 10357 10357 V SDL     : onResume()
+01-01 17:32:05.987 10357 10357 V SDL     : surfaceCreated()
+01-01 17:32:05.987 10357 10357 V SDL     : surfaceChanged()
+01-01 17:32:05.992 10357 10357 V SDL     : Window size: 1080x2211
+01-01 17:32:05.992 10357 10357 V SDL     : Device size: 1080x2400
+01-01 17:32:05.996 10357 10357 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:32:05.996 10357 10357 V SDL     : onWindowFocusChanged(): true
+01-01 17:32:05.996 10357 10357 V SDL     : nativeResume()
+01-01 17:32:05.999 10357 10357 V SDL     : nativeFocusChanged()
+01-01 17:32:07.807 10438 10438 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-01 17:32:07.870 10438 10438 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+01-01 17:32:07.877 10438 10438 D AndroidRuntime: Shutting down VM
+01-01 17:32:07.930 10357 10357 V SDL     : onPause()
+01-01 17:32:07.943 10357 10357 V SDL     : onWindowFocusChanged(): false
+01-01 17:32:07.944 10357 10357 V SDL     : nativeFocusChanged()
+01-01 17:32:07.977 10357 10357 V SDL     : surfaceDestroyed()
+01-01 17:32:07.977 10357 10357 V SDL     : nativePause()
+01-01 17:32:08.071 10357 10357 V SDL     : onStop()
+01-01 17:32:09.754  1606  1801 I ActivityManager: START u0 {flg=0x10000000 cmp=io.github.mr3sepz.pocketfedi.test/io.github.mr3sepz.pocketfedi.MainActivity (has extras)} from uid 2000
+01-01 17:32:09.770 10357 10357 V SDL     : onStart()
+01-01 17:32:09.770 10357 10357 V SDL     : onResume()
+01-01 17:32:09.817 10357 10357 V SDL     : surfaceCreated()
+01-01 17:32:09.817 10357 10357 V SDL     : surfaceChanged()
+01-01 17:32:09.817 10357 10357 V SDL     : Window size: 1080x2211
+01-01 17:32:09.817 10357 10357 V SDL     : Device size: 1080x2400
+01-01 17:32:09.820 10357 10357 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:32:09.821 10357 10357 V SDL     : onWindowFocusChanged(): true
+01-01 17:32:09.821 10357 10357 V SDL     : nativeResume()
+01-01 17:32:09.822 10357 10357 V SDL     : nativeFocusChanged()
+01-01 17:32:16.931  1606  1662 I PackageManager.DexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/vmdl566708030.tmp/base.apk pkg=io.github.mr3sepz.pocketfedi isa=x86_64 dexoptFlags=boot_complete,public target-filter=quicken oatDir=/data/app/vmdl566708030.tmp/oat sharedLibraries=null
+01-01 17:32:23.556  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+01-01 17:32:23.556  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+01-01 17:32:23.556  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+01-01 17:32:23.556  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+01-01 17:32:23.580  1606  4175 I ActivityManager: START u0 {flg=0x10000000 cmp=io.github.mr3sepz.pocketfedi/.MainActivity} from uid 2000
+01-01 17:32:23.600 10357 10357 V SDL     : onPause()
+01-01 17:32:23.605  1914  1914 D ImsResolver: maybeAddedImsService, packageName: io.github.mr3sepz.pocketfedi
+01-01 17:32:23.634  1606  4494 I ActivityManager: Start proc 10521:io.github.mr3sepz.pocketfedi/u0a78 for activity io.github.mr3sepz.pocketfedi/.MainActivity
+01-01 17:32:23.650 10357 10357 V SDL     : onWindowFocusChanged(): false
+01-01 17:32:23.664  1772 10520 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+01-01 17:32:23.669  1772 10520 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+01-01 17:32:23.696  2170 10547 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+01-01 17:32:23.761  2170 10547 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://7AvYQpxH62ptXVCeGj3jB1u37XNxHDrorP7zGIg8nBDpaxw4eqRGCefOhfhBHX9UDlJt89u4GRQqkeH8EGtzLA==@io.github.mr3sepz.pocketfedi/ was not found. Marking affiliation data as stale...
+01-01 17:32:23.770 10357 10357 V SDL     : nativeFocusChanged()
+01-01 17:32:23.821 10357 10357 V SDL     : surfaceDestroyed()
+01-01 17:32:23.821 10357 10357 V SDL     : nativePause()
+01-01 17:32:23.832  2170 10518 I FontLog : Package io.github.mr3sepz.pocketfedi has no metadata [CONTEXT service_id=132 ]
+01-01 17:32:24.196 10521 10521 V SDL     : Device: generic_x86_64
+01-01 17:32:24.197 10521 10521 V SDL     : Model: Android SDK built for x86_64
+01-01 17:32:24.197 10521 10521 V SDL     : onCreate()
+01-01 17:32:24.199 10521 10521 V SDL     : nativeSetupJNI()
+01-01 17:32:24.199 10521 10521 V SDL     : AUDIO nativeSetupJNI()
+01-01 17:32:24.199 10521 10521 V SDL     : CONTROLLER nativeSetupJNI()
+01-01 17:32:24.205 10521 10521 V SDL     : onStart()
+01-01 17:32:24.205 10521 10521 V SDL     : onResume()
+01-01 17:32:24.273 10521 10521 V SDL     : surfaceCreated()
+01-01 17:32:24.273 10521 10521 V SDL     : surfaceChanged()
+01-01 17:32:24.274 10521 10521 V SDL     : Window size: 1080x2211
+01-01 17:32:24.274 10521 10521 V SDL     : Device size: 1080x2400
+01-01 17:32:24.280 10521 10559 V SDL     : Running main function SDL_main from library /data/app/io.github.mr3sepz.pocketfedi-dil0NcnD5qwIR6cNxtIyUA==/lib/x86_64/libmain.so
+01-01 17:32:24.280 10521 10559 V SDL     : nativeRunMain()
+01-01 17:32:24.286 10521 10521 V SDL     : onWindowFocusChanged(): true
+01-01 17:32:24.429 10521 10559 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:32:24.436  1606  1644 I ActivityManager: Displayed io.github.mr3sepz.pocketfedi/.MainActivity: +812ms
+01-01 17:32:24.463 10357 10357 V SDL     : onStop()
+01-01 17:32:30.165 10521 10567 D ProfileInstaller: Installing profile for io.github.mr3sepz.pocketfedi
+01-01 17:32:42.577  1606  1662 I PackageManager.DexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/vmdl2134475729.tmp/base.apk pkg=io.github.mr3sepz.pocketfedi isa=x86_64 dexoptFlags=boot_complete,public target-filter=quicken oatDir=/data/app/vmdl2134475729.tmp/oat sharedLibraries=null
+01-01 17:32:45.926  1606  1637 I ActivityManager: Force stopping io.github.mr3sepz.pocketfedi appid=10078 user=-1: installPackageLI
+01-01 17:32:45.927  1606  1637 I ActivityManager: Killing 10521:io.github.mr3sepz.pocketfedi/u0a78 (adj 0): stop io.github.mr3sepz.pocketfedi
+01-01 17:32:45.930  1606  1637 W ActivityManager: Force removing ActivityRecord{cc9911d u0 io.github.mr3sepz.pocketfedi/.MainActivity t9}: app died, no saved state
+01-01 17:32:45.940  1606  1637 I WindowManager: Failed to capture screenshot of Token{577cf92 ActivityRecord{cc9911d u0 io.github.mr3sepz.pocketfedi/.MainActivity t9 f}} appWin=Window{be64cac u0 io.github.mr3sepz.pocketfedi/io.github.mr3sepz.pocketfedi.MainActivity} drawState=4
+01-01 17:32:45.973  1606  1662 I PackageManager: Package io.github.mr3sepz.pocketfedi codePath changed from /data/app/io.github.mr3sepz.pocketfedi-dil0NcnD5qwIR6cNxtIyUA== to /data/app/io.github.mr3sepz.pocketfedi-TDz4eJ7nts4GifY1WJIk0g==; Retaining data and using new
+01-01 17:32:45.973  1606  1662 W PackageManager: Code path for io.github.mr3sepz.pocketfedi changing from /data/app/io.github.mr3sepz.pocketfedi-dil0NcnD5qwIR6cNxtIyUA== to /data/app/io.github.mr3sepz.pocketfedi-TDz4eJ7nts4GifY1WJIk0g==
+01-01 17:32:45.973  1606  1662 W PackageManager: Resource path for io.github.mr3sepz.pocketfedi changing from /data/app/io.github.mr3sepz.pocketfedi-dil0NcnD5qwIR6cNxtIyUA== to /data/app/io.github.mr3sepz.pocketfedi-TDz4eJ7nts4GifY1WJIk0g==
+01-01 17:32:46.006 10357 10357 V SDL     : onStart()
+01-01 17:32:46.006 10357 10357 V SDL     : onResume()
+01-01 17:32:46.027 10357 10357 V SDL     : surfaceCreated()
+01-01 17:32:46.027 10357 10357 V SDL     : surfaceChanged()
+01-01 17:32:46.028 10357 10357 V SDL     : Window size: 1080x2211
+01-01 17:32:46.028 10357 10357 V SDL     : Device size: 1080x2400
+01-01 17:32:46.030 10357 10357 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBX8888 (2), got SDL_PIXELFORMAT_RGBX8888 (2)
+01-01 17:32:46.030 10357 10357 V SDL     : onWindowFocusChanged(): true
+01-01 17:32:46.030 10357 10357 V SDL     : nativeResume()
+01-01 17:32:46.046  1606  1662 I ActivityManager: Force stopping io.github.mr3sepz.pocketfedi appid=10078 user=0: pkg removed
+01-01 17:32:46.077 10357 10357 V SDL     : nativeFocusChanged()
+01-01 17:32:46.085  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+01-01 17:32:46.085  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+01-01 17:32:46.086  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REMOVED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+01-01 17:32:46.147  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+01-01 17:32:46.148  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+01-01 17:32:46.149  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+01-01 17:32:46.149  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+01-01 17:32:46.156  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.apps.photos/.backgroundsignin.BackgroundSignInBroadcastReceiver
+01-01 17:32:46.157  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.apps.photos/.experiments.phenotype.full.PhenotypeAppUpgradeBroadcastReceiver
+01-01 17:32:46.157  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.apps.photos/.notificationchannels.AppUpdateBroadcastReceiver
+01-01 17:32:46.157  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+01-01 17:32:46.157  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+01-01 17:32:46.159  1606  1637 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_REPLACED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+01-01 17:32:46.289  2170 10629 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:io.github.mr3sepz.pocketfedi flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+01-01 17:32:46.330  2170 10635 I FontLog : Package io.github.mr3sepz.pocketfedi has no metadata [CONTEXT service_id=132 ]
+01-01 17:32:46.367  1914  1914 D ImsResolver: maybeAddedImsService, packageName: io.github.mr3sepz.pocketfedi
+01-01 17:32:46.618  2170 10629 I ChromeSync: [Persistence,AffiliationManager] One of affiliation or grouping data for android://7AvYQpxH62ptXVCeGj3jB1u37XNxHDrorP7zGIg8nBDpaxw4eqRGCefOhfhBHX9UDlJt89u4GRQqkeH8EGtzLA==@io.github.mr3sepz.pocketfedi/ was not found. Marking affiliation data as stale...

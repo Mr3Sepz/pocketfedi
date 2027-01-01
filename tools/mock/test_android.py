@@ -325,6 +325,10 @@ if MODE == "full":
     for _ in range(12):
         swipe(0.75, 0.25, 120)
     time.sleep(1)
+    for _ in range(3):  # a slow emulator can take a swipe for a tap on a picture
+        if find("navbar", 2):
+            break
+        back()
     shot("demo_unten")
     tap("nav|feed")
     tap("chip|Lemmy")

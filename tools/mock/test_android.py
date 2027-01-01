@@ -705,6 +705,8 @@ if MODE == "full":
         shot("live_%s_thread" % n.lower())
         check(find("back", 5), "Thread geöffnet: " + n)
         back()
+        if find("back", 1):  # the key got lost
+            back()
         for _ in range(5):
             swipe(0.75, 0.3, 200)
             time.sleep(1.2)

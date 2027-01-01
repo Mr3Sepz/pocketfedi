@@ -927,7 +927,9 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
     CardCache& cc = cache(p, iw, big ? CardMode::Detail : CardMode::Compact);
     if (!cc.body.lines.empty()) {
         int total = static_cast<int>(cc.body.lines.size());
-        int lines = big ? total : std::min(2, total);
+        // Communities often have pages of rules: folded, so that posts are in sight.
+        const bool folds = touch && big && total > 9, folded = folds && !openBios_.count(p.key());
+        int lines = folded ? 6 : big ? total : std::min(2, total);
         if (draw) {
             drawBody(p, cc.body, ix, cy, lines);
             if (big)
@@ -935,6 +937,17 @@ int App::specialCard(const Post& p, int x, int y, int w, CardMode mode, bool sel
             pendingHits_.clear();
         }
         cy += cc.body.lines[lines - 1].y + cc.body.lines[lines - 1].height + S(6);
+        if (folds) {
+            const int bh = text_->lineHeight(fs_ - S(1)) + S(10);
+            if (draw) {
+                text_->draw(folded ? "Mehr anzeigen" : "Weniger anzeigen", ix, cy + S(3), fs_ - S(1), FontStyle::Bold, kAccent);
+                addHit({x, cy - S(4), w, bh + S(8)}, "biomore", [this, key = p.key()] {
+                    if (!openBios_.erase(key)) openBios_.insert(key);
+                    dirty_ = true;
+                });
+            }
+            cy += bh;
+        }
     }
     if (!p.verified.empty()) {
         const std::string v = "\xE2\x9C\x93 " + (p.verified == "Bluesky" ? std::string("von Bluesky best\xC3\xA4tigt") : "best\xC3\xA4tigte Webseite: " + p.verified);

@@ -119,7 +119,7 @@ def lpost(name, body="", url=None, mine=False, com=None, ago=0.0):
     return v
 
 
-COM = {"id": 7, "name": "testcom", "title": "Test-Community", "actor_id": "http://MOCK/c/testcom", "description": "Zum Testen", "nsfw": False}
+COM = {"id": 7, "name": "testcom", "title": "Test-Community", "actor_id": "http://MOCK/c/testcom", "description": "Zum Testen\n\n" + "\n\n".join("Regel %d: bitte nett sein." % k for k in range(1, 30)), "nsfw": False}
 
 
 def seed():

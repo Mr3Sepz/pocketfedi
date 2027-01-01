@@ -450,6 +450,7 @@ private:
     std::map<int, DicePool> dicePools_; // by source
     std::set<std::string> diceSeen_;    // not twice in one session
     bool diceRolling_ = false;
+    std::set<std::string> openBios_; // long descriptions shown in full
     unsigned random();
     std::vector<int> diceSources(Dice d, int where) const;
     void rollDice(Dice d, int where = -1);

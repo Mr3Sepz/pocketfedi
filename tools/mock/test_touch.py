@@ -219,7 +219,7 @@ try:
     mock(clear_log=True)
     searched("media list: kept after a restart, once a day", OPEN + "tap:what|Alles,tap:row|Medien im,idle,top:Ben Zeitung|,tap:media|list,shot:m91_menu,tap:sheet|Neu von,toast:erst von heute", never=("media",))
     # ---- random
-    searched("random community, again, back", OPEN + "tap:what|Communities,shot:m66_home,tap:row|Zufällige,idle,wait:20,expect:dice,shot:m67_random,tap:dice,idle,wait:20,expect:dice,back,expect:searchfield,tap:roll,idle,wait:20,expect:dice",
+    searched("random community, again, back", OPEN + "tap:what|Communities,shot:m66_home,tap:row|Zufällige,idle,wait:20,expect:dice,expect:post|,expect:biomore,shot:m67_random,tap:biomore,gone:post|,shot:m67_open,tap:dice,idle,wait:20,expect:dice,back,expect:searchfield,tap:roll,idle,wait:20,expect:dice",
              "lemmy random", never=("mastodon", "bluesky"))
     searched("random hashtag of each network", OPEN + "tap:what|Alles,tap:where|Bluesky,tap:roll,idle,wait:20,expect:tagfollow|Bluesky|wuerfel,shot:m68_randomtag,back,tap:where|Mastodon,tap:roll,idle,wait:20,expect:dice,"
              "back,tap:where|Alle,tap:row|Überrasch,idle,wait:20,expect:dice", "bluesky popular feed", "mastodon trends")
